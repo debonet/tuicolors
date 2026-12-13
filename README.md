@@ -88,19 +88,22 @@ unavailable there.
 ./install.sh
 ```
 
-`./install.sh` installs the CLI and Codex hooks; review and trust them in
-`/hooks`. For another local agent, install the CLI and configure native hooks
-to run `~/.local/bin/tuicolors apply --cwd <working-directory>`.
+`./install.sh` installs the CLI and adds named Codex hooks to this package's
+`.codex/hooks.json`; it also removes any tuicolors hooks from the global Codex
+config. Review and trust the project hooks in `/hooks`. For another local
+agent, install the CLI and configure native hooks to run
+`~/.local/bin/tuicolors apply --cwd <working-directory>`.
 
-Use a session-start hook to initialize color and a before-prompt/before-agent
-hook to refresh it. Prefer a title/rename event if available; none is listed in
-the hook APIs below, so refresh may wait until the next prompt. Hooks must run
-locally in Ghostty with access to the working directory and target TTY; remote
-agents cannot change this Mac's terminal.
+Use session-start and before-prompt/before-agent hooks to initialize and
+refresh color. A post-turn hook also catches title changes that settle during
+the turn. Prefer a title/rename event if the agent provides one; otherwise the
+color updates at its next lifecycle event. Hooks must run locally in Ghostty
+with access to the working directory and target TTY; remote agents cannot
+change this Mac's terminal.
 
 | Agent | Start / refresh events | User hook config | Global instructions |
 | --- | --- | --- | --- |
-| [Codex](https://developers.openai.com/codex/hooks) | `SessionStart` / `UserPromptSubmit` | `$CODEX_HOME/hooks.json` | `$CODEX_HOME/AGENTS.md` |
+| [Codex](https://developers.openai.com/codex/hooks) | `SessionStart` / `UserPromptSubmit` / `Stop` | Project `.codex/hooks.json` | `$CODEX_HOME/AGENTS.md` |
 | [Claude Code](https://code.claude.com/docs/en/hooks) | `SessionStart` / `UserPromptSubmit` | `~/.claude/settings.json` | `~/.claude/CLAUDE.md` |
 | [Cursor](https://cursor.com/docs/hooks) | `sessionStart` / `beforeSubmitPrompt` | `~/.cursor/hooks.json` | Settings → Rules → User |
 | [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | `SessionStart` / `BeforeAgent` | `~/.gemini/settings.json` | `~/.gemini/GEMINI.md` |

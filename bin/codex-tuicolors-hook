@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-if not os.environ.get("TERM_PROGRAM"):
+if not (os.environ.get("TERM_PROGRAM") or os.environ.get("GHOSTTY_SURFACE_ID")):
     raise SystemExit(0)
 
 try:
@@ -15,7 +15,7 @@ try:
 except (json.JSONDecodeError, OSError):
     raise SystemExit(0)
 
-if event.get("hook_event_name") not in {"SessionStart", "UserPromptSubmit"}:
+if event.get("hook_event_name") not in {"SessionStart", "UserPromptSubmit", "Stop"}:
     raise SystemExit(0)
 
 binary = os.path.join(os.path.expanduser("~"), ".local", "bin", "tuicolors")
@@ -23,3 +23,4 @@ cwd = event.get("cwd") or os.getcwd()
 result = subprocess.run([binary, "apply", "--cwd", cwd], capture_output=True, text=True)
 if result.returncode:
     print((result.stderr or result.stdout).strip(), file=sys.stderr)
+    raise SystemExit(result.returncode)

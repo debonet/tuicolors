@@ -7,7 +7,9 @@ platform_dir="$bin_dir/tuicolors_platforms"
 config_dir="${XDG_CONFIG_HOME:-"$HOME/.config"}/tuicolors"
 codex_home=${CODEX_HOME:-"$HOME/.codex"}
 hooks_file="$codex_home/hooks.json"
+project_hooks_file="$project_dir/.codex/hooks.json"
 hook_command="$bin_dir/codex-tuicolors-hook"
+project_hook_command='${HOME}/.local/bin/codex-tuicolors-hook'
 legacy_hook_command="$bin_dir/codex-ghostty-title-color-hook"
 
 install -d -m 755 "$bin_dir" "$platform_dir" "$codex_home" "$config_dir"
@@ -16,16 +18,18 @@ install -m 755 "$project_dir/bin/set-bg-color-like-title" "$bin_dir/set-bg-color
 install -m 755 "$project_dir/bin/codex-tuicolors-hook" "$hook_command"
 install -m 644 "$project_dir"/bin/tuicolors_platforms/*.py "$platform_dir/"
 
-python3 - "$hooks_file" "$hook_command" "$legacy_hook_command" "$config_dir/config" <<'PY'
+python3 - "$hooks_file" "$project_hooks_file" "$hook_command" "$project_hook_command" "$legacy_hook_command" "$config_dir/config" <<'PY'
 import json
 import os
 import sys
 from pathlib import Path
 
 hooks_file = Path(sys.argv[1])
-command = sys.argv[2]
-legacy_command = sys.argv[3]
-settings_file = Path(sys.argv[4])
+project_hooks_file = Path(sys.argv[2])
+command = sys.argv[3]
+project_command = sys.argv[4]
+legacy_command = sys.argv[5]
+settings_file = Path(sys.argv[6])
 
 if not settings_file.exists():
     temporary = settings_file.with_name(f"{settings_file.name}.tmp.{os.getpid()}")
@@ -38,33 +42,47 @@ if not settings_file.exists():
     )
     os.replace(temporary, settings_file)
 
-if hooks_file.exists():
-    config = json.loads(hooks_file.read_text())
-else:
-    config = {}
+def load_config(path):
+    config = json.loads(path.read_text()) if path.exists() else {}
+    if not isinstance(config, dict):
+        raise SystemExit(f"{path} must contain a JSON object")
+    hooks = config.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise SystemExit(f"{path}: 'hooks' must be a JSON object")
+    return config, hooks
 
-if not isinstance(config, dict):
-    raise SystemExit(f"{hooks_file} must contain a JSON object")
-hooks = config.setdefault("hooks", {})
-if not isinstance(hooks, dict):
-    raise SystemExit(f"{hooks_file}: 'hooks' must be a JSON object")
 
-for groups in hooks.values():
-    if not isinstance(groups, list):
-        continue
-    for group in groups:
-        if isinstance(group, dict) and isinstance(group.get("hooks"), list):
-            group["hooks"] = [
-                item
-                for item in group["hooks"]
-                if not isinstance(item, dict) or item.get("command") != legacy_command
-            ]
+def save_config(path, config):
+    temporary = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    temporary.write_text(json.dumps(config, indent=2) + "\n")
+    os.replace(temporary, path)
 
-for event in ("SessionStart", "UserPromptSubmit"):
+
+def remove_command(hooks, commands, events=None):
+    for event, groups in list(hooks.items()):
+        if events is not None and event not in events:
+            continue
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            if isinstance(group, dict) and isinstance(group.get("hooks"), list):
+                group["hooks"] = [
+                    item
+                    for item in group["hooks"]
+                    if not isinstance(item, dict) or item.get("command") not in commands
+                ]
+        hooks[event] = [
+            group for group in groups
+            if not isinstance(group, dict) or group.get("hooks")
+        ]
+        if not hooks[event]:
+            del hooks[event]
+
+
+def add_hook(hooks, event, command, status_message):
     groups = hooks.setdefault(event, [])
     if not isinstance(groups, list):
-        raise SystemExit(f"{hooks_file}: hooks.{event} must be an array")
-
+        raise SystemExit(f"hooks.{event} must be an array")
     group = next(
         (item for item in groups if isinstance(item, dict) and not item.get("matcher") and isinstance(item.get("hooks"), list)),
         None,
@@ -72,25 +90,37 @@ for event in ("SessionStart", "UserPromptSubmit"):
     if group is None:
         group = {"hooks": []}
         groups.append(group)
+    group["hooks"] = [
+        item for item in group["hooks"]
+        if not isinstance(item, dict) or item.get("command") != command
+    ]
+    group["hooks"].append(
+        {
+            "type": "command",
+            "command": command,
+            "timeout": 5,
+            "statusMessage": status_message,
+        }
+    )
 
-    if not any(
-        isinstance(item, dict)
-        and item.get("type") == "command"
-        and item.get("command") == command
-        for item in group["hooks"]
-    ):
-        group["hooks"].append(
-            {
-                "type": "command",
-                "command": command,
-                "timeout": 5,
-                "statusMessage": "Matching terminal background to the current title",
-            }
-        )
 
-temporary = hooks_file.with_name(f"{hooks_file.name}.tmp.{os.getpid()}")
-temporary.write_text(json.dumps(config, indent=2) + "\n")
-os.replace(temporary, hooks_file)
+# Keep personal hooks, but move both tuicolors events out of the global config.
+global_config, global_hooks = load_config(hooks_file)
+remove_command(global_hooks, {command, legacy_command})
+save_config(hooks_file, global_config)
+
+# Replace the old IDD start/prompt hooks with the named tuicolors hooks while
+# preserving IDD's stop and session-end hooks.
+project_config, project_hooks = load_config(project_hooks_file)
+remove_command(
+    project_hooks,
+    {"npm exec -- idd status-hook start", legacy_command},
+    events={"SessionStart", "UserPromptSubmit"},
+)
+add_hook(project_hooks, "SessionStart", project_command, "tuicolor")
+add_hook(project_hooks, "UserPromptSubmit", project_command, "tuicolor")
+add_hook(project_hooks, "Stop", project_command, "tuicolor")
+save_config(project_hooks_file, project_config)
 Path(legacy_command).unlink(missing_ok=True)
 PY
 

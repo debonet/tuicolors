@@ -17,7 +17,7 @@ from tuicolors_platforms import for_current_platform
 
 PALETTE = {
     "amber": "#332400",
-    "blue": "#101b38",
+    "blue": "#0b3264",
     "cyan": "#082b35",
     "denim": "#112538",
     "emerald": "#0c2c1e",
@@ -292,10 +292,14 @@ def apply(directory: str, platform, settings: dict[str, object]) -> int:
             platform.write_color(terminal, color)
         return 0
 
-    tty = platform.nearest_tty()
+    tty = platform.nearest_tty(directory)
     matches = [term for term in platform.get_terminal_records() if term["tty"] == tty]
     if len(matches) != 1:
         raise RuntimeError(f"expected one {platform.name} terminal for {tty}; found {len(matches)}")
+    if matches[0]["directory"] != directory:
+        raise RuntimeError(
+            f"refusing to color {matches[0]['directory']}: it does not match requested directory {directory}"
+        )
     platform.write_color(matches[0], title_color(matches[0]["title"]))
     return 0
 

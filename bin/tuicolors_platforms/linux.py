@@ -15,7 +15,7 @@ def get_terminal_records():
     _not_implemented()
 
 
-def nearest_tty():
+def nearest_tty(expected_directory=None):
     _not_implemented()
 
 
