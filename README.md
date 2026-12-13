@@ -1,8 +1,10 @@
 # tuicolors
 
-Set a dark terminal background from its title, with an optional persistent
-color override for the current directory. Terminal discovery and color output
-are behind platform adapters.
+tuicolors makes multiple local coding-agent sessions easier to tell apart. It
+gives each terminal window a dark background based on its title, and lets you
+assign a persistent color to a directory when you want its windows to match.
+Agent hooks update the color during a session; the CLI also lets you set or
+clear it yourself.
 
 ## Support status and requirements
 
@@ -38,7 +40,8 @@ modules in `~/.local/bin`. It creates
 `~/.config/tuicolors/config` if absent and registers named Codex hooks in this
 checkout's `.codex/hooks.json`. It removes old tuicolors entries from the
 global Codex hooks file but preserves unrelated hooks. It does not install
-Claude Code hooks.
+Claude Code hooks. After pulling an update, rerun `./install.sh` to refresh the
+installed CLI and hook and add any new default settings.
 
 To check the CLI manually, run this inside the Ghostty terminal you want to
 color:
@@ -105,23 +108,28 @@ working directory matches, so tabs with different titles share the same color.
 `clear` (also available as `reset`) deletes the setting and restores
 title-derived colors.
 
-On installation, the default settings are written to
+On installation, settings are written to
 `~/.config/tuicolors/config` (or `$XDG_CONFIG_HOME/tuicolors/config`). The
-installer preserves this file once it exists:
+installer preserves existing values and adds defaults that are missing:
 
 ```json
 {
   "perDirectory": true,
   "filename": ".tuicolor",
-  "addToGitignore": true
+  "addToGitignore": true,
+  "errorLogFile": "~/.local/state/tuicolors/errors.log"
 }
 ```
 
 Set `perDirectory` to `false` to store overrides in the user-level config,
 keyed by absolute directory path. Set `addToGitignore` to `false` to keep
-`.tuicolor` visible to Git. Existing overrides from earlier releases are
-migrated into the directory file the next time that directory is opened by a
-hook or changed with `set`.
+`.tuicolor` visible to Git. `errorLogFile` sets where CLI and hook errors are
+logged as JSON lines; by default it uses `$XDG_STATE_HOME/tuicolors/errors.log`
+or `~/.local/state/tuicolors/errors.log`. Set it to `false` to disable file
+logging. Each entry includes the time, hook event when available, and error
+message. Existing overrides from earlier releases are migrated into the
+directory file the next time that directory is opened by a hook or changed
+with `set`.
 
 Agent hooks do not generally register slash commands. For example, Codex CLI
 removed custom prompts in 0.117.0, so `/color` and `/prompts:color` are

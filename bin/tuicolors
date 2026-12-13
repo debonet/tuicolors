@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from tuicolors_platforms import for_current_platform
+from tuicolors_logging import default_error_log_file, log_error
 
 
 PALETTE = {
@@ -50,6 +51,7 @@ DEFAULT_SETTINGS = {
     "perDirectory": True,
     "filename": ".tuicolor",
     "addToGitignore": True,
+    "errorLogFile": str(default_error_log_file()),
 }
 
 
@@ -88,6 +90,14 @@ def load_settings() -> dict[str, object]:
         raise RuntimeError(f"perDirectory in {path} must be true or false")
     if not isinstance(settings["addToGitignore"], bool):
         raise RuntimeError(f"addToGitignore in {path} must be true or false")
+    error_log_file = settings["errorLogFile"]
+    if error_log_file is not False:
+        if not isinstance(error_log_file, str) or not error_log_file:
+            raise RuntimeError(f"errorLogFile in {path} must be an absolute path or false")
+        error_log_path = Path(os.path.expanduser(error_log_file))
+        if not error_log_path.is_absolute():
+            raise RuntimeError(f"errorLogFile in {path} must be an absolute path or false")
+        settings["errorLogFile"] = str(error_log_path)
     filename = settings["filename"]
     if (
         not isinstance(filename, str)
@@ -316,6 +326,8 @@ def main() -> int:
     clear_parser.add_argument("--cwd", default=os.getcwd())
     args = parser.parse_args()
 
+    settings = None
+    directory = args.cwd
     try:
         platform = for_current_platform()
         settings = load_settings()
@@ -326,7 +338,12 @@ def main() -> int:
             return set_directory(directory, parse_color(args.color), platform, settings)
         return reset_directory(directory, platform, settings)
     except (OSError, RuntimeError) as exc:
+        log_error(f"{args.action} failed for {directory}: {exc}", settings)
         print(f"tuicolors: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        log_error(f"{args.action} failed unexpectedly for {directory}: {exc}", settings)
+        print(f"tuicolors: unexpected error: {exc}", file=sys.stderr)
         return 1
 
 

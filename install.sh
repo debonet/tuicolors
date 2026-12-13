@@ -16,6 +16,7 @@ install -d -m 755 "$bin_dir" "$platform_dir" "$codex_home" "$config_dir"
 install -m 755 "$project_dir/bin/tuicolors" "$bin_dir/tuicolors"
 install -m 755 "$project_dir/bin/set-bg-color-like-title" "$bin_dir/set-bg-color-like-title"
 install -m 755 "$project_dir/bin/codex-tuicolors-hook" "$hook_command"
+install -m 644 "$project_dir/bin/tuicolors_logging.py" "$bin_dir/tuicolors_logging.py"
 install -m 644 "$project_dir"/bin/tuicolors_platforms/*.py "$platform_dir/"
 
 python3 - "$hooks_file" "$project_hooks_file" "$hook_command" "$project_hook_command" "$legacy_hook_command" "$config_dir/config" <<'PY'
@@ -30,16 +31,25 @@ command = sys.argv[3]
 project_command = sys.argv[4]
 legacy_command = sys.argv[5]
 settings_file = Path(sys.argv[6])
+state_dir = Path(os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state"))
+default_error_log = str(state_dir / "tuicolors" / "errors.log")
 
-if not settings_file.exists():
+settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
+if not isinstance(settings, dict):
+    raise SystemExit(f"{settings_file} must contain a JSON object")
+settings_changed = False
+for key, value in {
+    "perDirectory": True,
+    "filename": ".tuicolor",
+    "addToGitignore": True,
+    "errorLogFile": default_error_log,
+}.items():
+    if key not in settings:
+        settings[key] = value
+        settings_changed = True
+if settings_changed or not settings_file.exists():
     temporary = settings_file.with_name(f"{settings_file.name}.tmp.{os.getpid()}")
-    temporary.write_text(
-        json.dumps(
-            {"perDirectory": True, "filename": ".tuicolor", "addToGitignore": True},
-            indent=2,
-        )
-        + "\n"
-    )
+    temporary.write_text(json.dumps(settings, indent=2) + "\n")
     os.replace(temporary, settings_file)
 
 def load_config(path):
