@@ -1,349 +1,625 @@
 #!/usr/bin/env python3
-"""Set terminal backgrounds by title or directory override."""
+"""Manage directory colors and wrap coding-agent sessions."""
 
 from __future__ import annotations
 
 import argparse
-import colorsys
+import hashlib
 import json
 import os
 import re
-import secrets
+import signal
+import subprocess
 import sys
+import tempfile
+import time
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
-from tuicolors_platforms import for_current_platform
-from tuicolors_logging import default_error_log_file, log_error
+import yaml
+
+from tuicolors_colors import DEFAULT_FRAME_SECONDS, directory_color, parse_color, resolve_color, state_color, state_frame
+from tuicolors_logging import log_error
+from tuicolors_platforms import terminal_adapter
+
+LEASE_SECONDS = 300
+POLL_SECONDS = 0.05
+REASSERT_SECONDS = 1.0
 
 
-PALETTE = {
-    "amber": "#332400",
-    "blue": "#0b3264",
-    "cyan": "#082b35",
-    "denim": "#112538",
-    "emerald": "#0c2c1e",
-    "fuchsia": "#2d102b",
-    "green": "#102914",
-    "heliotrope": "#251331",
-    "indigo": "#17143a",
-    "jade": "#0d2b25",
-    "khaki": "#2b2916",
-    "lavender": "#241930",
-    "magenta": "#300d25",
-    "navy": "#0c1b32",
-    "ochre": "#302006",
-    "purple": "#21102f",
-    "quartz": "#24242a",
-    "red": "#301015",
-    "scarlet": "#34120b",
-    "teal": "#092a2a",
-    "ultramarine": "#11193a",
-    "violet": "#211039",
-    "wine": "#2e101e",
-    "xanadu": "#1d2a20",
-    "yellow": "#30290a",
-    "zaffre": "#101939",
-}
-LETTER_COLORS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", PALETTE.values()))
-TITLE_STATUS_PREFIX = re.compile(r"^.*Action Required\s*\|\s*")
-HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
-DEFAULT_SETTINGS = {
-    "perDirectory": True,
-    "filename": ".tuicolor",
-    "addToGitignore": True,
-    "errorLogFile": str(default_error_log_file()),
-}
-
-
-def canonical_directory(path: str) -> str:
-    return os.path.realpath(os.path.expanduser(path))
-
-
-def config_directory() -> Path:
-    root = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(root) / "tuicolors"
-
-
-def legacy_config_directory() -> Path:
-    root = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(root) / "tuicolors-ghostty-mac"
-
-
-def settings_file() -> Path:
-    return config_directory() / "config"
-
-
-def load_settings() -> dict[str, object]:
-    path = settings_file()
+def read_document(path: Path) -> dict:
     if not path.exists():
-        return dict(DEFAULT_SETTINGS)
-    try:
-        payload = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"cannot read settings from {path}: {exc}") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError(f"settings in {path} must be a JSON object")
-
-    settings = dict(DEFAULT_SETTINGS)
-    settings.update(payload)
-    if not isinstance(settings["perDirectory"], bool):
-        raise RuntimeError(f"perDirectory in {path} must be true or false")
-    if not isinstance(settings["addToGitignore"], bool):
-        raise RuntimeError(f"addToGitignore in {path} must be true or false")
-    error_log_file = settings["errorLogFile"]
-    if error_log_file is not False:
-        if not isinstance(error_log_file, str) or not error_log_file:
-            raise RuntimeError(f"errorLogFile in {path} must be an absolute path or false")
-        error_log_path = Path(os.path.expanduser(error_log_file))
-        if not error_log_path.is_absolute():
-            raise RuntimeError(f"errorLogFile in {path} must be an absolute path or false")
-        settings["errorLogFile"] = str(error_log_path)
-    filename = settings["filename"]
-    if (
-        not isinstance(filename, str)
-        or not filename
-        or filename in {".", "..", ".gitignore"}
-        or Path(filename).name != filename
-    ):
-        raise RuntimeError(f"filename in {path} must be a filename without directory components")
-    return settings
-
-
-def override_file(directory: str, settings: dict[str, object]) -> Path:
-    return Path(directory) / str(settings["filename"])
-
-
-def legacy_override_files() -> list[Path]:
-    return [
-        config_directory() / "directory-colors.json",
-        legacy_config_directory() / "directory-colors.json",
-    ]
-
-
-def read_global_overrides() -> dict[str, str]:
-    result: dict[str, str] = {}
-    for path in reversed(legacy_override_files()):
-        if not path.exists():
-            continue
+        return {}
+    raw = path.read_text(encoding="utf-8")
+    if re.fullmatch(r"\s*#[0-9a-fA-F]{6}\s*", raw):
+        return {"color": parse_color(raw.strip())}
+    value = yaml.safe_load(raw)
+    if value is None:
+        return {}
+    if isinstance(value, str):
         try:
-            payload = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError) as exc:
-            raise RuntimeError(f"cannot read {path}: {exc}") from exc
-        directories = payload.get("directories", {}) if isinstance(payload, dict) else {}
-        if not isinstance(directories, dict):
-            raise RuntimeError(f"invalid directory-color data in {path}")
-        values = {str(key): str(value) for key, value in directories.items()}
-        if any(not HEX_COLOR.fullmatch(value) for value in values.values()):
-            raise RuntimeError(f"invalid color value in {path}")
-        result.update(values)
-    return result
-
-
-def load_override(directory: str, settings: dict[str, object]) -> str | None:
-    if settings["perDirectory"]:
-        path = override_file(directory, settings)
-        if path.exists():
-            try:
-                color = path.read_text().strip()
-            except OSError as exc:
-                raise RuntimeError(f"cannot read directory color setting {path}: {exc}") from exc
-            if not HEX_COLOR.fullmatch(color):
-                raise RuntimeError(f"invalid color value in {path}")
-            return color.lower()
-
-    legacy_color = read_global_overrides().get(directory)
-    if legacy_color is None:
-        return None
-    if settings["perDirectory"]:
-        try:
-            save_override(directory, legacy_color, settings)
-        except (OSError, RuntimeError):
+            return {"color": parse_color(value)}
+        except ValueError:
             pass
-    return legacy_color
+    if not isinstance(value, dict):
+        raise ValueError(f"{path} must contain a YAML mapping")
+    return value
 
 
-def write_gitignore_entry(directory: str, filename: str) -> None:
-    directory_path = Path(directory)
-    repository_root = next(
-        (candidate for candidate in (directory_path, *directory_path.parents) if (candidate / ".git").exists()),
-        None,
-    )
-    if repository_root is None:
-        return
-    relative_path = (directory_path / filename).relative_to(repository_root).as_posix()
-    entry = filename if directory_path == repository_root else f"/{relative_path}"
-    path = repository_root / ".gitignore"
+def global_settings() -> dict:
+    root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    path = root / "tuicolors" / "config"
+    defaults = {
+        "perDirectory": True,
+        "filename": ".tuicolors",
+        "centralizedDirectory": str(Path.home() / ".tuicolors"),
+        "addToGitignore": True,
+        "errorLogFile": str(Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "tuicolors" / "errors.log"),
+    }
     try:
-        content = path.read_text() if path.exists() else ""
-    except OSError as exc:
-        raise RuntimeError(f"cannot update {path}: {exc}") from exc
-    if entry in content.splitlines():
-        return
-    separator = "" if not content or content.endswith("\n") else "\n"
-    try:
-        path.write_text(content + separator + entry + "\n")
-    except OSError as exc:
-        raise RuntimeError(f"cannot update {path}: {exc}") from exc
+        settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot read global tuicolors config {path}: {exc}") from exc
+    if not isinstance(settings, dict):
+        raise ValueError(f"global tuicolors config {path} must contain a JSON object")
+    defaults.update(settings)
+    if not isinstance(defaults["perDirectory"], bool):
+        raise ValueError("perDirectory in global config must be true or false")
+    if not isinstance(defaults["addToGitignore"], bool):
+        raise ValueError("addToGitignore in global config must be true or false")
+    filename = defaults["filename"]
+    if not isinstance(filename, str) or not filename or filename in {".", "..", ".gitignore"} or filename.endswith(".lock") or Path(filename).name != filename:
+        raise ValueError("filename in global config must be a safe single filename")
+    if not isinstance(defaults["centralizedDirectory"], str) or not defaults["centralizedDirectory"]:
+        raise ValueError("centralizedDirectory in global config must be a path")
+    if defaults["errorLogFile"] is not False and (not isinstance(defaults["errorLogFile"], str) or not defaults["errorLogFile"]):
+        raise ValueError("errorLogFile in global config must be a path or false")
+    return defaults
 
 
-def update_global_override(directory: str, color: str | None) -> None:
-    def update():
-        if color is None:
-            for path in legacy_override_files():
-                if not path.exists():
-                    continue
-                try:
-                    payload = json.loads(path.read_text())
-                except (OSError, json.JSONDecodeError) as exc:
-                    raise RuntimeError(f"cannot read {path}: {exc}") from exc
-                directories = payload.get("directories", {}) if isinstance(payload, dict) else {}
-                if not isinstance(directories, dict):
-                    raise RuntimeError(f"invalid directory-color data in {path}")
-                current = {str(key): str(value) for key, value in directories.items()}
-                current.pop(directory, None)
-                temporary = path.with_name(f"{path.name}.tmp.{os.getpid()}")
-                temporary.write_text(json.dumps({"version": 1, "directories": current}, indent=2) + "\n")
-                os.replace(temporary, path)
-            return
-
-        current = read_global_overrides()
-        current[directory] = color
-        path = config_directory() / "directory-colors.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f"{path.name}.tmp.{os.getpid()}")
-        temporary.write_text(json.dumps({"version": 1, "directories": current}, indent=2) + "\n")
-        os.replace(temporary, path)
-
-    if os.name == "nt":
-        if color is None and not any(path.exists() for path in legacy_override_files()):
-            return
-        update()
-        return
-    import fcntl
-
-    if color is None and not any(path.exists() for path in legacy_override_files()):
-        return
-    folder = config_directory()
-    folder.mkdir(parents=True, exist_ok=True)
-    lock_path = folder / ".lock"
-    with lock_path.open("a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        update()
+def split_color_terms(value: str) -> list[str]:
+    """Split a comma sequence without splitting commas inside RGB tuples."""
+    terms = []
+    start = 0
+    depth = 0
+    for index, character in enumerate(value):
+        if character == "(":
+            depth += 1
+        elif character == ")":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("unmatched ')' in color sequence")
+        elif character == "," and depth == 0:
+            terms.append(value[start:index].strip())
+            start = index + 1
+    if depth:
+        raise ValueError("unmatched '(' in color sequence")
+    terms.append(value[start:].strip())
+    if any(not term for term in terms):
+        raise ValueError("color sequence contains an empty item")
+    return terms
 
 
-def save_override(directory: str, color: str | None, settings: dict[str, object]) -> None:
+def normalize_expression(value: str) -> str:
+    expression = re.sub(r"\s+", " ", value.strip().lower())
+    if expression in {
+        "directory", "dark directory", "bright directory",
+        "title", "dark title", "bright title",
+    }:
+        return expression
+    if expression.startswith("very "):
+        resolve_color(expression, "#808080")
+        return expression
+    return parse_color(value, allow_random=True)
+
+
+def parse_color_sequence(arguments: list[str]):
+    raw = " ".join(arguments).strip()
+    if raw.startswith("[") and raw.endswith("]"):
+        raw = raw[1:-1].strip()
+    if not raw:
+        raise ValueError("provide one or more colors")
+    values = []
+    for term in split_color_terms(raw):
+        pair = re.fullmatch(r"(.+?)\s*\|\s*(\d+(?:\.\d+)?)\s*(?:ms)?", term, re.IGNORECASE)
+        if pair:
+            values.extend((normalize_expression(pair.group(1)), float(pair.group(2))))
+            if values[-1] <= 0:
+                raise ValueError("color durations must be greater than zero milliseconds")
+            continue
+        duration = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:ms)?", term, re.IGNORECASE)
+        if duration:
+            if not values or not isinstance(values[-1], str):
+                raise ValueError("a duration must follow a color")
+            amount = float(duration.group(1))
+            if amount <= 0:
+                raise ValueError("color durations must be greater than zero milliseconds")
+            values.append(amount)
+            continue
+        values.append(normalize_expression(term))
+    if len(values) == 1:
+        return values[0]
+    return values
+
+
+def document_path() -> Path:
+    explicit = os.environ.get("TUICOLORS_STATE_FILE")
+    if explicit:
+        return Path(explicit).resolve()
+    return document_path_for(Path.cwd())
+
+
+def document_path_for(directory: Path) -> Path:
+    directory = directory.resolve()
+    settings = global_settings()
     if settings["perDirectory"]:
-        path = override_file(directory, settings)
-        if color is None:
-            path.unlink(missing_ok=True)
-        else:
-            temporary = path.with_name(f"{path.name}.tmp.{os.getpid()}")
-            temporary.write_text(color + "\n")
-            os.replace(temporary, path)
-        if settings["addToGitignore"] and color is not None:
-            write_gitignore_entry(directory, path.name)
-        update_global_override(directory, None)
+        return (directory / settings["filename"]).resolve()
+    central = Path(os.path.expanduser(settings["centralizedDirectory"]))
+    if not central.is_absolute():
+        central = Path.home() / central
+    central = central.resolve()
+    safe_path = re.sub(r"[^A-Za-z0-9._-]", "-", str(directory))
+    suffix = hashlib.sha256(str(directory).encode("utf-8")).hexdigest()[:8]
+    return central / f"settings-{safe_path}-{suffix}.yml"
+
+
+def ensure_gitignore(path: Path) -> None:
+    settings = global_settings()
+    if not settings["perDirectory"] or not settings["addToGitignore"]:
         return
-
-    update_global_override(directory, color)
-
-
-def title_color(title: str) -> str:
-    cleaned = TITLE_STATUS_PREFIX.sub("", title)
-    match = re.search(r"[A-Za-z]", cleaned)
-    if not match:
-        raise RuntimeError(f"no A–Z letter found in terminal title: {title!r}")
-    return LETTER_COLORS[match.group(0).upper()]
-
-
-def random_dark_color() -> str:
-    hue = secrets.randbelow(3600) / 3600
-    saturation = 0.58 + secrets.randbelow(33) / 100
-    value = 0.27 + secrets.randbelow(20) / 100
-    rgb = colorsys.hsv_to_rgb(hue, saturation, value)
-    return "#" + "".join(f"{round(channel * 255):02x}" for channel in rgb)
+    directory = path.parent.resolve()
+    repository = next((candidate for candidate in (directory, *directory.parents) if (candidate / ".git").exists()), None)
+    if repository is None:
+        return
+    relative = path.relative_to(repository).as_posix()
+    entries = [path.name, path.name + ".lock"] if directory == repository else [f"/{relative}", f"/{relative}.lock"]
+    gitignore = repository / ".gitignore"
+    content = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
+    existing = set(content.splitlines())
+    missing = [entry for entry in entries if entry not in existing]
+    if missing:
+        with gitignore.open("a", encoding="utf-8") as stream:
+            if content and not content.endswith("\n"):
+                stream.write("\n")
+            stream.write("\n".join(missing) + "\n")
 
 
-def parse_color(value: str) -> str:
-    lowered = value.lower()
-    if lowered == "random":
-        return random_dark_color()
-    if lowered in PALETTE:
-        return PALETTE[lowered]
-    if HEX_COLOR.fullmatch(value):
-        return value.lower()
-    names = ", ".join(PALETTE)
-    raise RuntimeError(f"use a color name ({names}), #rrggbb, or random")
-
-
-def set_directory(directory: str, color: str, platform, settings: dict[str, object]) -> int:
-    save_override(directory, color, settings)
-    matching = [term for term in platform.get_terminal_records() if term["directory"] == directory]
-    for terminal in matching:
-        platform.write_color(terminal, color)
-    print(f"Saved {color} for {directory}; updated {len(matching)} {platform.name} terminal(s).")
-    return 0
-
-
-def reset_directory(directory: str, platform, settings: dict[str, object]) -> int:
-    save_override(directory, None, settings)
-    terminals = [term for term in platform.get_terminal_records() if term["directory"] == directory]
-    for terminal in terminals:
-        platform.write_color(terminal, title_color(terminal["title"]))
-    print(f"Removed the color override for {directory}; restored title colors on {len(terminals)} {platform.name} terminal(s).")
-    return 0
-
-
-def apply(directory: str, platform, settings: dict[str, object]) -> int:
-    color = load_override(directory, settings)
-    if color is not None:
-        terminals = [term for term in platform.get_terminal_records() if term["directory"] == directory]
-        for terminal in terminals:
-            platform.write_color(terminal, color)
-        return 0
-
-    tty = platform.nearest_tty(directory)
-    matches = [term for term in platform.get_terminal_records() if term["tty"] == tty]
-    if len(matches) != 1:
-        raise RuntimeError(f"expected one {platform.name} terminal for {tty}; found {len(matches)}")
-    if matches[0]["directory"] != directory:
-        raise RuntimeError(
-            f"refusing to color {matches[0]['directory']}: it does not match requested directory {directory}"
-        )
-    platform.write_color(matches[0], title_color(matches[0]["title"]))
-    return 0
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(prog="tuicolors")
-    commands = parser.add_subparsers(dest="action", required=True)
-    apply_parser = commands.add_parser("apply", help="apply a directory override or title-derived color")
-    apply_parser.add_argument("--cwd", default=os.getcwd())
-    set_parser = commands.add_parser("set", help="save and apply a directory color")
-    set_parser.add_argument("color")
-    set_parser.add_argument("--cwd", default=os.getcwd())
-    clear_parser = commands.add_parser("clear", aliases=["reset"], help="remove a directory override")
-    clear_parser.add_argument("--cwd", default=os.getcwd())
-    args = parser.parse_args()
-
-    settings = None
-    directory = args.cwd
+def atomic_yaml(path: Path, document: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
     try:
-        platform = for_current_platform()
-        settings = load_settings()
-        directory = canonical_directory(args.cwd)
-        if args.action == "apply":
-            return apply(directory, platform, settings)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            yaml.safe_dump(document, stream, sort_keys=False, allow_unicode=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def locked_update(path: Path, update) -> dict:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = path.with_name(path.name + ".lock")
+    with lock.open("a+") as stream:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        try:
+            document = read_document(path)
+            update(document)
+            atomic_yaml(path, document)
+            ensure_gitignore(path)
+            return document
+        finally:
+            if os.name == "nt":
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def set_state(path: Path, run_id: str, state: str) -> None:
+    if state not in {"working", "blocked", "completed"}:
+        raise ValueError(f"unknown state: {state}")
+    def update(doc):
+        doc["state"] = state
+        if state == "blocked":
+            doc["blocked-until-prompt"] = True
+        else:
+            doc.pop("blocked-until-prompt", None)
+        doc[f"state-{run_id}"] = state
+        doc[f"heartbeat-{run_id}"] = utc_now()
+    locked_update(path, update)
+
+
+def set_directory_state(path: Path, state: str) -> None:
+    if state not in {"working", "blocked", "completed"}:
+        raise ValueError(f"unknown state: {state}")
+    def update(doc):
+        doc["state"] = state
+        if state == "blocked":
+            doc["blocked-until-prompt"] = True
+        else:
+            doc.pop("blocked-until-prompt", None)
+    locked_update(path, update)
+
+
+def set_hook_state(
+    path: Path,
+    run_id: str,
+    state: str,
+    event_time: int,
+    title: str | None = None,
+    turn_id: str | None = None,
+    new_turn: bool = False,
+) -> bool:
+    changed = False
+    def update(doc):
+        nonlocal changed
+        sequence_key = f"hook-time-{run_id}"
+        active_turn_key = f"active-turn-{run_id}"
+        try:
+            previous_time = int(doc.get(sequence_key, 0))
+        except (TypeError, ValueError):
+            previous_time = 0
+        if event_time < previous_time:
+            return
+        active_turn = doc.get(active_turn_key)
+        if state == "completed" and turn_id and active_turn and turn_id != active_turn:
+            return
+        if new_turn:
+            doc.pop("blocked-until-prompt", None)
+        elif doc.get("blocked-until-prompt") and state != "blocked":
+            changed = True
+            return
+        doc[sequence_key] = event_time
+        if new_turn and turn_id:
+            doc[active_turn_key] = turn_id
+        if state == "completed" and doc.get("state") != "working":
+            changed = True
+            return
+        doc["state"] = state
+        if title is not None:
+            doc["terminal-title"] = title
+        changed = True
+    locked_update(path, update)
+    return changed
+
+
+def renew_heartbeat(path: Path, run_id: str) -> None:
+    locked_update(path, lambda doc: doc.__setitem__(f"heartbeat-{run_id}", utc_now()))
+
+
+def uses_title(document: dict) -> bool:
+    for key, value in document.items():
+        if not isinstance(key, str) or not key.startswith("color-"):
+            continue
+        terms = value if isinstance(value, list) else [value]
+        if any(isinstance(term, str) and re.search(r"\btitle\b", term, re.IGNORECASE) for term in terms):
+            return True
+    return False
+
+
+def remove_run(path: Path, run_id: str) -> None:
+    def update(doc):
+        if doc.get("state") == "working":
+            doc["state"] = "completed"
+        doc.pop(f"state-{run_id}", None)
+        doc.pop(f"heartbeat-{run_id}", None)
+        doc.pop(f"hook-time-{run_id}", None)
+        doc.pop(f"active-turn-{run_id}", None)
+    locked_update(path, update)
+
+
+def prune_expired(document: dict) -> bool:
+    changed = False
+    now = time.time()
+    for key, state in list(document.items()):
+        if not isinstance(key, str) or not key.startswith("state-") or state not in {"working", "blocked", "completed"}:
+            continue
+        run_id = key.removeprefix("state-")
+        timestamp = document.get(f"heartbeat-{run_id}")
+        try:
+            age = now - datetime.fromisoformat(str(timestamp)).timestamp()
+        except (TypeError, ValueError, OverflowError):
+            age = LEASE_SECONDS + 1
+        if age > LEASE_SECONDS:
+            document.pop(key, None)
+            document.pop(f"heartbeat-{run_id}", None)
+            changed = True
+    return changed
+
+
+def current_color(document: dict, run_id: str, directory: Path, phase: int) -> str | None:
+    document = with_legacy_color(document, directory)
+    state = document.get("state")
+    if state not in {"working", "blocked", "completed"}:
+        state = document.get(f"state-{run_id}")
+    if state in {"working", "blocked", "completed"}:
+        return state_color(document, state, directory, phase, document.get("terminal-title"))
+    configured = document.get("color")
+    if configured is None:
+        return directory_color(directory)
+    if not isinstance(configured, str):
+        raise ValueError("color must be a color expression")
+    from tuicolors_colors import resolve_color
+    return resolve_color(configured, directory_color(directory), document.get("terminal-title"))
+
+
+def with_legacy_color(document: dict, directory: Path) -> dict:
+    if document.get("color") is not None:
+        return document
+    legacy = directory / ".tuicolor"
+    if legacy.exists():
+        raw = legacy.read_text(encoding="utf-8").strip()
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", raw):
+            return {**document, "color": parse_color(raw)}
+    root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tuicolors"
+    for candidate in (root / "directory-colors.json", root.parent / "tuicolors-ghostty-mac" / "directory-colors.json"):
+        if not candidate.exists():
+            continue
+        data = json.loads(candidate.read_text(encoding="utf-8"))
+        values = data.get("directories", {}) if isinstance(data, dict) else {}
+        value = values.get(str(directory)) if isinstance(values, dict) else None
+        if value:
+            return {**document, "color": parse_color(str(value))}
+    return document
+
+
+def remove_legacy_colors(directory: Path, state_file: Path) -> None:
+    local = directory / ".tuicolor"
+    if local.resolve() != state_file.resolve() and local.exists():
+        raw = local.read_text(encoding="utf-8").strip()
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", raw):
+            local.unlink(missing_ok=True)
+    root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    for candidate in (root / "tuicolors" / "directory-colors.json", root / "tuicolors-ghostty-mac" / "directory-colors.json"):
+        if not candidate.exists():
+            continue
+        data = json.loads(candidate.read_text(encoding="utf-8"))
+        values = data.get("directories", {}) if isinstance(data, dict) else {}
+        if not isinstance(values, dict) or str(directory) not in values:
+            continue
+        values.pop(str(directory), None)
+        temp = candidate.with_name(candidate.name + f".tmp.{os.getpid()}")
+        temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(temp, candidate)
+
+
+def run_agent(command: list[str]) -> int:
+    if not command:
+        raise ValueError("provide a harness command after 'tuicolors run'")
+    path = document_path()
+    run_id = str(uuid.uuid4())
+    directory = Path.cwd().resolve()
+    env = os.environ.copy()
+    env["TUICOLORS_RUN_ID"] = run_id
+    env["TUICOLORS_STATE_FILE"] = str(path)
+    # Keep the terminal in the active color immediately; the stop hook marks
+    # the directory completed when the response ends.
+    set_state(path, run_id, "working")
+    child = None
+    previous_signal = {}
+    def forward(signum, _frame):
+        if child is not None and child.poll() is None:
+            child.send_signal(signum)
+    for sig in (signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGHUP", signal.SIGTERM)):
+        previous_signal[sig] = signal.signal(sig, forward)
+    last_color = object()
+    last_apply = 0.0
+    last_heartbeat = time.monotonic()
+    phase = 0
+    next_phase = time.monotonic()
+    last_state = None
+    try:
+        adapter = terminal_adapter.for_current_terminal()
+        fd = sys.stdout.fileno() if sys.stdout.isatty() else sys.stderr.fileno()
+        if not os.isatty(fd):
+            raise RuntimeError("tuicolors run requires an interactive terminal")
+        child = subprocess.Popen(command, env=env)
+        while child.poll() is None:
+            now = time.monotonic()
+            if now - last_heartbeat > LEASE_SECONDS / 3:
+                renew_heartbeat(path, run_id)
+                last_heartbeat = now
+            document = read_document(path)
+            if prune_expired(document):
+                def prune(doc):
+                    prune_expired(doc)
+                locked_update(path, prune)
+                document = read_document(path)
+            state = document.get("state")
+            if state not in {"working", "blocked", "completed"}:
+                state = document.get(f"state-{run_id}")
+            if state != last_state:
+                phase = 0
+                last_state = state
+                next_phase = now
+            if state in {"working", "blocked", "completed"}:
+                color, duration = state_frame(
+                    with_legacy_color(document, directory),
+                    state,
+                    directory,
+                    phase,
+                    document.get("terminal-title"),
+                )
+                if duration is not None and now >= next_phase:
+                    if next_phase != now:
+                        phase += 1
+                        color, duration = state_frame(
+                            with_legacy_color(document, directory),
+                            state,
+                            directory,
+                            phase,
+                            document.get("terminal-title"),
+                        )
+                    next_phase = now + (duration or DEFAULT_FRAME_SECONDS)
+            else:
+                color = current_color(document, run_id, directory, phase)
+            if color != last_color or now - last_apply >= REASSERT_SECONDS:
+                adapter.set_background(fd, color)
+                last_color = color
+                last_apply = now
+            time.sleep(POLL_SECONDS)
+        status = child.wait()
+        return status if status >= 0 else 128 - status
+    finally:
+        for sig, handler in previous_signal.items():
+            signal.signal(sig, handler)
+        if child is not None and child.poll() is None:
+            try:
+                child.terminate()
+                child.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    child.kill()
+                    child.wait()
+                except OSError:
+                    pass
+        remove_run(path, run_id)
+        if child is not None:
+            try:
+                restored = current_color(read_document(path), run_id, directory, phase)
+                adapter.set_background(fd, restored)
+            except Exception:
+                try:
+                    adapter.set_background(fd, None)
+                except Exception:
+                    pass
+
+
+def hook(event: dict) -> int:
+    name = event.get("hook_event_name") or event.get("event")
+    name = str(name or "")
+    os.environ["TUICOLORS_HOOK_EVENT"] = name or "unknown"
+    event_time = time.time_ns()
+    state = None
+    if name in {"SessionStart", "UserPromptSubmit", "PostToolUse"}:
+        state = "working"
+    elif name == "PermissionRequest" or (name == "Notification" and event.get("notification_type") == "permission_prompt"):
+        state = "blocked"
+    elif name in {"SessionEnd", "Stop", "TurnComplete"}:
+        state = "completed"
+    if state:
+        raw_directory = event.get("cwd") or os.environ.get("PWD") or Path.cwd()
+        directory = Path(raw_directory).expanduser().resolve()
+        path = Path(os.environ["TUICOLORS_STATE_FILE"]).resolve() if os.environ.get("TUICOLORS_STATE_FILE") else document_path_for(directory)
+        run_id = os.environ.get("TUICOLORS_RUN_ID") or str(event.get("session_id") or "directory")
+        document = read_document(path)
+        title = None
+        if uses_title(document):
+            try:
+                adapter = terminal_adapter.for_current_terminal()
+                title = adapter.get_title()
+            except Exception as exc:
+                log_error(f"could not read the terminal title; title colors use the directory fallback: {exc}")
+        turn_id = event.get("turn_id")
+        set_hook_state(
+            path,
+            run_id,
+            state,
+            event_time,
+            title,
+            turn_id if isinstance(turn_id, str) else None,
+            new_turn=name in {"SessionStart", "UserPromptSubmit"},
+        )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="tuicolors")
+    sub = parser.add_subparsers(dest="action", required=True)
+    run = sub.add_parser("run", help="launch an agent inside a monitored terminal wrapper")
+    run.add_argument("command", nargs=argparse.REMAINDER)
+    state = sub.add_parser("state", help="set this wrapped run's state")
+    state.add_argument("value", choices=("working", "blocked", "completed"))
+    set_cmd = sub.add_parser("set", help="set one color sequence for all states")
+    set_cmd.add_argument("sequence", nargs=argparse.REMAINDER)
+    base_cmd = sub.add_parser("base", help="set or clear the persistent directory base color")
+    base_cmd.add_argument("color", nargs=argparse.REMAINDER)
+    sub.add_parser("clear", aliases=["reset"], help="restore the default colors for all states")
+    sub.add_parser("hook", help="read an agent lifecycle event from stdin")
+    state_colors = {}
+    for state_name in ("working", "blocked", "completed"):
+        state_parser = sub.add_parser(state_name, help=f"set the {state_name} color sequence")
+        state_parser.add_argument("sequence", nargs=argparse.REMAINDER)
+        state_colors[state_name] = state_parser
+    args = parser.parse_args(argv)
+    path = document_path()
+    try:
+        if args.action == "run":
+            return run_agent(args.command)
+        if args.action == "hook":
+            return hook(json.load(sys.stdin))
+        if args.action == "state":
+            run_id = os.environ.get("TUICOLORS_RUN_ID")
+            if run_id:
+                set_state(path, run_id, args.value)
+            else:
+                set_directory_state(path, args.value)
+            return 0
         if args.action == "set":
-            return set_directory(directory, parse_color(args.color), platform, settings)
-        return reset_directory(directory, platform, settings)
-    except (OSError, RuntimeError) as exc:
-        log_error(f"{args.action} failed for {directory}: {exc}", settings)
-        print(f"tuicolors: {exc}", file=sys.stderr)
-        return 1
+            sequence = parse_color_sequence(args.sequence)
+            def set_all_states(doc):
+                for state_name in state_colors:
+                    doc[f"color-{state_name}"] = list(sequence) if isinstance(sequence, list) else sequence
+            locked_update(path, set_all_states)
+            print("Set color sequence for working, blocked, and completed states.")
+            return 0
+        if args.action in state_colors:
+            sequence = parse_color_sequence(args.sequence)
+            locked_update(path, lambda doc: doc.__setitem__(f"color-{args.action}", sequence))
+            print(f"Set {args.action} color sequence.")
+            return 0
+        if args.action == "base":
+            if len(args.color) == 1 and args.color[0].lower() == "clear":
+                locked_update(path, lambda doc: doc.pop("color", None))
+                remove_legacy_colors(Path.cwd().resolve(), path)
+                print("Cleared the directory base color.")
+                return 0
+            color = parse_color_sequence(args.color)
+            if not isinstance(color, str):
+                raise ValueError("base color must be a single color without a duration")
+            if color in {"title", "dark title", "bright title"}:
+                raise ValueError("base color cannot depend on the terminal title; use a state color instead")
+            if color in {"directory", "dark directory", "bright directory"}:
+                resolve_color(color, directory_color(Path.cwd()))
+            locked_update(path, lambda doc: doc.__setitem__("color", color))
+            print("Set the directory base color.")
+            return 0
+        if args.action in {"clear", "reset"}:
+            def clear_state_colors(doc):
+                for state_name in state_colors:
+                    doc.pop(f"color-{state_name}", None)
+            locked_update(path, clear_state_colors)
+            print("Cleared state colors; defaults are active.")
+            return 0
+        return 2
     except Exception as exc:
-        log_error(f"{args.action} failed unexpectedly for {directory}: {exc}", settings)
-        print(f"tuicolors: unexpected error: {exc}", file=sys.stderr)
+        message = f"{args.action} failed: {exc}"
+        try:
+            doc = read_document(path)
+            errorfile = doc.get("errorfile", global_settings()["errorLogFile"])
+            if errorfile is not False:
+                error_path = Path(os.path.expanduser(str(errorfile)))
+                if not error_path.is_absolute():
+                    error_path = path.parent / error_path
+                error_path.parent.mkdir(parents=True, exist_ok=True)
+                with error_path.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps({"time": utc_now(), "run_id": os.environ.get("TUICOLORS_RUN_ID"), "event": os.environ.get("TUICOLORS_HOOK_EVENT", args.action), "message": str(exc)}) + "\n")
+        except Exception:
+            log_error(message)
+        print(f"tuicolors: {exc}", file=sys.stderr)
         return 1
 
 

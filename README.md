@@ -1,33 +1,30 @@
 # tuicolors
 
-tuicolors makes multiple local coding-agent sessions easier to tell apart. It
-gives each terminal window a dark background based on its title, and lets you
-assign a persistent color to a directory when you want its windows to match.
-Agent hooks update the color during a session; the CLI also lets you set or
-clear it yourself.
+`tuicolors` lets a coding agent's terminal background show whether the agent is
+working, waiting for permission, or has finished a turn. Launch the agent with
+`tuicolors run`; the wrapper keeps the terminal handle, passes the agent's
+arguments through, watches that directory's YAML settings/state file, and
+sends background changes from the wrapper process. Hooks update state without
+inferring a TTY from process ancestry; when title colors are configured, a
+synchronous hook asks the active terminal adapter for its title.
 
-## Support status and requirements
+## Support
 
-- **Implemented:** macOS with Ghostty 1.4 or later, Python 3, and
-  `osascript`.
-- **Not implemented yet:** Linux, Windows, and terminals other than Ghostty.
-  Those platforms currently fail with a message explaining that an adapter is
-  needed.
-
-The CLI is agent-independent. The installer registers Codex project hooks;
-Claude Code hooks are configured separately below.
-
-The macOS adapter asks Ghostty for the focused terminal's TTY, working
-directory, and title, then writes OSC 11 to that terminal. It checks that the
-terminal directory matches the agent's working directory before coloring it.
-It can fall back to the caller's TTY and process ancestry when needed.
-The first AppleScript use may ask macOS to let your terminal or agent control
-Ghostty. Allow that access; if it was denied, enable it under System Settings
-> Privacy & Security > Automation.
+- Implemented: Ghostty on macOS, using OSC 11 to set the background and OSC
+  111 to restore it.
+- Not implemented: Linux, Windows, and other macOS terminals. Their adapter
+  stubs report a clear error.
+- Hooks update the directory state for supported agents. The terminal
+  background is applied while the agent is launched through `tuicolors run`.
 
 ## Install
 
-Clone the repository and run the installer from its root:
+Requirements: macOS with Ghostty, Python 3.10 or newer, and Codex CLI or Claude
+Code if you want their hooks installed. The installer creates a virtual
+environment and installs the Python dependency for you. Other terminals and
+operating systems are not implemented yet.
+
+Clone the repository and run the installer:
 
 ```sh
 git clone https://github.com/debonet/tuicolors.git
@@ -35,192 +32,221 @@ cd tuicolors
 ./install.sh
 ```
 
-The installer puts `tuicolors`, the title helper, the Codex hook, and platform
-modules in `~/.local/bin`. It creates
-`~/.config/tuicolors/config` if absent and registers named Codex hooks in this
-checkout's `.codex/hooks.json`. It removes old tuicolors entries from the
-global Codex hooks file but preserves unrelated hooks. It does not install
-Claude Code hooks. After pulling an update, rerun `./install.sh` to refresh the
-installed CLI and hook and add any new default settings.
-
-To check the CLI manually, run this inside the Ghostty terminal you want to
-color:
+The installer copies the app into `~/.local/share/tuicolors`, creates a private
+Python 3.10+ virtual environment with the YAML dependency, installs
+`~/.local/bin/tuicolors` and its `tuicolor` alias, and configures Codex and
+Claude Code lifecycle hooks.
+It preserves unrelated hooks and global tuicolors settings. Ensure
+`~/.local/bin` is on `PATH`. For the current shell, run:
 
 ```sh
-~/.local/bin/tuicolors apply --cwd "$PWD"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Without a directory override, the first A–Z letter in the Ghostty terminal
-title selects a fixed dark shade. A persistent `.tuicolor` override takes
-precedence over the title.
-
-### Add support for another terminal or operating system
-
-Create `bin/tuicolors_platforms/<platform>_<term_program>.py`. The platform is
-`macos`, `linux`, or `windows`. The terminal suffix is the lowercase
-`TERM_PROGRAM` value with each run of non-alphanumeric characters changed to
-`_`; for example, `TERM_PROGRAM=iTerm.app` selects
-`macos_iterm_app.py`. When `TERM_PROGRAM` is unavailable, the CLI looks for
-the platform fallback module (`linux.py` or `windows.py`). The installer
-automatically copies every adapter module beside the CLI.
-
-An adapter exports:
-
-- `name`
-- `get_terminal_records()`, returning records with `tty`, `directory`, and
-  `title` (additional fields are allowed)
-- `nearest_tty(expected_directory=None)`, identifying the terminal that
-  belongs to the caller
-- `write_color(terminal, color)`, applying the color to that exact terminal
-
-The CLI matches the returned TTY against terminal records and passes the full
-record to `write_color`. Keep terminal-specific discovery and output in the
-adapter. Use OSC 11 when the terminal supports it; otherwise use that
-platform's supported control interface. Do not assume every terminal
-implements the same sequence. Validate the TTY and directory before writing
-so a hook cannot recolor another window.
-
-To add a new operating system, implement its platform fallback module and
-terminal adapters, update `bin/tuicolors_platforms/__init__.py` if the
-platform needs special selection, and add platform-specific tests and CI
-coverage. The current Linux and Windows modules are stubs only.
-
-Without an override, the first A–Z letter in the terminal title selects one of
-the fixed dark shades in `bin/tuicolors`. A transient `Action Required |`
-prefix is skipped when Codex adds it to the title.
-
-## Directory color override
-
-Set an override from a Ghostty terminal or an agent shell:
+To add it to zsh for future shells, add that line to `~/.zshrc`, then open a
+new shell or run `source ~/.zshrc`. Verify the installation with:
 
 ```sh
-~/.local/bin/tuicolors set blue
-~/.local/bin/tuicolors set '#203050'
-~/.local/bin/tuicolors set random
-~/.local/bin/tuicolors clear
+command -v tuicolors
+tuicolors --help
 ```
 
-Named colors use the fixed dark palette. Hex colors are saved exactly as
-entered. `random` generates and saves a dark color. By default, the setting is
-stored as a hex color in `.tuicolor` inside the current directory, so it moves
-with the directory. The hook applies it to every open Ghostty terminal whose
-working directory matches, so tabs with different titles share the same color.
-`clear` (also available as `reset`) deletes the setting and restores
-title-derived colors.
+In Codex, open `/hooks` and review/trust the named `tuicolor` entries. In
+Claude Code, accept the hook trust prompt and verify the hooks with `/hooks`.
+Rerun `./install.sh` after an update.
 
-On installation, settings are written to
-`~/.config/tuicolors/config` (or `$XDG_CONFIG_HOME/tuicolors/config`). The
-installer preserves existing values and adds defaults that are missing:
+## Use
+
+Launch an agent from the project directory:
+
+```sh
+tuicolors run codex --full-auto
+tuicolors run claude --model sonnet
+```
+
+The command and its arguments are passed to the child process. The wrapper
+forwards terminal input/output and signals, tracks the run, and restores the
+configured directory background when the process exits. `tuicolors run
+<command> [args...]` works with another local harness too; configure that
+harness's lifecycle hooks as described below.
+
+Set the same color sequence for every agent state, or customize states one at
+a time:
+
+```sh
+tuicolor working blue
+tuicolor blocked "bright directory, 1000ms, dark directory, 500ms, #00ff00, (12,34,56)"
+tuicolor completed '#203050'
+tuicolor set red
+tuicolor clear
+```
+
+`tuicolor` is an alias for `tuicolors`. State commands accept comma-separated
+colors; commas inside `(r,g,b)` tuples stay part of that color. A duration after
+a color sets how long it is displayed; omitted durations use 500 ms. `set`
+applies the same sequence to `working`, `blocked`, and `completed`. `clear`
+removes all three explicit state color settings, so their defaults take over.
+It preserves the directory's base color. Use `tuicolor base blue` to set that
+base, `tuicolor base random` to choose a random dark base, and
+`tuicolor base clear` to remove it.
+
+Quote a sequence when it contains `#rrggbb` or RGB tuples so the shell passes
+those characters to the command unchanged.
+
+Colors accept names from the palette in `bin/tuicolors_colors.py`,
+`#rrggbb`, decimal RGB tuples, or `random` (which generates and saves a dark
+color). Named palette colors are dark shades. Color expressions also include
+`directory`, `dark directory`, `bright directory`, `title`, `dark title`, and
+`bright title`. Prefix a dark or bright expression with `very` to apply that
+shade a second time, as in `very dark directory`. Title expressions derive a
+color from the first letter in the actual terminal title, using the same letter
+map as directory colors.
+
+Ghostty title lookup uses `CSI 21 t`, which Ghostty disables by default. To
+enable title expressions, add `title-report = true` to Ghostty's config and
+reload it ([Ghostty setting reference](https://ghostty.org/docs/config/reference#title-report)).
+Ghostty warns that title reporting can expose title contents to a running
+program; enable it only if you trust programs in that terminal. If the
+terminal does not return a title, tuicolors logs the error and falls back to
+the directory-derived color. Other terminals need to implement their own title
+query in the platform adapter.
+
+To set the directory state from an agent, use `tuicolors state working`,
+`tuicolors state blocked`, or `tuicolors state completed`. These commands also
+work when the agent was not launched through the wrapper.
+
+## Settings and file format
+
+Each canonical directory has its own standard YAML settings/state file. The
+global JSON config at `~/.config/tuicolors/config` chooses where those files
+live:
 
 ```json
 {
   "perDirectory": true,
-  "filename": ".tuicolor",
+  "filename": ".tuicolors",
+  "centralizedDirectory": "~/.tuicolors",
   "addToGitignore": true,
   "errorLogFile": "~/.local/state/tuicolors/errors.log"
 }
 ```
 
-Set `perDirectory` to `false` to store overrides in the user-level config,
-keyed by absolute directory path. Set `addToGitignore` to `false` to keep
-`.tuicolor` visible to Git. `errorLogFile` sets where CLI and hook errors are
-logged as JSON lines; by default it uses `$XDG_STATE_HOME/tuicolors/errors.log`
-or `~/.local/state/tuicolors/errors.log`. Set it to `false` to disable file
-logging. Each entry includes the time, hook event when available, and error
-message. Existing overrides from earlier releases are migrated into the
-directory file the next time that directory is opened by a hook or changed
-with `set`.
+With `perDirectory: true` (the default), the file is beside the project and
+uses `filename`. With `perDirectory: false`, one YAML file per directory is
+stored under `centralizedDirectory`, named
+`settings-<safe-absolute-directory>-<path-hash>.yml`; `/` and non-safe filename
+characters become `-`, and an eight-character SHA-256 suffix prevents filename
+collisions. This carries forward v1's directory-versus-centralized storage
+choice. `addToGitignore` applies to adjacent state files and their lock files.
+Centralized files are outside the project and need no gitignore entry.
 
-Agent hooks do not generally register slash commands. For example, Codex CLI
-removed custom prompts in 0.117.0, so `/color` and `/prompts:color` are
-unavailable there.
+The file stores both persistent settings and transient session state. For
+example:
 
-## Agent setup
-
-### Codex
-
-The installer adds project hooks to this checkout. Open the tuicolors
-directory as the Codex project, run `/hooks`, and review and trust the three
-named `tuicolor` entries. Codex skips project hooks until that project layer
-is trusted, and asks for review again if a hook definition changes. See the
-[Codex hooks guide](https://developers.openai.com/codex/hooks).
-
-To run the color hook in **all projects**, merge these entries into
-`$CODEX_HOME/hooks.json` (normally `~/.codex/hooks.json`) instead. Preserve
-other hooks in that file, and remove the duplicate `tuicolor` entries from
-the project's `.codex/hooks.json` so Codex does not run the same hook twice:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [{"hooks": [{"type": "command", "command": "\"$HOME/.local/bin/codex-tuicolors-hook\"", "timeout": 5, "statusMessage": "tuicolor"}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\"$HOME/.local/bin/codex-tuicolors-hook\"", "timeout": 5, "statusMessage": "tuicolor"}]}],
-    "Stop": [{"hooks": [{"type": "command", "command": "\"$HOME/.local/bin/codex-tuicolors-hook\"", "timeout": 5, "statusMessage": "tuicolor"}]}]
-  }
-}
+```yaml
+color: '#503020'
+color-working: very dark directory
+color-blocked:
+  - dark directory
+  - very dark directory
+color-completed: dark directory
+errorfile: .tuicolors-errors
+state: working
 ```
 
-Add the instruction below to the global `$CODEX_HOME/AGENTS.md` (normally
-`~/.codex/AGENTS.md`) so Codex knows how to set and clear a directory color.
-The exact instruction is in the [Agent instruction](#agent-instruction)
-section below.
+The color is optional. Without it, the directory name's first A–Z letter
+selects a dark base using the established letter-to-color map. `working`
+defaults to `very dark directory`; `completed` uses `dark directory`; `blocked`
+alternates between `dark directory` and `very dark directory`. The `very`
+prefix applies the same darkening a second time. Each sequence color lasts 500
+ms by default. Add a duration in milliseconds after a color to change
+that frame's dwell time:
 
-### Claude Code
-
-The installer places the hook executable at `~/.local/bin/codex-tuicolors-hook`;
-despite its filename, it accepts Claude Code's `SessionStart`,
-`UserPromptSubmit`, and `Stop` event payloads too. Merge the following into
-`~/.claude/settings.json` to enable it for all your projects. Preserve any
-existing settings and hooks:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [{"hooks": [{"type": "command", "command": "\"$HOME/.local/bin/codex-tuicolors-hook\"", "timeout": 5}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\"$HOME/.local/bin/codex-tuicolors-hook\"", "timeout": 5}]}],
-    "Stop": [{"hooks": [{"type": "command", "command": "\"$HOME/.local/bin/codex-tuicolors-hook\"", "timeout": 5}]}]
-  }
-}
+```yaml
+color-working: [red, blue, 1000, green, 3000, white]
 ```
 
-Accept Claude Code's workspace trust prompt so hooks can run. Use `/hooks` to
-inspect the configured entries. Add the instruction below to
-`~/.claude/CLAUDE.md` so Claude knows how to set and clear a directory color.
-Use the exact text in the [Agent instruction](#agent-instruction) section
-below.
-See the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks).
+This shows red for 500 ms, blue for 1000 ms, green for 3000 ms, and white for
+500 ms, then repeats. Timing applies to all three states; a single color
+expression does not animate. Color expressions may also be literal colors.
+Unknown YAML keys are preserved. Writers lock a sidecar file and atomically
+replace the YAML document.
 
-### Agent instruction
+An `errorfile` path in YAML is relative to the settings/state file; an absolute
+path is also accepted. Errors from the wrapper, hooks, and CLI are appended as
+JSON lines. If that setting is absent, the global `errorLogFile` is used; the
+default is `~/.local/state/tuicolors/errors.log`. Logging failures are printed
+without hiding the original error.
 
-Add this compact rule to Codex's global `AGENTS.md`, Claude Code's global
-`CLAUDE.md`, or the equivalent global instruction file for another agent:
+## Agent hooks
 
-> When Jeremy asks to change this directory's Ghostty color, run
-> `~/.local/bin/tuicolors set <color>` from that directory (`<color>` may be a
-> dark name, `#rrggbb`, or `random`). Run `~/.local/bin/tuicolors reset` to
-> clear the override.
+The installer adds global lifecycle hooks for Codex and Claude Code. Hooks
+read the harness event JSON, use its `cwd` to locate `.tuicolors`, and write a
+plain `state: working`, `state: blocked`, or `state: completed` value. They do
+not need wrapper environment variables, infer identity from a parent process,
+or write terminal sequences.
 
-### Other local agents
+Codex hooks are merged into `${CODEX_HOME:-~/.codex}/hooks.json`. Open `/hooks`
+in Codex and trust the named `tuicolor` entries. Claude Code hooks are merged
+into `~/.claude/settings.json`; accept the hook trust prompt and inspect them
+with `/hooks`. Existing unrelated hooks are retained. Hooks update the state
+file whether or not the harness was launched with `tuicolors run`. To apply
+background changes to the terminal, launch the harness through the wrapper as
+shown in [Use](#use).
 
-Configure the agent's session-start, before-prompt, and post-turn hooks to run
-the installed `~/.local/bin/tuicolors apply --cwd <working-directory>` command.
-Use the agent's hook input to pass its current working directory. A rename
-event is preferable when the agent provides one; otherwise the title color
-refreshes on the next configured lifecycle event. Remote agents cannot change
-the background of this Mac's Ghostty terminal.
+The built-in event mapping sets `working` on session start, prompt submission,
+and successful tool use; `blocked` on permission requests; and `completed` at
+the end of a turn. Claude Code's `permission_prompt` notification also sets
+`blocked`. Codex turn IDs prevent an older `Stop` event from marking a newer,
+queued prompt as completed. `Stop` reports that a response ended, not that the
+process exited, so explicit user-input waits need `tuicolors state blocked`
+before the agent ends its turn. That explicit block survives tool-use, stop,
+and session-end hooks. A new prompt clears it and sets the directory state to
+`working`. When a configured color
+uses a title expression, synchronous hooks query and save the current title for
+the wrapper. Wrapped terminals in one directory follow the same state. The
+wrapper re-sends the selected background every second while the harness runs.
 
-The CLI and hooks need a local session that can use Ghostty's AppleScript
-interface and write to the terminal TTY. Claude Code restricts hook access to
-`/dev/tty` and direct terminal sequences, so verify the Claude hook on your
-local setup; if its hook runner blocks Ghostty's AppleScript/TTY access, the
-hook cannot change the background from that session.
+Codex supports `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
+`PostToolUse`, and `Stop` hooks. Claude Code supports those lifecycle points
+and a `Notification` matcher for `permission_prompt`. Hook behavior varies by
+harness version; review the installed event names against the harness's hook
+reference. Another local harness can run `tuicolors hook` with a compatible
+JSON event on stdin or invoke `tuicolors state <status>` from a native hook.
 
-## Manual use
+Add a short rule to Codex's global `AGENTS.md` and Claude Code's global
+`CLAUDE.md`. Add this compact instruction so the agent knows how to use it:
 
-Run this from a Ghostty terminal:
+```text
+For tuicolors colors, run `tuicolors <working|blocked|completed> <color sequence>` from the target directory; use `tuicolors set <sequence>` for all states, `tuicolors clear` for defaults, and `tuicolors base <color>` for the directory base. Before ending a turn that needs user input or approval, run `tuicolors state blocked`. That block survives stop hooks; the next prompt sets working.
+```
+
+## Adapters and compatibility
+
+Terminal selection and output live in `bin/tuicolors_platforms`. The wrapper
+currently selects only the macOS Ghostty OSC adapter. To add a terminal, add an
+adapter implementing `set_background(fd, color)`, using the inherited TTY file
+descriptor and the terminal's supported control interface. Add an OS selection
+path in `terminal_adapter.py` when necessary. For Linux or Windows, implement
+and verify descriptor handling, signal behavior, and terminal protocol before
+claiming support. The existing `linux.py` and `windows.py` are explicit
+unsupported stubs.
+
+V2 reads the v1 `.tuicolor` value as the saved base when the new YAML `color`
+key is absent. It does not delete or migrate the old file automatically. The
+v1 global config remains at `~/.config/tuicolors/config`; its
+`perDirectory`, `filename`, `centralizedDirectory`, `addToGitignore`, and
+`errorLogFile` choices continue to control where the new YAML file lives and
+where errors are logged. V2 uses directory-derived defaults and wrapped
+session-state colors, with optional actual-title expressions for state colors.
+
+## Tests
+
+Install the Python dependency into a temporary project environment, then run
+the suite:
 
 ```sh
-~/.local/bin/set-bg-color-like-title
+python3 -m venv ./tmp/tuicolors-test
+./tmp/tuicolors-test/bin/python -m pip install -r requirements.txt
+./tmp/tuicolors-test/bin/python -B -m unittest discover -s test -v
 ```
-
-OSC 11 changes the terminal surface background, not the macOS window frame.

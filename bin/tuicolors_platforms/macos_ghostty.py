@@ -1,137 +1,71 @@
-"""Ghostty terminal discovery through its macOS AppleScript interface."""
+"""Ghostty OSC adapter for the wrapper's inherited macOS terminal handle."""
 
 import os
-import re
-import subprocess
+import select
+import termios
+import time
+import tty
 
 
-name = "Ghostty"
-_TTY_NAME = re.compile(r"^ttys[0-9]+$")
+name = "Ghostty on macOS"
 
 
-def get_terminal_records():
-    script = "\n".join(
-        [
-            'tell application "Ghostty"',
-            'set outputText to ""',
-            'repeat with terminalItem in every terminal',
-            'set outputText to outputText & (tty of terminalItem) & (ASCII character 9) & (working directory of terminalItem) & (ASCII character 9) & (name of terminalItem) & linefeed',
-            'end repeat',
-            'return outputText',
-            'end tell',
-        ]
-    )
+def set_background(fd, color):
+    """Send OSC 11 to set a color or OSC 111 to reset the terminal background."""
+    sequence = f"\033]11;{color}\033\\" if color else "\033]111\033\\"
     try:
-        result = subprocess.run(["osascript", "-e", script], text=True, capture_output=True)
+        os.write(fd, sequence.encode("ascii"))
     except OSError as exc:
-        raise RuntimeError(f"could not start Ghostty AppleScript query: {exc}") from exc
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or "Ghostty AppleScript query failed")
-
-    terminals = []
-    for line in result.stdout.splitlines():
-        fields = line.split("\t", 2)
-        if len(fields) != 3:
-            continue
-        tty, directory, title = fields
-        if tty.startswith("/dev/") and directory:
-            terminals.append(
-                {
-                    "tty": tty,
-                    "directory": os.path.realpath(os.path.expanduser(directory)),
-                    "title": title,
-                }
-            )
-    return terminals
+        raise RuntimeError(f"could not write Ghostty background sequence: {exc}") from exc
 
 
-def get_focused_terminal():
-    script = "\n".join(
-        [
-            'tell application "Ghostty"',
-            'set terminalItem to focused terminal of selected tab of front window',
-            'return (tty of terminalItem) & (ASCII character 9) & (working directory of terminalItem) & (ASCII character 9) & (name of terminalItem)',
-            'end tell',
-        ]
-    )
+def _title_from_response(response):
+    start = response.find(b"\033]l")
+    if start < 0:
+        return None
+    payload = response[start + 3 :]
+    bel = payload.find(b"\007")
+    st = payload.find(b"\033\\")
+    endings = [position for position in (bel, st) if position >= 0]
+    if not endings:
+        return None
+    raw_title = payload[: min(endings)].decode("utf-8", errors="replace")
+    return "".join(char for char in raw_title if ord(char) >= 32 and ord(char) != 127)[:256]
+
+
+def get_title(timeout=0.25):
+    """Query the active Ghostty title. Ghostty requires title-report=true."""
     try:
-        result = subprocess.run(["osascript", "-e", script], text=True, capture_output=True)
+        fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
     except OSError as exc:
-        raise RuntimeError(f"could not start Ghostty focused-terminal query: {exc}") from exc
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip() or "could not read Ghostty's focused terminal")
-    fields = result.stdout.rstrip("\n").split("\t", 2)
-    if len(fields) != 3:
-        raise RuntimeError("Ghostty returned an invalid focused-terminal record")
-    tty, directory, title = fields
-    return {
-        "tty": tty,
-        "directory": os.path.realpath(os.path.expanduser(directory)),
-        "title": title,
-    }
-
-
-def nearest_tty(expected_directory=None):
-    expected_directory = (
-        os.path.realpath(expected_directory) if expected_directory else None
-    )
-
-    # Codex hooks may run under a process supervisor whose TTY belongs to the
-    # supervisor, not the Ghostty surface that received the prompt. At
-    # SessionStart, UserPromptSubmit, and Stop, the originating surface is the
-    # focused terminal. Require its directory to match before using it.
-    focused_error = None
+        raise RuntimeError(f"cannot open the controlling terminal to read its title: {exc}") from exc
+    original = None
     try:
-        terminal = get_focused_terminal()
-        if not expected_directory or terminal["directory"] == expected_directory:
-            return terminal["tty"]
-        focused_error = RuntimeError(
-            "the focused Ghostty terminal is in a different directory"
+        original = termios.tcgetattr(fd)
+        pending, _, _ = select.select([fd], [], [], 0)
+        if pending:
+            raise RuntimeError("terminal input is pending; skipped the title query to avoid consuming user input")
+        tty.setraw(fd, termios.TCSANOW)
+        os.write(fd, b"\033[21t")
+        response = bytearray()
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and len(response) < 2048:
+            readable, _, _ = select.select([fd], [], [], max(0, deadline - time.monotonic()))
+            if not readable:
+                break
+            response.extend(os.read(fd, 1))
+            title = _title_from_response(response)
+            if title is not None:
+                return title
+        raise RuntimeError(
+            "Ghostty did not report the terminal title; enable `title-report = true` in Ghostty's config"
         )
-    except RuntimeError as exc:
-        focused_error = exc
-
-    # Some hook runners preserve a controlling TTY even when the focused
-    # terminal AppleScript query is unavailable.
-    try:
-        fd = os.open("/dev/tty", os.O_RDONLY)
-        try:
-            tty = os.ttyname(fd)
-        finally:
-            os.close(fd)
-        if tty.startswith("/dev/") and _TTY_NAME.fullmatch(tty.removeprefix("/dev/")):
-            return tty
-    except OSError:
-        pass
-
-    pid = os.getppid()
-    for _ in range(32):
-        if pid <= 1:
-            break
-        try:
-            result = subprocess.run(["ps", "-p", str(pid), "-o", "tty="], text=True, capture_output=True)
-        except OSError:
-            break
-        tty = result.stdout.strip()
-        if _TTY_NAME.fullmatch(tty):
-            return f"/dev/{tty}"
-        try:
-            result = subprocess.run(["ps", "-p", str(pid), "-o", "ppid="], text=True, capture_output=True)
-        except OSError:
-            break
-        try:
-            pid = int(result.stdout.strip())
-        except ValueError:
-            break
-    raise RuntimeError(
-        "could not identify the matching Ghostty TTY through the focused terminal, "
-        f"/dev/tty, or process ancestry: {focused_error or 'TTY lookup failed'}"
-    )
-
-
-def write_color(terminal, color):
-    tty = terminal["tty"]
-    if not re.fullmatch(r"/dev/ttys[0-9]+", tty):
-        raise RuntimeError(f"refusing to write to an unexpected macOS terminal device: {tty}")
-    with open(tty, "w") as terminal:
-        terminal.write(f"\033]11;{color}\033\\")
+    except OSError as exc:
+        raise RuntimeError(f"could not query the Ghostty terminal title: {exc}") from exc
+    finally:
+        if original is not None:
+            try:
+                termios.tcsetattr(fd, termios.TCSANOW, original)
+            except OSError:
+                pass
+        os.close(fd)

@@ -1,13 +1,21 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "idd status-hook start"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "${HOME}/.local/bin/codex-tuicolors-hook",
-            "timeout": 5,
-            "statusMessage": "tuicolor"
+            "command": "idd status-hook start"
           }
         ]
       }
@@ -17,15 +25,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npm exec -- idd codex-stop",
+            "command": "idd codex-stop",
             "statusMessage": "Checking IDD work",
             "timeout": 30
-          },
-          {
-            "type": "command",
-            "command": "${HOME}/.local/bin/codex-tuicolors-hook",
-            "timeout": 5,
-            "statusMessage": "tuicolor"
           }
         ]
       }
@@ -35,19 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npm exec -- idd status-hook stop"
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME}/.local/bin/codex-tuicolors-hook",
-            "timeout": 5,
-            "statusMessage": "tuicolor"
+            "command": "idd status-hook stop"
           }
         ]
       }

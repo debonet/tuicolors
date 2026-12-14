@@ -1,23 +1,9 @@
-"""Windows terminal integration stub."""
+"""Windows terminal adapter stub."""
 
 
-name = "Windows"
+def set_background(fd, color):
+    raise RuntimeError("Windows terminal background output is not implemented yet")
 
 
-def _not_implemented():
-    raise RuntimeError(
-        "Windows terminal discovery is not implemented yet. "
-        "This build cannot safely identify the terminal session, title, and working directory."
-    )
-
-
-def get_terminal_records():
-    _not_implemented()
-
-
-def nearest_tty(expected_directory=None):
-    _not_implemented()
-
-
-def write_color(terminal, color):
-    _not_implemented()
+def get_title():
+    raise RuntimeError("Windows terminal title reporting is not implemented yet")

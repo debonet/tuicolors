@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npm exec -- idd status-hook start"
+            "command": "idd status-hook start"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npm exec -- idd status-hook start"
+            "command": "idd status-hook start"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npm exec -- idd status-hook stop"
+            "command": "idd status-hook stop"
           }
         ]
       }
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npm exec -- idd status-hook stop"
+            "command": "idd status-hook stop"
           }
         ]
       }

@@ -3,3 +3,7 @@ node_modules/
 tmp/
 __pycache__/
 *.py[cod]
+.tuicolor
+.tuicolor.lock
+.tuicolors
+.tuicolors.lock

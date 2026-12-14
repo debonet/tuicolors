@@ -1,23 +1,9 @@
-"""Linux terminal integration stub."""
+"""Linux terminal adapter stub."""
 
 
-name = "Linux"
+def set_background(fd, color):
+    raise RuntimeError("Linux terminal background output is not implemented yet")
 
 
-def _not_implemented():
-    raise RuntimeError(
-        "Linux terminal discovery is not implemented yet. "
-        "This build cannot safely identify the terminal TTY, title, and working directory."
-    )
-
-
-def get_terminal_records():
-    _not_implemented()
-
-
-def nearest_tty(expected_directory=None):
-    _not_implemented()
-
-
-def write_color(terminal, color):
-    _not_implemented()
+def get_title():
+    raise RuntimeError("Linux terminal title reporting is not implemented yet")
