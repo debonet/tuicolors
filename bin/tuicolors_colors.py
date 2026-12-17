@@ -1,220 +1,167 @@
-"""Color parsing shared by the CLI, state-file reader, and terminal adapters."""
+"""Parse terminal color expressions and timed sequences."""
 
-from __future__ import annotations
-
-import re
 import colorsys
 import hashlib
 import math
+import re
 import secrets
-from pathlib import Path
 
-
-NAMED_COLORS = {
-    "amber": "#332400",
-    "black": "#000000",
-    "blue": "#0b3264",
-    "cyan": "#082b35",
-    "denim": "#112538",
-    "emerald": "#0c2c1e",
-    "fuchsia": "#2d102b",
-    "green": "#102914",
-    "heliotrope": "#251331",
-    "indigo": "#17143a",
-    "jade": "#0d2b25",
-    "khaki": "#2b2916",
-    "lavender": "#241930",
-    "magenta": "#300d25",
-    "navy": "#0c1b32",
-    "ochre": "#302006",
-    "purple": "#21102f",
-    "quartz": "#24242a",
-    "red": "#301015",
-    "scarlet": "#34120b",
-    "teal": "#092a2a",
-    "ultramarine": "#11193a",
-    "violet": "#211039",
-    "wine": "#2e101e",
-    "white": "#ffffff",
-    "xanadu": "#1d2a20",
-    "yellow": "#30290a",
-    "zaffre": "#101939",
-}
-NAMED_COLORS.update(
-    {
-        "dark amber": NAMED_COLORS["amber"],
-        "dark blue": NAMED_COLORS["blue"],
-        "dark cyan": NAMED_COLORS["cyan"],
-        "dark green": NAMED_COLORS["green"],
-        "dark gray": "#404040",
-        "dark indigo": NAMED_COLORS["indigo"],
-        "dark purple": NAMED_COLORS["purple"],
-        "dark red": NAMED_COLORS["red"],
-        "dark teal": NAMED_COLORS["teal"],
-        "dark violet": NAMED_COLORS["violet"],
-        "dark yellow": NAMED_COLORS["yellow"],
-    }
-)
-
-_HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
-_RGB_TUPLE = re.compile(r"^\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$")
-_COLOR_FRAME = re.compile(r"^(.*?)\s*\|\s*(\d+(?:\.\d+)?)\s*(?:ms)?$", re.IGNORECASE)
-DIRECTORY_PALETTE = (
+PALETTE = (
     "#332400", "#0b3264", "#082b35", "#112538", "#0c2c1e", "#2d102b",
     "#102914", "#251331", "#17143a", "#0d2b25", "#2b2916", "#241930",
     "#300d25", "#0c1b32", "#302006", "#21102f", "#24242a", "#301015",
     "#34120b", "#092a2a", "#11193a", "#211039", "#2e101e", "#1d2a20",
     "#30290a", "#101939",
 )
-LETTER_COLORS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", DIRECTORY_PALETTE))
-DEFAULT_FRAME_SECONDS = 0.5
+LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", PALETTE))
+COLOR_NAMES = (
+    "amber", "blue", "cyan", "denim", "emerald", "fuchsia", "green", "heliotrope",
+    "indigo", "jade", "khaki", "lavender", "magenta", "navy", "ochre", "purple",
+    "quartz", "red", "scarlet", "teal", "ultramarine", "violet", "wine", "xanadu",
+    "yellow", "zaffre",
+)
+NAMED = dict(zip(COLOR_NAMES, PALETTE))
+NAMED.update({f"dark {name}": color for name, color in zip(COLOR_NAMES, PALETTE)})
+NAMED.update({"black": "#000000", "white": "#ffffff", "dark gray": "#404040"})
+HEX = re.compile(r"#[0-9a-f]{6}", re.IGNORECASE)
+SCALED = re.compile(r"(.+?)\s*\*\s*([0-9]+(?:\.[0-9]+)?)")
+DYNAMIC = re.compile(r"(?:(?:very )?(?:dark|bright) )?(directory|title)")
+DURATION = r"[0-9]+(?:\.[0-9]+)?"
 
 
-def _duration_seconds(milliseconds: str | int | float, state: str) -> float:
-    try:
-        seconds = float(milliseconds) / 1000
-    except (OverflowError, TypeError, ValueError) as exc:
-        raise ValueError(f"color-{state} duration must be a finite number of milliseconds") from exc
+def rgb(value):
+    value = value.strip().lower()
+    if HEX.fullmatch(value):
+        return value
+    match = re.fullmatch(r"\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)", value)
+    if match:
+        channels = [int(part) for part in match.groups()]
+        if max(channels) > 255:
+            raise ValueError("RGB channels must be between 0 and 255")
+        return "#" + "".join(f"{part:02x}" for part in channels)
+    normalized = re.sub(r"[\s_-]+", " ", value)
+    if normalized in NAMED:
+        return NAMED[normalized]
+    raise ValueError(f"unsupported color: {value}")
+
+
+def letter_color(text):
+    match = re.search(r"[A-Za-z]", text)
+    if match:
+        return LETTERS[match.group().upper()]
+    return PALETTE[hashlib.sha256(text.encode("utf-8")).digest()[0] % len(PALETTE)]
+
+
+def shade(color, factor):
+    channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+    hue, light, saturation = colorsys.rgb_to_hls(*channels)
+    light = min(0.82, max(0.01, light * factor))
+    return "#" + "".join(f"{round(part * 255):02x}" for part in colorsys.hls_to_rgb(hue, light, saturation))
+
+
+def resolve(value, base, title=None):
+    if not isinstance(value, str):
+        raise ValueError("expected a color expression")
+    value = re.sub(r"\s+", " ", value.strip().lower())
+    scaled = SCALED.fullmatch(value)
+    if scaled:
+        return scale(resolve(scaled.group(1), base, title), float(scaled.group(2)))
+    if value.startswith("very dark "):
+        return shade(resolve(value[5:], base, title), 0.55)
+    if value.startswith("very bright "):
+        return shade(resolve(value[5:], base, title), 1.8)
+    source = DYNAMIC.fullmatch(value)
+    if source:
+        color = letter_color(title) if source.group(1) == "title" and title else base
+        if value.startswith("dark "):
+            return shade(color, 0.55)
+        if value.startswith("bright "):
+            return shade(color, 1.8)
+        return color
+    return rgb(value)
+
+
+def scale(color, factor):
+    if not math.isfinite(factor) or factor < 0:
+        raise ValueError("scale must be non-negative")
+    return "#" + "".join(f"{round(min(255, int(color[i:i + 2], 16) * factor)):02x}" for i in (1, 3, 5))
+
+
+def color_frame(value):
+    if not isinstance(value, str):
+        raise ValueError("each sequence frame must begin with a color expression")
+    inline = re.fullmatch(rf"(.+?)\s*\|\s*({DURATION})\s*(?:ms)?", value, re.IGNORECASE)
+    if inline:
+        return inline.group(1), float(inline.group(2))
+    return value, None
+
+
+def sequence_frames(value):
+    if isinstance(value, str):
+        color, duration = color_frame(value)
+        yield color, duration_seconds(duration) if duration is not None else None
+        return
+    if not isinstance(value, list) or not value:
+        raise ValueError("expected a color expression or a non-empty color sequence")
+    index = 0
+    while index < len(value):
+        color, duration = color_frame(value[index])
+        index += 1
+        if duration is None and index < len(value) and type(value[index]) in (int, float):
+            duration = value[index]
+            index += 1
+        yield color, duration_seconds(duration) if duration is not None else 0.5
+
+
+def duration_seconds(milliseconds):
+    seconds = float(milliseconds) / 1000
     if not math.isfinite(seconds) or seconds <= 0:
-        raise ValueError(f"color-{state} duration must be a positive finite number of milliseconds")
+        raise ValueError("duration must be a positive, finite number of milliseconds")
     return seconds
 
 
-def parse_color(value: str, allow_random: bool = False) -> str:
-    """Return an RGB color as lowercase ``#rrggbb``."""
-    value = value.strip()
-    if _HEX_COLOR.fullmatch(value):
-        return value.lower()
+def parse_sequence(arguments):
+    text = " ".join(arguments).strip()
+    listed = text.startswith("[") and text.endswith("]")
+    if listed:
+        text = text[1:-1].strip()
+    values = []
+    # Inside an RGB tuple a closing parenthesis follows the comma before any opening one.
+    for part in re.split(r",(?![^()]*\))", text):
+        part = part.strip()
+        if not part:
+            raise ValueError("provide a color for each frame")
+        duration = re.fullmatch(rf"({DURATION})\s*(?:ms)?", part, re.IGNORECASE)
+        if duration:
+            values.append(float(duration.group(1)))
+        else:
+            expression, milliseconds = color_frame(part)
+            values.append(normalize_color(expression))
+            if milliseconds is not None:
+                values.append(milliseconds)
+    if len(values) == 1 and not listed and isinstance(values[0], str):
+        return values[0]
+    return values
 
-    match = _RGB_TUPLE.fullmatch(value)
-    if match:
-        channels = tuple(int(channel) for channel in match.groups())
-        if any(channel > 255 for channel in channels):
-            raise ValueError("RGB tuple channels must be between 0 and 255")
-        return "#" + "".join(f"{channel:02x}" for channel in channels)
 
-    if value.lower() == "random":
-        if not allow_random:
-            raise ValueError("random is supported by 'tuicolors set' only")
+def normalize_color(value):
+    value = re.sub(r"\s+", " ", value.strip().lower())
+    if value == "random":
         hue = secrets.randbelow(3600) / 3600
-        saturation = 0.58 + secrets.randbelow(33) / 100
-        brightness = 0.27 + secrets.randbelow(20) / 100
-        rgb = colorsys.hsv_to_rgb(hue, saturation, brightness)
-        return "#" + "".join(f"{round(channel * 255):02x}" for channel in rgb)
-
-    name = re.sub(r"[\s_-]+", " ", value.lower()).strip()
-    if name in NAMED_COLORS:
-        return NAMED_COLORS[name]
-
-    choices = ", ".join(sorted(NAMED_COLORS))
-    raise ValueError(
-        f"use a supported color name ({choices}), #rrggbb, or an RGB tuple (r,g,b)"
-    )
+        channels = colorsys.hsv_to_rgb(hue, 0.75, 0.45)
+        return "#" + "".join(f"{round(part * 255):02x}" for part in channels)
+    color = resolve(value, PALETTE[0])
+    return value if re.search(r"\b(?:directory|title)\b", value) else color
 
 
-def directory_color(directory: str | Path) -> str:
-    """Choose the established dark shade using the directory name's first letter."""
-    name = Path(directory).name
-    match = re.search(r"[A-Za-z]", name)
-    if match:
-        letter = match.group(0).upper()
+def derived_colors(value):
+    completed = value
+    dynamic = re.search(r"\b(?:directory|title)\b", value)
+    if dynamic:
+        source = DYNAMIC.fullmatch(value)
+        if source and "dark " not in value:
+            completed = f"dark {source.group(1)}"
+        working = f"{completed} * 0.5"
     else:
-        digest = hashlib.sha256(name.encode("utf-8")).digest()
-        letter = chr(ord("A") + digest[0] % 26)
-    return LETTER_COLORS[letter]
-
-
-def title_color(title: str) -> str:
-    """Choose the established letter color from the actual terminal title."""
-    match = re.search(r"[A-Za-z]", title)
-    if match:
-        return LETTER_COLORS[match.group(0).upper()]
-    digest = hashlib.sha256(title.encode("utf-8")).digest()
-    return LETTER_COLORS[chr(ord("A") + digest[0] % 26)]
-
-
-def adjust_brightness(color: str, factor: float) -> str:
-    red, green, blue = (int(color[index : index + 2], 16) / 255 for index in (1, 3, 5))
-    hue, lightness, saturation = colorsys.rgb_to_hls(red, green, blue)
-    lightness = min(0.82, max(0.01, lightness * factor))
-    channels = colorsys.hls_to_rgb(hue, lightness, saturation)
-    return "#" + "".join(f"{round(channel * 255):02x}" for channel in channels)
-
-
-def resolve_color(value: str, base_color: str, title: str | None = None) -> str:
-    expression = re.sub(r"\s+", " ", value.strip().lower())
-    if expression == "directory":
-        return base_color
-    if expression == "dark directory":
-        return adjust_brightness(base_color, 0.55)
-    if expression == "bright directory":
-        return adjust_brightness(base_color, 1.8)
-    title_base = title_color(title) if title else base_color
-    if expression == "title":
-        return title_base
-    if expression == "dark title":
-        return adjust_brightness(title_base, 0.55)
-    if expression == "bright title":
-        return adjust_brightness(title_base, 1.8)
-    very = re.fullmatch(r"very (dark|bright) (.+)", expression)
-    if very:
-        shade, source = very.groups()
-        color = resolve_color(f"{shade} {source}", base_color, title)
-        return adjust_brightness(color, 0.55 if shade == "dark" else 1.8)
-    return parse_color(value)
-
-
-def state_frame(
-    document: dict,
-    state: str,
-    directory: str,
-    phase: int = 0,
-    title: str | None = None,
-) -> tuple[str, float | None]:
-    if title is None:
-        stored_title = document.get("terminal-title")
-        title = stored_title if isinstance(stored_title, str) else None
-    configured_base = document.get("color", "directory")
-    if configured_base is None:
-        configured_base = "directory"
-    if not isinstance(configured_base, str):
-        raise ValueError("color must be a color expression")
-    base = resolve_color(configured_base, directory_color(directory))
-    configured = document.get(f"color-{state}")
-    if configured is None:
-        configured = {
-            "working": "very dark directory",
-            "blocked": ["dark directory", "very dark directory"],
-            "completed": "dark directory",
-        }[state]
-    if isinstance(configured, str):
-        match = _COLOR_FRAME.fullmatch(configured)
-        if match:
-            duration = _duration_seconds(match.group(2), state)
-            return resolve_color(match.group(1), base, title), duration
-        return resolve_color(configured, base, title), None
-    if not isinstance(configured, list) or not configured:
-        raise ValueError(f"color-{state} must be a color expression or a non-empty sequence")
-
-    frames = []
-    index = 0
-    while index < len(configured):
-        item = configured[index]
-        duration = DEFAULT_FRAME_SECONDS
-        if not isinstance(item, str):
-            raise ValueError(f"color-{state} sequence items must begin with a color expression")
-        color_expression = item
-        match = _COLOR_FRAME.fullmatch(item)
-        if match:
-            color_expression = match.group(1)
-            duration = _duration_seconds(match.group(2), state)
-        elif index + 1 < len(configured) and isinstance(configured[index + 1], (int, float)) and not isinstance(configured[index + 1], bool):
-            duration = _duration_seconds(configured[index + 1], state)
-            index += 1
-        frames.append((resolve_color(color_expression, base, title), duration))
-        index += 1
-    return frames[phase % len(frames)]
-
-
-def state_color(document: dict, state: str, directory: str, phase: int = 0, title: str | None = None) -> str:
-    return state_frame(document, state, directory, phase, title)[0]
+        working = scale(completed, 0.5)
+    return {"color-working": working, "color-completed": completed, "color-blocked": [working, completed]}

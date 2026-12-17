@@ -1,4 +1,4 @@
-# tuicolors v2: wrapped agent session colors
+# tuicolors v2: per-terminal state monitors
 
 Status: draft. Color precedence records the ruling on IDD question
 [0857169490138f59349750d67a12add0884ff9cdcf674478b6815bc961b](https://interrogation.dev/?repo=debonet%2Ftuicolors&branch=main).
@@ -12,60 +12,65 @@ that title expressions use the actual terminal title.
 
 ## Purpose
 
-Make the terminal background show the current state of a local coding-agent
-session. `tuicolors run` launches the agent as a child process and keeps the
-interactive terminal handle. Hooks and explicit CLI commands update the
-directory's settings/state file; the wrapper monitors that file and writes
-the corresponding background sequence to its inherited terminal. Normal
-state hooks do not infer a terminal from process ancestry. When a configured
-color uses a title expression, a synchronous hook asks the terminal adapter
-for the current title and records it in the settings/state file.
+Change the background of each terminal window to show aggregate agent activity
+for the directory whose `.tuicolors` file it monitors. The file stores shared
+color settings and two runtime lists: session IDs in `working` and `blocked`.
+Each window runs an independent monitor that retains its own TTY and polls the
+file. The monitor never launches or wraps the harness. Hooks and explicit CLI
+commands update the lists; only monitors write terminal color sequences.
 
 The first adapter is Ghostty on macOS. It uses OSC 11 to set the background
-and OSC 111 to restore the terminal's configured background. It does not use
-AppleScript. Linux, Windows, and other terminals remain unsupported until
-their adapters are implemented and verified.
+and OSC 111 to restore the configured background. It does not use AppleScript.
+Linux, Windows, and other terminals remain unsupported until their adapters
+are implemented and verified.
 
 ## CLI behavior
 
-- `tuicolors run codex [args...]` and `tuicolors run claude [args...]` launch
-  the named harness with the supplied arguments unchanged.
-- Before launching, the wrapper creates a random run ID, exports it with the
-  absolute state-file path for heartbeat tracking, registers an initial
-  `working` state, and starts monitoring. It passes through stdin, stdout,
-  stderr, signals, and the child exit status.
-- `tuicolors state working|blocked|completed` changes the state belonging to
-  the current directory. It works inside or outside a wrapped run and never
-  guesses the agent from a parent PID.
-- `tuicolors working|blocked|completed <sequence>` sets a state's persistent
-  color sequence. `tuicolors set <sequence>` applies the same sequence to all
-  three states. `tuicolors clear` removes all explicit state color keys and
-  restores their defaults, preserving a configured base color and live state
-  entries. `tuicolors base <color>` sets that directory's persistent base;
-  `tuicolors base clear` removes it.
-- Sequences are comma-separated color expressions with optional durations in
-  milliseconds after each color. Commas inside RGB tuples are not separators.
-  Omitted durations default to 500 ms. A single color with no duration is a
-  static state color.
-- On child exit, the wrapper sets the shared directory state to `completed`,
-  removes its heartbeat entry, and leaves the completed color visible.
+- `tuicolors run` opens the current terminal, starts a detached monitor bound
+to that TTY and the current directory's state file, then returns. It takes no
+harness command and does not wrap a process. One monitor runs in each terminal
+window that should change color. Starting it twice for the same TTY and state
+file is idempotent.
+- `tuicolors blocked <session-id>` adds an ID to the blocked list. A UUID is
+recognized as a session ID; `tuicolors blocked <color-sequence>` continues to
+set the persistent blocked color.
+- `tuicolors state working|blocked|completed [session-id]` updates a session
+list. Without an explicit ID, it uses `CODEX_SESSION_ID`. Working adds the ID
+to `working` and removes it from `blocked`; blocked adds it to `blocked`;
+completed removes it from `working` but preserves `blocked`.
+- `tuicolors set <color>` derives state colors: completed uses the dark color,
+working scales RGB by 0.5, and blocked alternates between those colors.
+`directory` and `title` remain dynamic expressions. A sequence passed to `set`
+applies unchanged to all states. `clear` removes explicit state colors and
+restores defaults. `base` sets or clears the directory base color.
+- Color sequences are comma-separated expressions with optional durations in
+milliseconds. Commas inside RGB tuples are not separators; omitted durations
+use 500 ms.
+
+The monitor selects one aggregate state from the two lists: any blocked ID
+selects `blocked`; otherwise any working ID selects `working`; when both lists
+are empty it selects `completed`. This is shared by all windows monitoring the
+same file, even when several harness sessions are active concurrently.
 
 ## Session identity and stale entries
 
-The wrapper creates a UUID for each local run and passes it to the harness as
-an environment variable for heartbeat tracking. Lifecycle hooks do not depend
-on wrapper environment variables: they read the event's `cwd` and write a
-plain `state` value into that directory's `.tuicolors` file. This lets hooks
-work when the harness does not preserve custom environment variables.
+Use the harness event's `session_id` (or `CODEX_SESSION_ID` for an explicit
+shell command) as the list value. A prompt submission adds the ID to
+`working` and removes it from `blocked`. A done/interrupt hook removes it from
+`working` only. Thus an explicitly blocked session remains blocked after its
+turn ends. The next prompt clears its blocked entry. A session-end hook removes
+the ID from both lists.
 
-Each wrapper heartbeat has a lease timestamp so a monitor can detect stale
-runs. Lifecycle state is a single `state` value shared by all runs in the
-directory. Normal exit and handled signals set it to `completed`.
+Do not pass a run ID through a Codex `--config` override. Codex excludes such
+launches from shared app-server use, which can create competing owners for a
+resumed conversation. The `run` command only starts the terminal monitor.
+Codex hooks update the file from event JSON and do not need a run ID, TTY
+lookup, or process ancestry.
 
 ## `.tuicolors` file
 
 Use standard UTF-8 YAML. The file separates persistent per-directory
-configuration from transient run entries. A missing base color defaults to
+configuration from transient state lists. A missing base color defaults to
 `directory`, derived from the directory name. A saved `color` value overrides
 that base. State colors default to expressions based on the base color:
 
@@ -76,7 +81,9 @@ color-blocked:
   - very dark directory
 color-completed: dark directory
 errorfile: .tuicolors-errors
-state: working
+working:
+  - 01a25b56-3e73-7871-8174-a30bf37895d0
+blocked: []
 ```
 
 Retain the v1 global configuration choice that selects where each directory's
@@ -85,7 +92,7 @@ mode, use `~/.tuicolors/settings-<safe-absolute-directory>-<path-hash>.yml`;
 replace `/` and every character outside `[A-Za-z0-9._-]` with `-`, then append
 the first eight hex digits of SHA-256 of the canonical absolute path to prevent
 sanitization collisions. This remains one file per canonical directory,
-including its transient run states. The global
+including its transient state lists. The global
 `~/.config/tuicolors/config` controls `perDirectory`, the adjacent filename,
 the centralized directory, gitignore behavior for adjacent files, and fallback
 error logging.
@@ -128,66 +135,50 @@ default blocked sequence uses 500 ms per color.
 
 ## Hooks and state transitions
 
-Hook commands read the event JSON, resolve the state file from `cwd`, and write
-`state: working`, `state: blocked`, or `state: completed` directly. They do
-not need the wrapper's run ID or state-file environment variables. The wrapper
-is the only process that writes background control sequences.
+Hook commands read the event JSON and resolve the state file from its `cwd`.
+They update only the session identified by the event `session_id`:
 
-| Agent event | State action |
+| Agent event | List action |
 | --- | --- |
-| Session start / resume | `working` |
-| User prompt submitted | `working` |
-| Permission is waiting for user approval | `blocked` |
-| Successful tool use after approval | `working` |
-| Agent response/turn ends | `completed` |
-| Harness session ends | `completed` |
-| Wrapper process exits | `completed` |
+| `UserPromptSubmit` | Add ID to `working`; remove it from `blocked` |
+| `Stop` or `Interrupt` | Remove ID from `working` only |
+| `SessionEnd` | Remove ID from both lists |
+| `SessionStart` | Inject instructions for explicit blocked state; do not mutate lists |
 
-Codex provides `session_id`, `cwd`, `hook_event_name`, `PermissionRequest`,
-`UserPromptSubmit`, `Stop`, `Interrupt`, and `SessionEnd` hook events. Claude
-Code provides the same stable session ID and has `PermissionRequest`,
-`Notification` (including `permission_prompt`), `UserPromptSubmit`, `Stop`,
-`Interrupt`, `StopFailure`, and `SessionEnd`. `Stop` means the agent finished
-a response/turn, not that its CLI process exited. A hook cannot reliably
-infer from `Stop` whether the response is a final completion or a question
-for the user. The agent must explicitly run `tuicolors state blocked` before
-ending a turn that is waiting for user input. This explicit block survives
-tool-use, stop, and session-end hooks. The next submitted prompt clears it and
-sets the state back to `working`.
+Permission requests do not implicitly mark the whole directory blocked. The
+agent explicitly runs `tuicolors blocked "$CODEX_SESSION_ID"` before ending a
+turn while waiting for user input. The done hook leaves that ID in `blocked`.
+A later prompt clears it and adds the ID to `working`.
 
-Completion hooks only transition `working` to `completed`; they leave both
-`blocked` and `completed` unchanged.
+Codex hooks are installed for `SessionStart`, `UserPromptSubmit`, `Stop`,
+`Interrupt`, and `SessionEnd`. Claude Code uses the matching lifecycle events
+it supports. Remove this integration's old `PermissionRequest` and
+`PostToolUse` hooks so they do not add extra state transitions. Hooks never
+start a daemon or write terminal output.
 
-Codex prompt and stop hooks include `turn_id`. Store the newest submitted
-turn and ignore a `Stop` event for an older turn, so a queued prompt stays
-`working`. Ignore hook writes that began before a newer event but finished
-later. Monitor heartbeat renewal must update only the timestamp, never rewrite
-state from a stale read. Re-send the selected background at least once per
-second while the harness runs to restore it after terminal UI redraws.
-
-The installer configures lifecycle hooks for Codex and Claude Code. Codex
-project hooks must be trusted in `/hooks`; Claude Code hooks must be accepted
-through its workspace trust flow. Other harnesses can use the same `state`
-command from their native lifecycle hooks.
+Concurrent list writes use a sidecar lock and atomic file replacement. List
+updates are idempotent and preserve other sessions' IDs. Color configuration
+commands touch only `color-*` and `color` keys. Each terminal monitor reads the
+lists independently and reasserts its chosen background at least once per
+second after TUI redraws.
 
 ## Terminal adapters
 
 The core parses colors and selects a semantic background from file settings
-and state. A terminal adapter receives the wrapper's terminal file descriptor
-and a normalized RGB color, and exports operations to set and reset the
-background. It must verify that the descriptor is a TTY. The macOS Ghostty
-adapter sends OSC 11 for a color and OSC 111 for reset. When title expressions
-are used, its synchronous hook query sends `CSI 21 t` and consumes the
-terminal's `OSC l` response from `/dev/tty`. Keep OS- and terminal-specific
-behavior inside adapters; do not claim support until an adapter and its
-behavioral checks exist.
+and the aggregate lists. `tuicolors run` opens the current terminal and passes
+its TTY file descriptor to a detached monitor. The monitor verifies and retains
+that descriptor; it does not discover harness terminals through process
+ancestry. The macOS Ghostty adapter sends OSC 11 for a color and OSC 111 for
+reset. When title expressions are used, the monitor queries its own terminal
+for the title. Keep OS- and terminal-specific behavior inside adapters; do
+not claim support until an adapter and its behavioral checks exist.
 
 ## Errors
 
-The default error path is `.tuicolors-errors` beside the state file. A
+The default error path is `.tuicolors-errors` beside the settings file. A
 relative `errorfile` path is resolved beside `.tuicolors`; an absolute path
 is also accepted. Monitor, hook, and CLI errors are appended with a timestamp,
-run ID when known, event when known, and original error text. Logging failure
+session ID when known, event when known, and original error text. Logging failure
 is reported to stderr but never replaces the original failure.
 
 ## V1 compatibility
@@ -198,27 +189,26 @@ is reported to stderr but never replaces the original failure.
 - Preserve existing `~/.config/tuicolors/config` settings, including the
   configured legacy filename, gitignore preference, and error log path.
   Document how those settings map to v2's file and `errorfile` behavior.
-- With no saved color or active state, the wrapper restores the terminal's
-  configured background. Title-letter coloring remains available explicitly
-  through `title`, `dark title`, and `bright title` expressions.
-- Upgrade installation replaces old direct-color hooks with state-writing
-  hooks and installs the wrapper and terminal adapter.
+- With no active IDs, the monitor displays the completed color. Title-letter
+  coloring remains available explicitly through `title`, `dark title`, and
+  `bright title` expressions.
+- Upgrade installation replaces old runtime hooks with list-writing hooks and
+  installs the terminal monitor and adapter.
 
 ## Acceptance criteria
 
-- Lifecycle hooks write the plain `state` key without depending on wrapper
-  environment variables; all wrapped terminals in one directory follow it.
-- Two concurrent state/color writers do not erase each other's changes.
-- Each supported color form parses to the expected RGB hex value; invalid
-  input leaves files unchanged and reaches the configured error log.
-- Prompt submission changes state to `working`; permission waits can change
-  it to `blocked`; end-of-turn changes it to `completed`; a new prompt changes
-  it back to `working`.
-- Normal exit and handled signals remove the run state and restore the
-  selected base/default background. Expired state is cleaned without relying
-  on PID identity.
-- Hooks do not infer a terminal from process ancestry or write background
-  sequences. The optional, opt-in title lookup is isolated in the terminal
-  adapter and consumes its response synchronously.
+- `tuicolors run` starts a daemon in the current TTY and does not launch a
+  harness or pass arguments to Codex.
+- Prompt submission adds its event session ID to `working` and removes it from
+  `blocked`; done hooks remove only `working`; session-end hooks remove from
+  both lists.
+- `tuicolors blocked <session-id>` updates the same list used by hooks.
+- Any blocked session selects blocked colors; otherwise any working session
+  selects working colors; empty lists select completed colors.
+- Concurrent state and color writers do not erase each other's changes.
+- Each supported color form parses to the expected RGB value; invalid input
+  leaves files unchanged and reaches the configured error log.
+- Multiple monitors in separate terminal windows can read the same file and
+  apply the same aggregate state to their own TTYs.
 - Only Ghostty on macOS is reported as implemented until another adapter is
   completed and verified.

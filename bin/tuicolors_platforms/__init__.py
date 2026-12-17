@@ -1,1 +1,0 @@
-"""Terminal background output adapters."""

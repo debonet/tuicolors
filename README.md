@@ -1,26 +1,24 @@
 # tuicolors
 
-`tuicolors` lets a coding agent's terminal background show whether the agent is
-working, waiting for permission, or has finished a turn. Launch the agent with
-`tuicolors run`; the wrapper keeps the terminal handle, passes the agent's
-arguments through, watches that directory's YAML settings/state file, and
-sends background changes from the wrapper process. Hooks update state without
-inferring a TTY from process ancestry; when title colors are configured, a
-synchronous hook asks the active terminal adapter for its title.
+`tuicolors` changes a terminal's background to show whether any coding-agent
+session in the current directory is working, blocked, or finished. Hooks keep
+session IDs in the directory's `.tuicolors` file. Run `tuicolor run` once in
+each terminal window to start a monitor there; it watches the file and paints
+that terminal without launching or wrapping the harness.
 
 ## Support
 
 - Implemented: Ghostty on macOS, using OSC 11 to set the background and OSC
   111 to restore it.
-- Not implemented: Linux, Windows, and other macOS terminals. Their adapter
-  stubs report a clear error.
-- Hooks update the directory state for supported agents. The terminal
-  background is applied while the agent is launched through `tuicolors run`.
+- Codex and Claude hooks update shared `working` and `blocked` session lists.
+  Each terminal monitor selects a color from those lists and writes only to
+  its own Ghostty terminal.
 
 ## Install
 
 Requirements: macOS with Ghostty, Python 3.10 or newer, and Codex CLI or Claude
-Code if you want their hooks installed. The installer creates a virtual
+Code if you want their hooks installed. Run `tuicolor run` in each Ghostty
+window whose background should change. The installer creates a virtual
 environment and installs the Python dependency for you. Other terminals and
 operating systems are not implemented yet.
 
@@ -57,21 +55,18 @@ Rerun `./install.sh` after an update.
 
 ## Use
 
-Launch an agent from the project directory:
+Start the monitor once in each terminal window, from the project directory:
 
 ```sh
-tuicolors run codex --full-auto
-tuicolors run claude --model sonnet
+tuicolor run
 ```
 
-The command and its arguments are passed to the child process. The wrapper
-forwards terminal input/output and signals, tracks the run, and restores the
-configured directory background when the process exits. `tuicolors run
-<command> [args...]` works with another local harness too; configure that
-harness's lifecycle hooks as described below.
+Then launch Codex or Claude Code normally in that terminal. `tuicolor run`
+does not launch or wrap the harness. It starts a detached monitor that keeps
+running in the window's TTY and watches that directory's `.tuicolors` file.
+Run it again in each other terminal window that should change color.
 
-Set the same color sequence for every agent state, or customize states one at
-a time:
+Configure colors for the states:
 
 ```sh
 tuicolor working blue
@@ -81,11 +76,22 @@ tuicolor set red
 tuicolor clear
 ```
 
+When a turn is blocked on user input, the agent runs
+`tuicolor blocked "$CODEX_SESSION_ID"`. The prompt-submit hook clears that
+session's blocked entry and marks it working again.
+
 `tuicolor` is an alias for `tuicolors`. State commands accept comma-separated
 colors; commas inside `(r,g,b)` tuples stay part of that color. A duration after
 a color sets how long it is displayed; omitted durations use 500 ms. `set`
-applies the same sequence to `working`, `blocked`, and `completed`. `clear`
-removes all three explicit state color settings, so their defaults take over.
+derives working, blocked, and completed colors from one input. For a color
+word such as `red`, the named dark color is `completed`; `working` scales each
+RGB channel by 0.5, and `blocked` alternates between those shades. For
+`directory` and `title`, `completed` uses the corresponding dark expression
+and `working` scales it by 0.5 while keeping it dynamic. For a hex or RGB input,
+completed uses the input exactly and working scales each RGB channel by 0.5;
+blocked alternates between those values. Passing a sequence to `set` applies
+that same sequence to all three states. `clear` removes all three explicit
+state color settings, so their defaults take over.
 It preserves the directory's base color. Use `tuicolor base blue` to set that
 base, `tuicolor base random` to choose a random dark base, and
 `tuicolor base clear` to remove it.
@@ -97,8 +103,9 @@ Colors accept names from the palette in `bin/tuicolors_colors.py`,
 `#rrggbb`, decimal RGB tuples, or `random` (which generates and saves a dark
 color). Named palette colors are dark shades. Color expressions also include
 `directory`, `dark directory`, `bright directory`, `title`, `dark title`, and
-`bright title`. Prefix a dark or bright expression with `very` to apply that
-shade a second time, as in `very dark directory`. Title expressions derive a
+`bright title`. Dark expressions multiply HSL lightness by 0.55, and bright
+expressions multiply it by 1.8 while preserving hue. Prefix an expression
+with `very` to apply its shade a second time. Title expressions derive a
 color from the first letter in the actual terminal title, using the same letter
 map as directory colors.
 
@@ -111,13 +118,15 @@ terminal does not return a title, tuicolors logs the error and falls back to
 the directory-derived color. Other terminals need to implement their own title
 query in the platform adapter.
 
-To set the directory state from an agent, use `tuicolors state working`,
-`tuicolors state blocked`, or `tuicolors state completed`. These commands also
-work when the agent was not launched through the wrapper.
+For explicit state changes, `tuicolor blocked <session-id>` adds the ID to the
+blocked list. `tuicolor state working|blocked|completed [session-id]` is also
+available; with no ID it uses `CODEX_SESSION_ID`. The `blocked <session-id>`
+form coexists with `tuicolor blocked <color-sequence>` for setting the blocked
+color.
 
 ## Settings and file format
 
-Each canonical directory has its own standard YAML settings/state file. The
+Each canonical directory has its own standard YAML settings file. The
 global JSON config at `~/.config/tuicolors/config` chooses where those files
 live:
 
@@ -126,8 +135,7 @@ live:
   "perDirectory": true,
   "filename": ".tuicolors",
   "centralizedDirectory": "~/.tuicolors",
-  "addToGitignore": true,
-  "errorLogFile": "~/.local/state/tuicolors/errors.log"
+  "addToGitignore": true
 }
 ```
 
@@ -140,8 +148,9 @@ collisions. This carries forward v1's directory-versus-centralized storage
 choice. `addToGitignore` applies to adjacent state files and their lock files.
 Centralized files are outside the project and need no gitignore entry.
 
-The file stores both persistent settings and transient session state. For
-example:
+The file stores shared colors and two lists of session IDs. Each window's
+monitor reads both lists and applies the same selected state in that window.
+For example:
 
 ```yaml
 color: '#503020'
@@ -151,7 +160,9 @@ color-blocked:
   - very dark directory
 color-completed: dark directory
 errorfile: .tuicolors-errors
-state: working
+working:
+  - 01a25b56-3e73-7871-8174-a30bf37895d0
+blocked: []
 ```
 
 The color is optional. Without it, the directory name's first A–Z letter
@@ -172,73 +183,64 @@ expression does not animate. Color expressions may also be literal colors.
 Unknown YAML keys are preserved. Writers lock a sidecar file and atomically
 replace the YAML document.
 
-An `errorfile` path in YAML is relative to the settings/state file; an absolute
-path is also accepted. Errors from the wrapper, hooks, and CLI are appended as
-JSON lines. If that setting is absent, the global `errorLogFile` is used; the
-default is `~/.local/state/tuicolors/errors.log`. Logging failures are printed
-without hiding the original error.
+An `errorfile` path in YAML is relative to the settings file. Absolute paths
+also work. Errors from the monitor, hooks, and CLI are appended as JSON lines.
+Without a per-directory setting, the fallback is the global `errorLogFile` if
+configured, or `.tuicolors-errors` beside the YAML file. An existing global
+`errorLogFile: false` disables that fallback. Logging failures are reported
+on stderr alongside the original error.
 
 ## Agent hooks
 
-The installer adds global lifecycle hooks for Codex and Claude Code. Hooks
-read the harness event JSON, use its `cwd` to locate `.tuicolors`, and write a
-plain `state: working`, `state: blocked`, or `state: completed` value. They do
-not need wrapper environment variables, infer identity from a parent process,
-or write terminal sequences.
+The installer configures these lifecycle hooks for Codex and Claude Code:
 
-Codex hooks are merged into `${CODEX_HOME:-~/.codex}/hooks.json`. Open `/hooks`
-in Codex and trust the named `tuicolor` entries. Claude Code hooks are merged
-into `~/.claude/settings.json`; accept the hook trust prompt and inspect them
-with `/hooks`. Existing unrelated hooks are retained. Hooks update the state
-file whether or not the harness was launched with `tuicolors run`. To apply
-background changes to the terminal, launch the harness through the wrapper as
-shown in [Use](#use).
+- `UserPromptSubmit` adds the session ID to `working` and removes it from
+  `blocked`.
+- `Stop` and `Interrupt` remove the session ID from `working` only. A blocked
+  ID stays blocked until the next prompt or session end. Claude Code supports
+  `Interrupt` starting with version 2.1.335.
+- `SessionEnd` removes the ID from both lists.
+- `SessionStart` injects the explicit blocked-state command with the harness
+  session ID for the agent to run before ending a turn that needs user input.
 
-The built-in event mapping sets `working` on session start, prompt submission,
-and successful tool use; `blocked` on permission requests; and `completed` at
-the end of a turn. Claude Code's `permission_prompt` notification also sets
-`blocked`. Codex turn IDs prevent an older `Stop` event from marking a newer,
-queued prompt as completed. `Stop` reports that a response ended, not that the
-process exited, so explicit user-input waits need `tuicolors state blocked`
-before the agent ends its turn. That explicit block survives tool-use, stop,
-and session-end hooks. A new prompt clears it and sets the directory state to
-`working`. When a configured color
-uses a title expression, synchronous hooks query and save the current title for
-the wrapper. Wrapped terminals in one directory follow the same state. The
-wrapper re-sends the selected background every second while the harness runs.
+The daemon does not infer session ownership or inspect the process tree. Each
+monitor has the TTY it inherited when `tuicolor run` started it. It polls the
+shared `.tuicolors` file and chooses `blocked` if the blocked list is nonempty,
+`working` if the working list is nonempty, and `completed` otherwise. This
+means several sessions in a directory share color settings and contribute to
+the same aggregate state.
 
-Codex supports `SessionStart`, `UserPromptSubmit`, `PermissionRequest`,
-`PostToolUse`, and `Stop` hooks. Claude Code supports those lifecycle points
-and a `Notification` matcher for `permission_prompt`. Hook behavior varies by
-harness version; review the installed event names against the harness's hook
-reference. Another local harness can run `tuicolors hook` with a compatible
-JSON event on stdin or invoke `tuicolors state <status>` from a native hook.
+The `blocked` CLI accepts either a session ID or a color sequence:
 
-Add a short rule to Codex's global `AGENTS.md` and Claude Code's global
-`CLAUDE.md`. Add this compact instruction so the agent knows how to use it:
-
-```text
-For tuicolors colors, run `tuicolors <working|blocked|completed> <color sequence>` from the target directory; use `tuicolors set <sequence>` for all states, `tuicolors clear` for defaults, and `tuicolors base <color>` for the directory base. Before ending a turn that needs user input or approval, run `tuicolors state blocked`. That block survives stop hooks; the next prompt sets working.
+```sh
+tuicolor blocked "$CODEX_SESSION_ID"  # add this session to blocked
+tuicolor blocked "dark directory, very dark directory"  # set blocked colors
 ```
+
+`tuicolor state working|blocked|completed [session-id]` is also available.
+Without an explicit ID it reads `CODEX_SESSION_ID`. The done hook never clears
+`blocked`; `UserPromptSubmit` clears that session's blocked entry and adds it
+to `working`. `SessionEnd` clears both lists for that ID.
+
+Codex hooks are merged into `${CODEX_HOME:-~/.codex}/hooks.json`. Open
+`/hooks` in Codex and trust the named `tuicolor` entries. Claude Code hooks
+are merged into `~/.claude/settings.json`; accept the hook trust prompt and
+inspect them with `/hooks`. Existing unrelated hooks are retained. The
+installer removes this integration's obsolete `PermissionRequest` and
+`PostToolUse` entries.
 
 ## Adapters and compatibility
 
-Terminal selection and output live in `bin/tuicolors_platforms`. The wrapper
-currently selects only the macOS Ghostty OSC adapter. To add a terminal, add an
-adapter implementing `set_background(fd, color)`, using the inherited TTY file
-descriptor and the terminal's supported control interface. Add an OS selection
-path in `terminal_adapter.py` when necessary. For Linux or Windows, implement
-and verify descriptor handling, signal behavior, and terminal protocol before
-claiming support. The existing `linux.py` and `windows.py` are explicit
-unsupported stubs.
+The macOS Ghostty adapter lives in `bin/tuicolors_platforms/macos_ghostty.py`.
+`tuicolor run` uses it to open the current terminal and pass that handle to the
+monitor. The monitor sends Ghostty's control sequences through that handle.
 
-V2 reads the v1 `.tuicolor` value as the saved base when the new YAML `color`
-key is absent. It does not delete or migrate the old file automatically. The
-v1 global config remains at `~/.config/tuicolors/config`; its
-`perDirectory`, `filename`, `centralizedDirectory`, `addToGitignore`, and
-`errorLogFile` choices continue to control where the new YAML file lives and
-where errors are logged. V2 uses directory-derived defaults and wrapped
-session-state colors, with optional actual-title expressions for state colors.
+V2 reads the v1 `.tuicolor` value as the saved base when the YAML `color`
+key is absent. The legacy file stays intact. A global `filename` of `.tuicolor`
+continues to identify that legacy value, and the adjacent YAML file uses
+`.tuicolors`. A custom adjacent filename stays in use. If it holds a v1 hex
+value, the first update saves that value as `color` in the YAML. The other
+global settings stay in `~/.config/tuicolors/config`.
 
 ## Tests
 
