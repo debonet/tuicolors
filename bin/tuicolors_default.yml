@@ -1,0 +1,6 @@
+directory-*:
+- app-*:
+  - color-working: black
+  - color-completed: dark dark gray
+  - color-error: dark red
+  - state-file: .tuicolors-state

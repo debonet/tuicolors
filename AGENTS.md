@@ -1,5 +1,5 @@
 This project uses IDD. Before other work, install or update IDD globally with `npm install --global @debonet/idd@latest`, then run `idd instructions` and follow its instructions.
 
-For terminal background requests, use `tuicolors <working|blocked|completed> <color-sequence>` for one state, `tuicolors set <color-sequence>` for all states, `tuicolors clear` to restore state defaults, and `tuicolors base <color>` to set the directory base. Run from the target directory.
+For v3 terminal background requests, use `tuicolors color --state <state-pattern> <color-pattern>` from the target directory. Use `--app` and `--dir` to limit a rule. Omit `--state` to apply the rule to all states.
 
-When ending a response that needs the user's input or approval, run `tuicolors state blocked` first. This explicit block survives tool-use and stop hooks; the next submitted prompt changes it back to `working`. Don't mark informational responses as blocked.
+When ending a response that needs the user's input or approval, run `tuicolors state --app codex --session "$CODEX_SESSION_ID" blocked` with the v3 CLI first. With an installed v2 CLI, use `tuicolors state blocked`. This explicit block survives tool-use and stop hooks. The next submitted prompt changes it back to `working`. Don't mark informational responses as blocked.

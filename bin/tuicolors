@@ -1,459 +1,100 @@
 #!/usr/bin/env python3
-"""Color a terminal from the shared working and blocked session lists."""
-
-from __future__ import annotations
+"""Set and display application session states using terminal background colors."""
 
 import argparse
-import fcntl
-import hashlib
-import json
-import math
+import importlib
 import os
-import re
-import select
-import shlex
-import subprocess
-import sys
-import tempfile
-import time
-from datetime import datetime, timezone
-from itertools import cycle
 from pathlib import Path
-from uuid import UUID
+from pkgutil import iter_modules
+import sys
 
-import yaml
+import tuicolors_apps
+from tuicolors_colors import checked_frames
+from tuicolors_config import set_allow_in_git, set_options
+from tuicolors_monitor import run_monitor, start_monitor
+from tuicolors_state import process_app, set_state
 
-from tuicolors_colors import HEX, derived_colors, letter_color, parse_sequence, resolve, sequence_frames
-
-STATES = ("working", "blocked", "completed")
-DEFAULT_COLORS = {
-    "working": "very dark directory",
-    "blocked": ["dark directory", "very dark directory"],
-    "completed": "dark directory",
-}
-COLOR_KEYS = {state: f"color-{state}" for state in STATES}
-HOOK_STATES = {
-    "UserPromptSubmit": "working", "Stop": "completed",
-    "Interrupt": "completed", "SessionEnd": "end",
-}
-SETTINGS_ERRORS = (OSError, ValueError, OverflowError, yaml.YAMLError)
-POLL_SECONDS = 0.05
+APPS = tuple(sorted(item.name for item in iter_modules(tuicolors_apps.__path__)))
 
 
-class SettingsLoader(yaml.SafeLoader):
-    def __init__(self, stream):
-        super().__init__(stream)
-        self.checked = set()
-
-    def flatten_mapping(self, node):
-        if node not in self.checked:
-            # Check explicit keys before expanding merge keys, whose values
-            # may legitimately be overridden by other mappings.
-            seen = set()
-            for key_node, _ in node.value:
-                line = key_node.start_mark.line + 1
-                if isinstance(key_node, yaml.ScalarNode):
-                    key = (key_node.tag, key_node.value)
-                    if key in seen:
-                        raise ValueError(f"duplicate YAML key {key_node.value!r} at line {line}")
-                    seen.add(key)
-            self.checked.add(node)
-        super().flatten_mapping(node)
-
-
-def config():
-    root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    path = root / "tuicolors" / "config"
-    values = {
-        "perDirectory": True,
-        "filename": ".tuicolors",
-        "centralizedDirectory": "~/.tuicolors",
-        "addToGitignore": True,
-    }
-    if path.exists():
-        loaded = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(loaded, dict):
-            raise ValueError(f"{path} must contain a JSON object")
-        values.update(loaded)
-    if not isinstance(values["perDirectory"], bool) or not isinstance(values["addToGitignore"], bool):
-        raise ValueError("perDirectory and addToGitignore must be booleans")
-    filename = values["filename"]
-    if (not isinstance(filename, str) or not filename or filename in {".", "..", ".git", ".gitignore"}
-            or Path(filename).name != filename or "\x00" in filename):
-        raise ValueError("filename must be a single filename")
-    central = values["centralizedDirectory"]
-    if not isinstance(central, str) or not central:
-        raise ValueError("centralizedDirectory must be a directory path")
-    return values
-
-
-def file_for(directory, settings):
-    directory = Path(directory).expanduser().resolve()
-    if settings["perDirectory"]:
-        filename = settings["filename"]
-        return directory / (".tuicolors" if filename == ".tuicolor" else filename)
-    root = Path(os.path.expanduser(settings["centralizedDirectory"])).resolve()
-    safe = re.sub(r"[^A-Za-z0-9._-]", "-", str(directory))
-    digest = hashlib.sha256(str(directory).encode()).hexdigest()[:8]
-    return root / f"settings-{safe}-{digest}.yml"
-
-
-def read_file(path, settings):
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return {}
-    custom_file = settings.get("perDirectory", True) and path.name != ".tuicolors"
-    if custom_file and HEX.fullmatch(raw.strip()):
-        return {"color": raw.strip().lower()}
-    document = yaml.load(raw, Loader=SettingsLoader)
-    if document is None:
-        return {}
-    if not isinstance(document, dict):
-        raise ValueError(f"{path} must contain a YAML mapping")
-    return document
-
-
-def ignore_files(path, settings):
-    if not settings["perDirectory"] or not settings["addToGitignore"]:
-        return
-    directory = path.parent.resolve()
-    repo = next((item for item in (directory, *directory.parents) if (item / ".git").exists()), None)
-    if repo is None:
-        return
-    pattern = path.name
-    if directory != repo:
-        pattern = f"/{path.relative_to(repo).as_posix()}"
-    entries = [pattern, f"{pattern}.lock", f"{pattern}.daemon-*.lock"]
-    with (repo / ".gitignore").open("a+", encoding="utf-8") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
-        stream.seek(0)
-        old = stream.read()
-        missing = [item for item in entries if item not in old.splitlines()]
-        if missing:
-            separator = "\n" if old and not old.endswith("\n") else ""
-            stream.write(separator + "\n".join(missing) + "\n")
-
-
-def update(path, directory, settings, operation):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.with_name(path.name + ".lock").open("a+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        document = read_file(path, settings)
-        display_settings(document, directory)
-        updated = document.copy()
-        operation(updated)
-        display_settings(updated, directory)
-        if updated == document:
-            return
-        ignore_files(path, settings)
-        temporary = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False)
-        try:
-            with temporary:
-                yaml.safe_dump(updated, temporary, sort_keys=False, allow_unicode=True)
-                temporary.flush()
-                os.fsync(temporary.fileno())
-            os.replace(temporary.name, path)
-        finally:
-            Path(temporary.name).unlink(missing_ok=True)
-
-
-def session_list(document, key):
-    value = document.get(key, [])
-    if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
-        raise ValueError(f"{key} must be a list of session IDs")
-    return list(dict.fromkeys(value))
-
-
-def session_state(document, session, state):
-    if not isinstance(session, str) or not session.strip():
-        raise ValueError("session ID required; set CODEX_SESSION_ID or pass an ID")
-    if state not in (*STATES, "end"):
-        raise ValueError(f"invalid session state: {state}")
-    working, blocked = session_list(document, "working"), session_list(document, "blocked")
-    if state == "working" and session not in working:
-        working.append(session)
-    if state == "blocked" and session not in blocked:
-        blocked.append(session)
-    if state in {"working", "end"} and session in blocked:
-        blocked.remove(session)
-    if state in {"completed", "end"} and session in working:
-        working.remove(session)
-    document["working"], document["blocked"] = working, blocked
-
-
-def selected_state(document):
-    working, blocked = session_list(document, "working"), session_list(document, "blocked")
-    if blocked:
-        return "blocked"
-    if working:
-        return "working"
-    return "completed"
-
-
-def display_settings(document, directory, default_base="directory"):
-    aggregate = selected_state(document)
-    base = resolve_base(document.get("color", default_base), directory)
-    sequences = {}
-    for state, key in COLOR_KEYS.items():
-        try:
-            frames = list(sequence_frames(document.get(key, DEFAULT_COLORS[state])))
-            for expression, _ in frames:
-                resolve(expression, base)
-        except (ValueError, OverflowError) as exc:
-            raise ValueError(f"{key}: {exc}") from exc
-        sequences[state] = frames
-    if "errorfile" in document and not valid_path(document["errorfile"]):
-        raise ValueError("errorfile must be a file path")
-    return aggregate, base, sequences[aggregate]
-
-
-def resolve_base(value, directory):
-    if not isinstance(value, str) or re.search(r"\btitle\b", value, re.IGNORECASE):
-        raise ValueError("base must be a single color or directory expression")
-    return resolve(value, letter_color(directory.name))
-
-
-def valid_path(value):
-    return isinstance(value, str) and bool(value.strip()) and "\x00" not in value
-
-
-def terminal_adapter():
-    if sys.platform != "darwin" or os.environ.get("TERM_PROGRAM", "").lower() != "ghostty":
-        raise RuntimeError("only Ghostty on macOS is currently supported")
-    from tuicolors_platforms import macos_ghostty
-
-    return macos_ghostty
-
-
-def log_error(path, settings, message, session=None, event=None):
-    try:
-        try:
-            document = read_file(path, settings)
-        except SETTINGS_ERRORS:
-            document = {}
-        target = document.get("errorfile")
-        if not valid_path(target):
-            target = settings.get("errorLogFile")
-        if target is False:
-            return
-        target = path.parent / Path(target or ".tuicolors-errors").expanduser()
-        if target.resolve() == path.resolve():
-            raise ValueError("error log and settings file must be separate files")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        record = dict(time=datetime.now(timezone.utc).isoformat(), session_id=session, event=event, message=message)
-        descriptor = os.open(target, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
-        with os.fdopen(descriptor, "a", encoding="utf-8") as stream:
-            stream.write(json.dumps(record) + "\n")
-    except Exception as exc:
-        print(f"tuicolors: {message}; error logging failed: {exc}", file=sys.stderr)
-
-
-def legacy_color(directory, settings):
-    names = [".tuicolor"]
-    if not settings["perDirectory"] and settings["filename"] not in {".tuicolors", ".tuicolor"}:
-        names.insert(0, settings["filename"])
-    for name in names:
-        try:
-            return (directory / name).read_text(encoding="utf-8").strip()
-        except FileNotFoundError:
-            continue
-    return "directory"
-
-
-def monitor(path, directory, settings, fd, lock_fd, session):
-    title, next_query, title_error = None, 0.0, None
-    signature, settings_error = None, None
-    next_frame = next_paint = 0.0
-    try:
-        adapter = terminal_adapter()
-        if not os.isatty(fd):
-            raise RuntimeError("monitor must retain an open terminal descriptor")
-        hangup = select.poll()
-        hangup.register(fd, select.POLLHUP | select.POLLERR)
-        while not hangup.poll(0):
-            try:
-                document = read_file(path, settings)
-                default_base = "directory" if "color" in document else legacy_color(directory, settings)
-                current = display_settings(document, directory, default_base)
-                if current != signature:
-                    _, base, frames = current
-                    animation = cycle(frames)
-                    uses_title = any(re.search(r"\btitle\b", expression, re.IGNORECASE) for expression, _ in frames)
-                    signature = current
-                    next_frame = 0.0
-                settings_error = None
-            except SETTINGS_ERRORS as exc:
-                if str(exc) != settings_error:
-                    settings_error = str(exc)
-                    log_error(path, settings, settings_error, session)
-            if signature is None:
-                time.sleep(POLL_SECONDS)
-                continue
-
-            now = time.monotonic()
-            if uses_title and now >= next_query:
-                try:
-                    reported_title = adapter.get_title(fd)
-                except (OSError, RuntimeError) as exc:
-                    if str(exc) != title_error:
-                        title_error = str(exc)
-                        log_error(path, settings, title_error, session)
-                    reported_title, next_query = None, now + 5
-                else:
-                    title_error, next_query = None, now + 2
-                if reported_title != title:
-                    title = reported_title
-                    next_paint = 0
-                now = time.monotonic()
-            elif not uses_title:
-                title, next_query, title_error = None, 0.0, None
-
-            if now >= next_frame:
-                expression, duration = next(animation)
-                next_frame = now + (duration or math.inf)
-                next_paint = 0.0
-            if now >= next_paint:
-                try:
-                    adapter.set_background(fd, resolve(expression, base, title))
-                except BlockingIOError:
-                    next_paint = now + POLL_SECONDS
-                else:
-                    next_paint = now + 0.75
-            time.sleep(max(0, min(POLL_SECONDS, next_frame - now, next_paint - now)))
-        return 0
-    except Exception as exc:
-        log_error(path, settings, f"monitor failed: {exc}", session)
-        return 1
-    finally:
-        os.close(fd)
-        os.close(lock_fd)
-
-
-def start_monitor(path, directory, settings):
-    fd = terminal_adapter().open_current_terminal()
-    try:
-        identity = os.ttyname(fd)
-        key = hashlib.sha256(f"{path}:{identity}".encode()).hexdigest()[:16]
-        lock_path = path.with_name(f"{path.name}.daemon-{key}.lock")
-        lock_path.parent.mkdir(parents=True, exist_ok=True)
-        ignore_files(path, settings)
-        with lock_path.open("a+") as lock:
-            lock_fd = lock.fileno()
-            try:
-                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                print("tuicolors monitor already running in this terminal")
-                return
-            command = [
-                sys.executable, str(Path(__file__).resolve()), "_monitor",
-                str(path), str(directory), str(fd), str(lock_fd),
-            ]
-            subprocess.Popen(
-                command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=fd,
-                pass_fds=(fd, lock_fd), start_new_session=True,
-            )
-        print("Started tuicolors monitor in this terminal")
-    finally:
-        os.close(fd)
-
-
-def is_session_uuid(value):
-    try:
-        return str(UUID(value)) == value.lower()
-    except ValueError:
-        return False
-
-
-def session_start(session):
-    command = "tuicolors state blocked"
-    if session:
-        command += f" {shlex.quote(session)}"
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "SessionStart",
-        "additionalContext": f"When waiting for user input, run `{command}` before ending the turn.",
-    }}))
-
-
-def arguments(argv):
+def parse_args(argv):
     cli = argparse.ArgumentParser(prog="tuicolors")
-    sub = cli.add_subparsers(dest="command", required=True)
-    sub.add_parser("run", help="monitor this terminal's directory")
-    sub.add_parser("hook", help="process lifecycle JSON from stdin")
-    state = sub.add_parser("state", help="update a session list")
-    state.add_argument("value", metavar="{working,blocked,completed}")
-    state.add_argument("session_id", nargs="?")
-    color_commands = {"set": "derive colors for all states", "base": "set or clear the base color"}
-    color_commands.update({name: f"set {name} color" for name in STATES})
-    for name, help_text in color_commands.items():
-        sub.add_parser(name, help=help_text).add_argument("color", nargs=argparse.REMAINDER)
-    sub.add_parser("clear", aliases=["reset"], help="restore default state colors")
-    sub.add_parser("_monitor", help=argparse.SUPPRESS).add_argument("args", nargs=4)
+    sub = cli.add_subparsers(dest="command")
+    sub.add_parser("run", help="start the monitor in this terminal")
+    for name, option in (("color", "color"), ("statefile", "path")):
+        command = sub.add_parser(name)
+        command.add_argument("--dir", default="*")
+        command.add_argument("--app", default="*")
+        if name == "color":
+            command.add_argument("--state", default="*")
+            command.add_argument(option, nargs="+")
+        else:
+            command.add_argument(option)
+    state = sub.add_parser("state", help="set a session state")
+    state.add_argument("--app")
+    state.add_argument("--session")
+    state.add_argument("--clear", action="store_true")
+    state.add_argument("state", nargs="?")
+    preset = sub.add_parser("setcolors", aliases=["setcolor"], help="apply an app's color preset to a directory pattern")
+    preset.add_argument("--dir", default="*")
+    preset.add_argument("app", choices=APPS)
+    preset.add_argument("color", nargs="+")
+    sharing = sub.add_parser("allow-in-git", help="allow Git to track this directory's color settings")
+    sharing.add_argument("value", nargs="?", choices=("true", "false"), default="true")
+    for command in ("install", "uninstall"):
+        sub.add_parser(command, help=f"{command} an application integration").add_argument("app", choices=APPS)
+    sub.add_parser("hook", help=argparse.SUPPRESS).add_argument("app", nargs="?", default="codex", choices=APPS)
+    monitor = sub.add_parser("_monitor", help=argparse.SUPPRESS)
+    monitor.add_argument("fd", type=int)
+    monitor.add_argument("lock", type=int)
+    monitor.add_argument("directory", type=Path)
+    monitor.add_argument("context", type=Path)
     return cli.parse_args(argv)
 
 
-def change_colors(document, command, color):
-    if command in {"clear", "reset"}:
-        for key in COLOR_KEYS.values():
-            document.pop(key, None)
-    elif command == "base" and color == ["clear"]:
-        document.pop("color", None)
-    else:
-        value = parse_sequence(color)
-        if command == "set":
-            colors = {key: value for key in COLOR_KEYS.values()} if isinstance(value, list) else derived_colors(value)
-            document.update(colors)
-        else:
-            document["color" if command == "base" else COLOR_KEYS[command]] = value
-
-
 def main(argv=None):
-    args = arguments(argv)
-    command = args.command
+    args = parse_args(argv)
     directory = Path.cwd().resolve()
-    path, settings = directory / ".tuicolors", {}
-    session = os.environ.get("CODEX_SESSION_ID")
-    event_name = None
+    executable = Path(__file__).resolve()
     try:
-        settings = config()
-        transition = None
-        if command == "hook":
-            event = json.load(sys.stdin)
-            if not isinstance(event, dict):
-                raise ValueError("hook input must be a JSON object")
-            session = event.get("session_id")
-            event_name = event.get("hook_event_name", event.get("event"))
-            if not isinstance(event_name, str) or not event_name:
-                raise ValueError("hook event name required")
-            directory = Path(event.get("cwd") or directory).resolve()
-            path = directory / ".tuicolors"
-            if event_name == "SessionStart":
-                session_start(session)
-            transition = HOOK_STATES.get(event_name)
-            if transition is None:
-                return 0
-        elif command == "state":
-            session = args.session_id if args.session_id is not None else session
-            transition = args.value
-        elif command == "blocked" and len(args.color) == 1 and is_session_uuid(args.color[0]):
-            session, transition = args.color[0], "blocked"
-        if command == "_monitor":
-            file, root, fd, lock_fd = args.args
-            return monitor(Path(file), Path(root), settings, int(fd), int(lock_fd), session)
-        path = file_for(directory, settings)
-        if command == "run":
-            start_monitor(path, directory, settings)
-        elif transition is not None:
-            if command == "state" and transition not in STATES:
-                raise ValueError(f"invalid session state: {transition}")
-            update(path, directory, settings, lambda document: session_state(document, session, transition))
+        if args.command in (None, "run"):
+            start_monitor(executable, directory)
+        elif args.command == "color":
+            set_options(directory, args.dir, args.app, {f"color-{args.state}": " ".join(args.color)})
+        elif args.command == "statefile":
+            set_options(directory, args.dir, args.app, {"state-file": args.path})
+        elif args.command == "allow-in-git":
+            set_allow_in_git(directory, args.value == "true")
+        elif args.command == "state":
+            if args.clear != (args.state is None):
+                raise ValueError("provide a state or use --clear")
+            pid = os.getppid()
+            app = args.app if args.app is not None else process_app(pid)
+            session = args.session if args.session is not None else str(pid)
+            set_state(directory, app, session, args.state)
+        elif args.command == "_monitor":
+            return run_monitor(args.fd, args.lock, args.directory, args.context)
         else:
-            update(path, directory, settings, lambda document: change_colors(document, command, getattr(args, "color", None)))
-            if command in {"clear", "reset"}:
-                print("Cleared state colors")
+            module = importlib.import_module(f"tuicolors_apps.{args.app}")
+            if args.command in ("setcolors", "setcolor"):
+                preset = getattr(module, "color_preset", None)
+                if preset is None:
+                    raise ValueError(f"{args.app} has no color preset")
+                color = " ".join(args.color)
+                frames = checked_frames(color)
+                if len(frames) != 1 or frames[0][1] is not None:
+                    raise ValueError("setcolors requires a single base color")
+                settings = {f"color-{state}": value for state, value in preset(color).items()}
+                set_options(directory, args.dir, args.app, settings)
+            elif args.command == "hook":
+                handler = getattr(module, "hook", None)
+                if handler is None:
+                    raise ValueError(f"{args.app} uses its own lifecycle commands")
+                handler()
+            else:
+                module.configure(executable, install=args.command == "install")
         return 0
-    except Exception as exc:
-        log_error(path, settings, f"{args.command} failed: {exc}", session, event_name)
+    except (OSError, RuntimeError, ValueError, OverflowError) as exc:
         print(f"tuicolors: {exc}", file=sys.stderr)
         return 1
 

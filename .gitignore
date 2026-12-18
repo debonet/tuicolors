@@ -9,3 +9,5 @@ __pycache__/
 .tuicolors.lock
 .tuicolors.daemon.lock
 .tuicolors.daemon-*.lock
+.tuicolors-state
+.tuicolors-state.lock

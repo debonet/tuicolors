@@ -1,5 +1,7 @@
 # tuicolors v2: per-terminal state monitors
 
+Historical specification. See [the v3 specification](v3-shell-colors.md) for the current configuration, state files, and app integrations.
+
 Status: draft. Color precedence records the ruling on IDD question
 [0857169490138f59349750d67a12add0884ff9cdcf674478b6815bc961b](https://interrogation.dev/?repo=debonet%2Ftuicolors&branch=main).
 The YAML requirement records IDD thought
