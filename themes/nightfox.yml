@@ -1,0 +1,10 @@
+# Derived from Nightfox in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 James Simpson
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#cdcecf'
+- bg-color-completed*: '#192330'
+- bg-color-working*: '#2e4058'
+- bg-color-error*: '#4e3042'
+- bg-color-blocked*: '#192330, 800, #4f4f43, 800'

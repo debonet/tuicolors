@@ -11,7 +11,8 @@ import sys
 import time
 
 from tuicolors_colors import TITLE, resolve
-from tuicolors_config import Config, config_sources
+from tuicolors_config import COLOR_PREFIX, Config, config_sources
+from tuicolors_files import file_stamp
 from tuicolors_state import selected_state
 
 POLL = 0.05
@@ -38,14 +39,7 @@ def shell_context(path, original_directory):
 
 
 def stamp(paths):
-    result = []
-    for path in paths:
-        try:
-            info = path.stat()
-            result.append((path, info.st_ino, info.st_size, info.st_mtime_ns))
-        except FileNotFoundError:
-            result.append((path, None))
-    return result
+    return [file_stamp(path) for path in paths]
 
 
 def log_error(message):
@@ -56,24 +50,51 @@ def log_error(message):
         print(f"tuicolors: {message}", file=sys.stderr)
 
 
+class ColorTrack:
+    def __init__(self, frames, paint):
+        self.frames = cycle(frames or [(None, None)])
+        self.paint = paint
+        self.next_frame = self.next_paint = 0.0
+
+    def update(self, fd, now, directory, title):
+        if now >= self.next_frame:
+            self.expression, duration = next(self.frames)
+            self.next_frame = now + (duration or math.inf)
+            self.next_paint = 0.0
+        if now >= self.next_paint:
+            color = resolve(self.expression, directory.name, title) if self.expression else None
+            try:
+                self.paint(fd, color)
+            except BlockingIOError:
+                self.next_paint = now + POLL
+            else:
+                self.next_paint = now + 0.75 if color is not None else math.inf
+        return min(self.next_frame, self.next_paint)
+
+
 def monitor(fd, original_directory, context):
     terminal = adapter()
     if not os.isatty(fd):
         raise RuntimeError("monitor requires an open TTY")
     hangup = select.poll()
     hangup.register(fd, select.POLLHUP | select.POLLERR)
+    painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
+    tracks = {}
     config = config_stamp = previous_inputs = plan = previous_error = None
     previous_command = observed_app = None
-    next_frame = next_paint = next_title = 0.0
+    next_title = 0.0
     title = None
     while not hangup.poll(0):
         try:
             directory, shell, foreground = shell_context(context, original_directory)
-            sources = config.sources if config and directory == config.directory else config_sources(directory)
-            current_stamp = stamp(sources)
+            same_directory = config is not None and directory == config.directory
+            source_stamp = stamp(config.sources if same_directory else config_sources(directory))
+            current_stamp = source_stamp + (stamp(sorted(config.themes.stamps)) if same_directory else [])
             if current_stamp != config_stamp:
-                config = Config(directory)
-                config_stamp = current_stamp
+                updated = Config(directory)
+                updated.state_paths()
+                config = updated
+                config_stamp = source_stamp + sorted(config.themes.stamps.values())
                 previous_inputs = None
             command = (directory, shell, foreground, stamp([context])) if shell and foreground else None
             current_inputs = (command, shell, foreground, stamp(sorted(config.state_paths())))
@@ -86,13 +107,21 @@ def monitor(fd, original_directory, context):
                     observed_app = app if app != "zsh" and state != "completed" else None
                 previous_command = command
                 definitions = config.for_app(app)
-                frames = definitions.color(state) or definitions.color("completed")
+                frames = {channel: definitions.color(state, channel=channel) or
+                          definitions.color("completed", channel=channel) for channel in COLOR_PREFIX}
                 current = (directory, app, state, frames)
                 if plan != current:
+                    previous_frames = plan[3] if plan else {}
+                    same_state = plan is not None and plan[:3] == current[:3]
+                    for channel, sequence in frames.items():
+                        if same_state and sequence == previous_frames[channel]:
+                            continue
+                        if channel == "bg" or sequence is not None or previous_frames.get(channel) is not None:
+                            tracks[channel] = ColorTrack(sequence, painters[channel])
                     plan = current
-                    animation = cycle(frames or [(None, None)])
-                    uses_title = any(TITLE.search(expression) for expression, _ in frames or [])
-                    next_frame = next_title = 0.0
+                    uses_title = any(TITLE.search(expression) for sequence in frames.values()
+                                     for expression, _ in sequence or [])
+                    next_title = 0.0
                 previous_inputs = current_inputs
             previous_error = None
         except (OSError, ValueError, OverflowError) as exc:
@@ -110,22 +139,15 @@ def monitor(fd, original_directory, context):
                         log_error(str(exc))
                     reported = None
                 if reported != title:
-                    title, next_paint = reported, 0.0
+                    title = reported
+                    for track in tracks.values():
+                        track.next_paint = 0.0
                 next_title = now + 2
                 now = time.monotonic()
-            if now >= next_frame:
-                expression, duration = next(animation)
-                next_frame = now + (duration or math.inf)
-                next_paint = 0.0
-            if now >= next_paint:
-                color = resolve(expression, plan[0].name, title) if expression else None
-                try:
-                    terminal.set_background(fd, color)
-                except BlockingIOError:
-                    next_paint = now + POLL
-                else:
-                    next_paint = now + 0.75
-            time.sleep(max(0, min(POLL, next_frame - now, next_paint - now)))
+            next_update = now + POLL
+            for track in tracks.values():
+                next_update = min(next_update, track.update(fd, now, plan[0], title))
+            time.sleep(max(0, next_update - now))
         else:
             time.sleep(POLL)
 

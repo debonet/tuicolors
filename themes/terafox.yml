@@ -1,0 +1,10 @@
+# Derived from Terafox in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 James Simpson
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#e6eaea'
+- bg-color-completed*: '#152528'
+- bg-color-working*: '#263f47'
+- bg-color-error*: '#543634'
+- bg-color-blocked*: '#152528, 800, #564940, 800'

@@ -1,8 +1,14 @@
 """Parse and resolve color expressions shared by the CLI and monitor."""
 
+from dataclasses import dataclass
 import math
 import re
 
+COLOR_PREFIX = {"bg": "bg-color-", "font": "font-color-"}
+COLOR_ALIASES = {"bgcolor": "bg-color", "fontcolor": "font-color",
+                 "color-bg": "bg-color", "color-font": "font-color",
+                 "color": "bg-color", "colordef": "bg-color"}
+REFERENCE = re.compile(r"\$([^\s$,\[\]*?]+)")
 COLORS = {
     "black": "#000000", "white": "#ffffff", "gray": "#808080", "silver": "#c0c0c0",
     "red": "#ff0000", "maroon": "#800000", "orange": "#ffa500", "yellow": "#ffff00",
@@ -27,13 +33,40 @@ LEGACY_PALETTE = (
 )
 
 
-def resolve(value, directory="", title=None):
+def color_key(key):
+    for alias, canonical in COLOR_ALIASES.items():
+        if key.startswith(alias + "-") or (key == alias and alias not in {"color", "colordef"}):
+            return canonical + key[len(alias):]
+    return key
+
+
+def color_selector(key):
+    key = color_key(key)
+    for channel, prefix in COLOR_PREFIX.items():
+        if key == prefix[:-1]:
+            return channel, "*"
+        if key.startswith(prefix):
+            return channel, key[len(prefix):]
+    return None
+
+
+def canonical_references(value):
+    if isinstance(value, str):
+        return REFERENCE.sub(lambda match: "$" + color_key(match[1]), value)
+    if isinstance(value, list):
+        return [canonical_references(item) if isinstance(item, str) else item for item in value]
+    return value
+
+
+def split_modifiers(value):
     if not isinstance(value, str):
         raise ValueError("expected a color expression")
-    source = " ".join(value.lower().split())
+    text = " ".join(value.split())
+    source = text
     factor = 1.0
     while source:
         prefix, _, remainder = source.partition(" ")
+        prefix = prefix.lower()
         number = FACTOR.match(source)
         if number:
             factor *= float(number[1])
@@ -45,6 +78,12 @@ def resolve(value, directory="", title=None):
             break
     if not math.isfinite(factor):
         raise ValueError("color multiplier must be finite")
+    return source, text[:len(text) - len(source)], factor
+
+
+def resolve(value, directory="", title=None):
+    source, _, factor = split_modifiers(value)
+    source = source.lower()
     if HEX.fullmatch(source):
         channels = [int(source[i:i + 2], 16) for i in (1, 3, 5)]
     elif match := RGB.fullmatch(source):
@@ -64,12 +103,51 @@ def resolve(value, directory="", title=None):
     return "#" + "".join(f"{round(min(255, channel * factor)):02x}" for channel in channels)
 
 
-def frames(value):
+@dataclass(frozen=True)
+class ColorReference:
+    key: str
+    modifiers: str
+
+
+@dataclass
+class ColorPattern:
+    frames: list
+    repeat: bool = False
+
+    def expand(self, lookup=None):
+        result = []
+        default = 0.5 if self.repeat else None
+        for color, duration in self.frames:
+            if not isinstance(color, ColorReference):
+                result.append((color, duration or default))
+                continue
+            if lookup is None:
+                raise ValueError("color references require a state rule")
+            for expression, inherited in lookup(color.key):
+                if color.modifiers:
+                    expression = color.modifiers + expression
+                    resolve(expression)
+                result.append((expression, duration or inherited or default))
+        return result
+
+
+def parse_expression(value):
+    if "$" in value:
+        source, modifiers, _ = split_modifiers(value)
+        match = REFERENCE.fullmatch(source)
+        if match is None:
+            raise ValueError(f"invalid color reference {source!r}; use $name or $bg-color-<state>")
+        return ColorReference(color_key(match[1]), modifiers)
+    resolve(value)
+    return value
+
+
+def parse_pattern(value):
     if isinstance(value, str):
         # A comma inside an RGB tuple is followed by its closing parenthesis.
         parts = [part.strip() for part in re.split(r",(?![^()]*\))", value)]
         if len(parts) == 1:
-            return [(value, None)]
+            return ColorPattern([(parse_expression(value), None)])
     elif isinstance(value, list):
         parts = value
     else:
@@ -81,26 +159,23 @@ def frames(value):
         index += 1
         if not isinstance(color, str) or not color.strip() or DURATION.fullmatch(color):
             raise ValueError("each sequence frame must begin with a color")
-        duration = 500.0
+        duration = None
         if index < len(parts):
             following = parts[index]
             override = DURATION.fullmatch(following) if isinstance(following, str) else None
             if type(following) in (int, float) or override:
                 duration = float(override[1] if override else following)
                 index += 1
-        if not math.isfinite(duration) or duration <= 0:
+        if duration is not None and (not math.isfinite(duration) or duration <= 0):
             raise ValueError("duration must be a positive finite number of milliseconds")
-        result.append((color, duration / 1000))
+        result.append((parse_expression(color), duration / 1000 if duration is not None else None))
     if not result:
         raise ValueError("color sequences must contain at least one color")
-    return result
+    return ColorPattern(result, repeat=True)
 
 
 def checked_frames(value):
-    result = frames(value)
-    for expression, _ in result:
-        resolve(expression)
-    return result
+    return parse_pattern(value).expand()
 
 
 def legacy_color(value):

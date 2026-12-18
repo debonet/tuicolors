@@ -1,0 +1,10 @@
+# Derived from Rose Pine Dawn in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) mvllow
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#575279'
+- bg-color-completed*: '#faf4ed'
+- bg-color-working*: '#d3ddda'
+- bg-color-error*: '#e5c8ca'
+- bg-color-blocked*: '#faf4ed, 800, #f6dcb9, 800'

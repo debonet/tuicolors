@@ -1,0 +1,10 @@
+# Derived from Duskfox in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 James Simpson
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#e0def4'
+- bg-color-completed*: '#232136'
+- bg-color-working*: '#2f3f56'
+- bg-color-error*: '#5f3852'
+- bg-color-blocked*: '#232136, 800, #5e4e48, 800'

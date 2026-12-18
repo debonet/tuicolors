@@ -1,0 +1,10 @@
+# Derived from One Half Dark in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2019 Son A. Pham <sp@sonpham.me>
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#dcdfe4'
+- bg-color-completed*: '#282c34'
+- bg-color-working*: '#364b61'
+- bg-color-error*: '#5f3f48'
+- bg-color-blocked*: '#282c34, 800, #5d5548, 800'

@@ -1,0 +1,10 @@
+# Derived from Catppuccin Macchiato in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 Catppuccin
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#cad3f5'
+- bg-color-completed*: '#24273a'
+- bg-color-working*: '#3c4767'
+- bg-color-error*: '#604456'
+- bg-color-blocked*: '#24273a, 800, #5d5756, 800'

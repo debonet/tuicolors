@@ -1,0 +1,10 @@
+# Derived from Carbonfox in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 James Simpson
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#f2f4f8'
+- bg-color-completed*: '#161616'
+- bg-color-working*: '#2e394e'
+- bg-color-error*: '#57283c'
+- bg-color-blocked*: '#161616, 800, #124544, 800'

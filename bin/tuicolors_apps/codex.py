@@ -12,10 +12,16 @@ from tuicolors_state import set_state
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt", "SessionEnd")
 
 
-def color_preset(color):
+def in_session():
+    return bool(os.environ.get("CODEX_SESSION_ID"))
+
+
+def color_preset(color, *, channel="bg"):
+    if channel == "font":
+        return {"working": color, "completed": f"dark {color}", "blocked": [color, "yellow"]}
     working = f".1*{color}"
     completed = f".2*{color}"
-    return {"working": working, "completed": completed, "blocked": [working, completed]}
+    return {"working": working, "completed": completed, "blocked": ["$bg-color-working", "$bg-color-completed"]}
 
 
 def read_hooks(path):

@@ -1,0 +1,11 @@
+# Derived from Nordfox in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 James Simpson
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#cdcecf'
+- bg-color-completed*: '#2e3440'
+- bg-color-working*: '#424e5f'
+- bg-color-error*: '#5a424d'
+- bg-color-blocked*: '#2e3440, 800, #635e55, 800'
+- font-color-blocked*: '#e5e9f0'

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set and display application session states using terminal background colors."""
+"""Set and display application session states using terminal colors."""
 
 import argparse
 import importlib
@@ -9,10 +9,11 @@ from pkgutil import iter_modules
 import sys
 
 import tuicolors_apps
-from tuicolors_colors import checked_frames
-from tuicolors_config import set_allow_in_git, set_options
+from tuicolors_colors import checked_frames, parse_pattern
+from tuicolors_config import COLOR_PREFIX, set_allow_in_git, set_options, set_theme
 from tuicolors_monitor import run_monitor, start_monitor
 from tuicolors_state import process_app, set_state
+from tuicolors_themes import install_theme, installed_themes, uninstall_theme
 
 APPS = tuple(sorted(item.name for item in iter_modules(tuicolors_apps.__path__)))
 
@@ -39,6 +40,17 @@ def parse_args(argv):
     preset.add_argument("--dir", default="*")
     preset.add_argument("app", choices=APPS)
     preset.add_argument("color", nargs="+")
+    setting = sub.add_parser("set", help="set a color or apply a theme")
+    setting.add_argument("--app")
+    setting.add_argument("--dir", default="*")
+    setting.add_argument("setting", metavar="color|theme|STATE")
+    setting.add_argument("parts", nargs="+")
+    themes = sub.add_parser("theme", help="manage installed themes").add_subparsers(dest="action", required=True)
+    install = themes.add_parser("install")
+    install.add_argument("--replace", action="store_true")
+    install.add_argument("file", type=Path)
+    themes.add_parser("list")
+    themes.add_parser("uninstall").add_argument("name")
     sharing = sub.add_parser("allow-in-git", help="allow Git to track this directory's color settings")
     sharing.add_argument("value", nargs="?", choices=("true", "false"), default="true")
     for command in ("install", "uninstall"):
@@ -52,6 +64,43 @@ def parse_args(argv):
     return cli.parse_args(argv)
 
 
+def current_app():
+    for app in APPS:
+        module = importlib.import_module(f"tuicolors_apps.{app}")
+        detect = getattr(module, "in_session", None)
+        if detect and detect():
+            return app
+    return "zsh"
+
+
+def parse_color_setting(parts):
+    command, *values = parts
+    if command != "color":
+        return "bg", command, " ".join(values)
+    if values and values[0] in COLOR_PREFIX:
+        channel, *values = values
+        if len(values) > 1:
+            try:
+                parse_pattern(" ".join(values))
+            except (ValueError, OverflowError):
+                state, *values = values
+                return channel, state, " ".join(values)
+        return channel, None, " ".join(values)
+    return "bg", None, " ".join(values)
+
+
+def set_preset(directory, pattern, app, channel, color):
+    module = importlib.import_module(f"tuicolors_apps.{app}") if app in APPS else None
+    preset = getattr(module, "color_preset", None)
+    if preset is None:
+        raise ValueError(f"{app} has no color preset; specify a state")
+    frames = checked_frames(color)
+    if len(frames) != 1 or frames[0][1] is not None:
+        raise ValueError("a color preset requires a single base color")
+    settings = {f"{COLOR_PREFIX[channel]}{state}": value for state, value in preset(color, channel=channel).items()}
+    set_options(directory, pattern, app, settings)
+
+
 def main(argv=None):
     args = parse_args(argv)
     directory = Path.cwd().resolve()
@@ -60,7 +109,30 @@ def main(argv=None):
         if args.command in (None, "run"):
             start_monitor(executable, directory)
         elif args.command == "color":
-            set_options(directory, args.dir, args.app, {f"color-{args.state}": " ".join(args.color)})
+            set_options(directory, args.dir, args.app, {f"{COLOR_PREFIX['bg']}{args.state}": " ".join(args.color)})
+        elif args.command in ("setcolors", "setcolor"):
+            set_preset(directory, args.dir, args.app, "bg", " ".join(args.color))
+        elif args.command == "set" and args.setting == "theme":
+            if len(args.parts) != 1:
+                raise ValueError("provide one theme name")
+            name = set_theme(directory, args.dir, args.app, args.parts[0])
+            if args.parts[0] == "random":
+                print(name)
+        elif args.command == "set":
+            channel, state, color = parse_color_setting([args.setting, *args.parts])
+            app = args.app if args.app is not None else current_app()
+            if state is None:
+                set_preset(directory, args.dir, app, channel, color)
+            else:
+                set_options(directory, args.dir, app, {f"{COLOR_PREFIX[channel]}{state}": color})
+        elif args.command == "theme":
+            if args.action == "install":
+                install_theme(args.file, replace=args.replace)
+            elif args.action == "uninstall":
+                uninstall_theme(args.name)
+            else:
+                for name in installed_themes():
+                    print(name)
         elif args.command == "statefile":
             set_options(directory, args.dir, args.app, {"state-file": args.path})
         elif args.command == "allow-in-git":
@@ -76,17 +148,7 @@ def main(argv=None):
             return run_monitor(args.fd, args.lock, args.directory, args.context)
         else:
             module = importlib.import_module(f"tuicolors_apps.{args.app}")
-            if args.command in ("setcolors", "setcolor"):
-                preset = getattr(module, "color_preset", None)
-                if preset is None:
-                    raise ValueError(f"{args.app} has no color preset")
-                color = " ".join(args.color)
-                frames = checked_frames(color)
-                if len(frames) != 1 or frames[0][1] is not None:
-                    raise ValueError("setcolors requires a single base color")
-                settings = {f"color-{state}": value for state, value in preset(color).items()}
-                set_options(directory, args.dir, args.app, settings)
-            elif args.command == "hook":
+            if args.command == "hook":
                 handler = getattr(module, "hook", None)
                 if handler is None:
                     raise ValueError(f"{args.app} uses its own lifecycle commands")

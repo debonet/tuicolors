@@ -37,10 +37,17 @@ def open_current_terminal():
     return fd
 
 
-def set_background(fd, color):
-    """Set the background with OSC 11 or restore it with OSC 111."""
-    sequence = f"\033]11;{color}\033\\" if color else "\033]111\033\\"
+def _set_color(fd, code, color):
+    sequence = f"\033]{code};{color}\033\\" if color else f"\033]{code + 100}\033\\"
     os.write(fd, sequence.encode("ascii"))
+
+
+def set_background(fd, color):
+    _set_color(fd, 11, color)
+
+
+def set_foreground(fd, color):
+    _set_color(fd, 10, color)
 
 
 def title_from_response(response):

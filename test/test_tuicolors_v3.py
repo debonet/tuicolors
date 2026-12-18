@@ -21,7 +21,7 @@ sys.path.insert(0, str(CLI.parent))
 
 from tuicolors_apps import codex, zsh
 from tuicolors_colors import checked_frames, resolve
-from tuicolors_config import Config
+from tuicolors_config import Config, config_sources
 from tuicolors_platforms import macos_ghostty
 from tuicolors_state import read_states, selected_state
 
@@ -39,7 +39,13 @@ class TuicolorsTests(unittest.TestCase):
         self.directory.mkdir()
         self.config = self.directory / ".tuicolors"
         self.states = self.directory / ".tuicolors-state"
-        self.env = os.environ | {"TERM_PROGRAM": "ghostty", "XDG_RUNTIME_DIR": str(self.root / "runtime")}
+        self.env = os.environ | {
+            "TERM_PROGRAM": "ghostty", "XDG_RUNTIME_DIR": str(self.root / "runtime"),
+            "XDG_CONFIG_HOME": str(self.root / "config"), "HOME": str(self.home),
+        }
+        home = patch.dict(os.environ, {"HOME": self.env["HOME"]})
+        home.start()
+        self.addCleanup(home.stop)
         self.env["PATH"] = f"{Path(sys.executable).parent}:{self.env['PATH']}"
 
     def cli(self, *args, event=None, cwd=None, ok=True):
@@ -69,30 +75,33 @@ class TuicolorsTests(unittest.TestCase):
 
     def test_default_layer(self):
         with patch("tuicolors_config.config_sources", return_value=[self.home / ".tuicolors", self.config]):
-            config = Config(self.directory, home=self.home).for_app("custom")
+            defaults = Config(self.directory, home=self.home)
+            config = defaults.for_app("custom")
         self.assertEqual(config.path, self.states)
         self.assertEqual(resolve(config.color("working")[0][0]), "#000000")
         self.assertEqual(resolve(config.color("completed")[0][0]), "#525252")
         self.assertEqual(resolve(config.color("error")[0][0]), "#cc0000")
         self.assertEqual(config.color("active"), config.color("working"))
+        self.assertEqual(defaults.for_app("codex").color("blocked"),
+                         [("black", 0.5), ("dark dark gray", 0.5)])
 
     def test_layers_match_relative_directories_and_override_fields(self):
         nested = self.directory / "subtree" / "child"
         nested.mkdir(parents=True)
         home_config = self.home / ".tuicolors"
         self.write_config(home_config, {"directory-*": [
-            {"app-*": [{"color-error": "yellow"}]},
-            {"app-codex": [{"color-blocked": "red"}]},
+            {"app-*": [{"bg-color-error": "yellow"}]},
+            {"app-codex": [{"bg-color-blocked": "red"}]},
         ]})
         self.write_config(self.config, {
             "directory-subtree/*": [
-                {"app-cod*": [{"color-review*": "orange"}, {"state-file": "logs/codex.yml"}]},
-                {"app-codex": [{"color-review-wait": "blue"}]},
+                {"app-cod*": [{"bg-color-review*": "orange"}, {"state-file": "logs/codex.yml"}]},
+                {"app-codex": [{"bg-color-review-wait": "blue"}]},
             ],
-            "directory-*": [{"app-*": [{"color-review-wait": "white"}, {"state-file": "state.yml"}]}],
+            "directory-*": [{"app-*": [{"bg-color-review-wait": "white"}, {"state-file": "state.yml"}]}],
         })
         self.write_config(nested / ".tuicolors", {"directory-.": [
-            {"app-codex": [{"color-review*": "green"}]},
+            {"app-codex": [{"bg-color-review*": "green"}]},
         ]})
         with patch("tuicolors_config.config_sources", return_value=[home_config, self.config, nested / ".tuicolors"]):
             right = Config(nested, home=self.home).for_app("codex")
@@ -101,7 +110,7 @@ class TuicolorsTests(unittest.TestCase):
             other = Config(self.directory, home=self.home).for_app("codex")
         self.assertEqual(right.path, nested / "logs/codex.yml")
         self.assertEqual(other.path, self.directory / "state.yml")
-        self.assertEqual(right.color("review-wait"), [("blue", None)])
+        self.assertEqual(right.color("review-wait"), [("green", None)])
         self.assertEqual(right.color("review-next"), [("green", None)])
         self.assertEqual(right.color("error"), [("yellow", None)])
         self.assertEqual(right.color("blocked"), [("red", None)])
@@ -201,6 +210,34 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("setcolors", "codex", "blue, red", ok=False)
         self.assertEqual(self.config.read_bytes(), before)
 
+    def test_set_accepts_each_color_form_and_chooses_the_app_preset(self):
+        self.env.pop("CODEX_SESSION_ID", None)
+        self.cli("set", "color", "blue")
+        self.env["CODEX_SESSION_ID"] = "active-codex"
+        self.cli("set", "color", "bg", "red")
+        self.cli("set", "color", "font", "white")
+        config = Config(self.directory, home=self.home)
+        self.assertEqual(config.for_app("zsh").color("working"), [(".25*blue", None)])
+        codex_colors = config.for_app("codex")
+        self.assertEqual(codex_colors.color("working"), [(".1*red", None)])
+        self.assertEqual(codex_colors.color("completed", channel="font"), [("dark white", None)])
+        self.assertEqual(codex_colors.color("blocked", channel="font"), [("white", 0.5), ("yellow", 0.5)])
+
+        self.cli("set", "error", "maroon")
+        self.cli("set", "color", "bg", "working", "black")
+        self.cli("set", "color", "font", "working", "green, 200, white")
+        self.cli("set", "--app", "zsh", "color", "font", "light gray")
+        self.cli("set", "--app", "zsh", "color", "font", "working-telnet", "yellow")
+        config = Config(self.directory, home=self.home)
+        codex_colors = config.for_app("codex")
+        self.assertEqual(codex_colors.color("error"), [("maroon", None)])
+        self.assertEqual(codex_colors.color("working"), [("black", None)])
+        self.assertEqual(codex_colors.color("working", channel="font"), [("green", 0.2), ("white", 0.5)])
+        zsh_colors = config.for_app("zsh")
+        self.assertEqual(zsh_colors.color("working-telnet", channel="font"), [("yellow", None)])
+        self.assertEqual(zsh_colors.color("working-sleep", channel="font"), [("light gray", None)])
+        self.assertEqual(zsh_colors.color("error-ls", channel="font"), [("#ff6b6b", None)])
+
     def test_invalid_inputs_leave_files_intact(self):
         self.cli("color", "red")
         before = self.config.read_bytes()
@@ -215,24 +252,27 @@ class TuicolorsTests(unittest.TestCase):
         self.assertEqual(self.states.read_text(), "states: [\n")
 
     def test_color_repairs_a_hex_value_parsed_as_a_yaml_comment(self):
-        self.config.write_text("directory-*:\n- app-codex:\n  - color-working: #050505\n")
-        with self.assertRaisesRegex(ValueError, r"\.tuicolors: color-working.*Quote hexadecimal"):
+        self.config.write_text("directory-*:\n- app-codex:\n  - bg-color-working: #050505\n")
+        with self.assertRaisesRegex(ValueError, r"\.tuicolors:3: bg-color-working.*Quote hexadecimal"):
             Config(self.directory, home=self.home)
         self.cli("color", "--app", "codex", "--state", "working", "#050505")
         value, duration = Config(self.directory, home=self.home).for_app("codex").color("working")[0]
         self.assertEqual((resolve(value), duration), ("#050505", None))
 
-    def test_cli_migrates_old_color_prefixes_to_color(self):
+    def test_cli_migrates_old_color_prefixes_to_bg_color(self):
         self.write_config(self.config, {"directory-*": [{"app-zsh": [
-            {"colordef-working-telnet": "green"}, {"colordef-working*": "blue"},
+            {"color-working*": "blue"}, {"colordef-working-telnet": "green"},
+            {"bgcolor-completed": "orange"}, {"fontcolor-completed": "$color-bg-completed"},
         ]}]})
         self.assertEqual(Config(self.directory).for_app("zsh").color("working-telnet"), [("green", None)])
         self.cli("color", "--app", "zsh", "--state", "working-telnet", "red")
         settings = Config(self.directory).for_app("zsh")
         self.assertEqual(settings.color("working-telnet"), [("red", None)])
         self.assertEqual(settings.color("working-ssh"), [("blue", None)])
-        self.assertNotIn("colordef-", self.config.read_text())
-        self.assertIn("color-working-telnet: red", self.config.read_text())
+        self.assertNotRegex(self.config.read_text(), r"- (?:color|colordef|bgcolor|fontcolor)-")
+        self.assertIn("bg-color-working-telnet: red", self.config.read_text())
+        self.assertIn("font-color-completed: $bg-color-completed", self.config.read_text())
+        self.assertEqual(settings.color("completed", channel="font"), [("orange", None)])
 
     def test_concurrent_session_writes_do_not_erase_each_other(self):
         def update(index):
@@ -291,12 +331,234 @@ class TuicolorsTests(unittest.TestCase):
         zsh.configure(CLI, install=False, home=self.directory)
         self.assertEqual(self.directory.joinpath(".zshrc").read_text(), "# existing\n")
 
-    def test_osc_background_and_restore(self):
+    def install_theme(self, name, content, *, replace=False):
+        source = self.root / f"{name}.yml"
+        source.write_text(content)
+        self.cli("theme", "install", *(["--replace"] if replace else []), str(source))
+        return Path(self.env["XDG_CONFIG_HOME"]) / "tuicolors" / "themes" / source.name
+
+    def theme_config(self, directory=None):
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": self.env["XDG_CONFIG_HOME"]}):
+            return Config(directory or self.directory, home=self.home)
+
+    def test_themes_expand_in_order_and_follow_the_insertion_scope(self):
+        self.install_theme("sea_foam", "- bg-color-working: teal\n- font-color-blocked: white\n")
+        self.install_theme("warm", "- bg-color-working: orange\n- font-color-blocked: yellow\n")
+        for first, second, expected in (("sea_foam", "warm", "yellow"), ("warm", "sea_foam", "white")):
+            self.write_config(self.config, {})
+            self.cli("set", "theme", first)
+            self.cli("set", "theme", second)
+            config = self.theme_config()
+            self.assertEqual(config.for_app("zsh").color("blocked", channel="font"), [(expected, None)])
+            self.assertEqual(yaml.safe_load(self.config.read_text()), {
+                "directory-*": [{"theme": first}, {"theme": second}],
+            })
+
+        self.install_theme("codex_rules", "- app-codex:\n  - theme: sea_foam\n")
+        self.write_config(self.config, {"directory-*": [
+            {"theme": "sea_foam"},
+            {"theme": "warm"},
+            {"theme": "codex_rules"},
+            {"font-color-*": "red"},
+            {"app-codex": [{"font-color-blocked": "yellow"}]},
+        ]})
+        self.cli("set", "theme", "--app", "editor", "sea_foam")
+        config = self.theme_config()
+        self.assertEqual(config.for_app("codex").color("blocked", channel="font"), [("yellow", None)])
+        self.assertEqual(config.for_app("codex").color("working", channel="font"), [("red", None)])
+        self.assertEqual(config.for_app("zsh").color("blocked", channel="font"), [("red", None)])
+        self.assertEqual(config.for_app("editor").color("blocked", channel="font"), [("white", None)])
+        for app, expected in (("codex", "teal"), ("editor", "teal"), ("zsh", "orange")):
+            self.assertEqual(config.for_app(app).color("working"), [(expected, None)])
+
+    def test_set_theme_directory_scope_and_git_ignore_policy(self):
+        self.install_theme("sea_foam", "- bg-color-working: teal\n")
+        (self.directory / ".git").mkdir()
+        child = self.directory / "child"
+        child.mkdir()
+        self.cli("color", "--state", "working", "blue")
+        self.cli("set", "theme", "--dir", ".", "--app", "codex", "sea_foam")
+        self.assertEqual(self.theme_config().for_app("codex").color("working"), [("teal", None)])
+        self.assertEqual(self.theme_config().for_app("zsh").color("working"), [("blue", None)])
+        self.assertEqual(self.theme_config(child).for_app("codex").color("working"), [("blue", None)])
+        self.cli("set", "theme", "sea_foam")
+        self.assertEqual(self.theme_config(child).for_app("codex").color("working"), [("teal", None)])
+        self.assertEqual(self.theme_config(child).for_app("zsh").color("working"), [("teal", None)])
+        self.assertEqual((self.directory / ".gitignore").read_text(), ".tuicolors\n.tuicolors.lock\n")
+
+    def test_set_theme_random_saves_the_selected_installed_name(self):
+        result = self.cli("set", "theme", "random", ok=False)
+        self.assertIn("no themes are installed", result.stderr)
+        self.assertFalse(self.config.exists())
+
+        installed = {"sea_foam": "teal", "warm": "orange"}
+        for name, color in installed.items():
+            self.install_theme(name, f"- bg-color-working: {color}\n")
+        name = self.cli("set", "theme", "--dir", ".", "--app", "codex", "random").stdout.strip()
+        self.assertIn(name, installed)
+        self.assertEqual(yaml.safe_load(self.config.read_text()), {
+            "directory-.": [{"app-codex": [{"theme": name}]}],
+        })
+        self.assertEqual(self.theme_config().for_app("codex").color("working"), [(installed[name], None)])
+
+    def test_color_references_use_app_overrides_from_later_config_layers(self):
+        self.write_config(self.home / ".tuicolors", {"directory-*": [
+            {"app-codex": [{"color-bg-blocked": ["$color-bg-working", "$color-bg-completed"]}]},
+        ]})
+        self.cli("set", "--app", "codex", "working", "blue", cwd=self.root)
+        self.install_theme("sea_foam", "- bg-color-working*: teal\n- bg-color-completed: green\n")
+        self.cli("set", "theme", "--app", "codex", "sea_foam")
+        child = self.directory / "child"
+        child.mkdir()
+        self.cli("set", "--app", "codex", "completed", "white", cwd=child)
+
+        def isolated_sources(directory, home):
+            return [path for path in config_sources(directory, home) if path.is_relative_to(self.root)]
+
+        with patch("tuicolors_config.config_sources", side_effect=isolated_sources):
+            self.assertEqual(self.theme_config(self.root).for_app("codex").color("blocked"),
+                             [("blue", 0.5), ("dark dark gray", 0.5)])
+            self.assertEqual(self.theme_config().for_app("codex").color("blocked"), [("teal", 0.5), ("green", 0.5)])
+            self.assertEqual(self.theme_config(child).for_app("codex").color("blocked"),
+                             [("teal", 0.5), ("white", 0.5)])
+            self.assertIsNone(self.theme_config(child).for_app("editor").color("blocked"))
+
+    def test_color_references_expand_sequences_and_keep_explicit_timing(self):
+        self.cli("set", "--app", "codex", "color", "font", "working", "yellow, 1000, white, 250")
+        self.cli("set", "--app", "codex", "completed", "$color-font-working")
+        self.cli("set", "--app", "codex", "color", "bg", "blocked",
+                 "dark $bg-color-completed, 700, blue")
+        app = self.theme_config().for_app("codex")
+        self.assertEqual(app.color("completed"), [("yellow", 1.0), ("white", 0.25)])
+        self.assertEqual(app.color("blocked"), [("dark yellow", 0.7), ("dark white", 0.7), ("blue", 0.5)])
+
+    def test_color_references_report_cycles_and_undefined_colors(self):
+        self.config.write_text(
+            "directory-*:\n- app-codex:\n"
+            "  - bg-color-working: $font-color-working\n"
+            "  - font-color-working: $bg-color-working\n"
+            "  - bg-color-completed: $bg-color-undetermined\n"
+        )
+        app = self.theme_config().for_app("codex")
+        with self.assertRaisesRegex(ValueError, r"\.tuicolors:3: circular.*\$bg-color-working -> \$font-color-working -> \$bg-color-working"):
+            app.color("working")
+        with self.assertRaisesRegex(ValueError, r"\.tuicolors:5: .*undefined color reference \$bg-color-undetermined"):
+            app.color("completed")
+
+    def test_named_values_inherit_and_override_by_directory_and_app(self):
+        bar = self.directory / "bar"
+        bar.mkdir()
+        self.write_config(self.config, {
+            "directory-*": [{"app-*": [
+                {"red": "#ff0000"},
+                {"metadata": {"count": 12, "enabled": True, "label": None}},
+                {"font-color": "$red"},
+            ]}],
+            "directory-bar": [
+                {"app-*": [{"red": "#884444"}]},
+                {"app-codex": [{"bg-color": "dark $red"}]},
+            ],
+        })
+        codex = self.theme_config(bar).for_app("codex")
+        for state in ("working", "completed", "blocked", "custom"):
+            self.assertEqual(resolve(codex.color(state)[0][0]), "#6d3636")
+            self.assertEqual(codex.color(state, channel="font"), [("#884444", None)])
+        self.assertEqual(self.theme_config().for_app("codex").color("working", channel="font"),
+                         [("#ff0000", None)])
+        zsh = self.theme_config(bar).for_app("zsh")
+        self.assertEqual(zsh.color("working-ls"), [("black", None)])
+        self.assertEqual(zsh.color("working-ls", channel="font"), [("#884444", None)])
+
+    def test_named_values_resolve_through_themes_and_report_invalid_values(self):
+        self.install_theme("palette", "- accent: blue\n- bg-color: $accent\n")
+        self.cli("set", "theme", "palette")
+        self.write_config(self.config, {"directory-*": [
+            {"theme": "palette"},
+            {"app-codex": [{"alias": ["yellow", 100, "white"]}, {"accent": "$alias"}]},
+            {"app-zsh": [{"accent": {"not_a_color": "green"}}]},
+            {"app-editor": [{"accent": "$second"}, {"second": "$accent"}]},
+        ]})
+        config = self.theme_config()
+        self.assertEqual(config.for_app("codex").color("working"), [("yellow", 0.1), ("white", 0.5)])
+        self.assertEqual(config.for_app("terminal").color("working"), [("blue", None)])
+        with self.assertRaisesRegex(ValueError, r"accent: expected a color or a sequence"):
+            config.for_app("zsh").color("working")
+        with self.assertRaisesRegex(ValueError, r"\$accent -> \$second -> \$accent"):
+            config.for_app("editor").color("working")
+
+    def test_theme_validation_preserves_configuration_and_reports_sources(self):
+        self.cli("color", "blue")
+        before = self.config.read_bytes()
+        self.install_theme("apps", "- app-codex:\n  - bg-color-working: teal\n")
+        self.install_theme("wrapper", "- theme: apps\n")
+        result = self.cli("set", "theme", "--app", "zsh", "wrapper", ok=False)
+        self.assertIn("apps.yml:1: app sections are only valid at directory scope", result.stderr)
+        self.assertIn("wrapper -> apps", result.stderr)
+        self.assertEqual(self.config.read_bytes(), before)
+
+        path = self.install_theme("bad_color", "- font-color-working: no-such-color\n")
+        result = self.cli("set", "theme", "--dir", "child", "bad_color", ok=False)
+        self.assertIn(f"{path}:1: font-color-working:", result.stderr)
+        self.assertEqual(self.config.read_bytes(), before)
+
+        path.write_text("- theme:apps\n")
+        result = self.cli("set", "theme", "bad_color", ok=False)
+        self.assertIn(f"{path}:1: Write theme: apps", result.stderr)
+        self.assertEqual(self.config.read_bytes(), before)
+        self.config.write_text("directory-*:\n- theme:apps\n")
+        with self.assertRaisesRegex(ValueError, r"\.tuicolors:2: Write theme: apps"):
+            self.theme_config()
+
+    def test_theme_includes_report_missing_files_and_cycles_across_scopes(self):
+        self.install_theme("outer", "- app-codex:\n  - theme: inner\n")
+        self.install_theme("inner", "- theme: missing\n")
+        result = self.cli("set", "theme", "outer", ok=False)
+        self.assertIn("theme 'missing' is not installed", result.stderr)
+        self.assertIn("outer -> inner -> missing", result.stderr)
+        self.assertFalse(self.config.exists())
+
+        self.install_theme("inner", "- theme: outer\n", replace=True)
+        result = self.cli("set", "theme", "outer", ok=False)
+        self.assertIn("circular theme include", result.stderr)
+        self.assertIn("outer -> inner -> outer", result.stderr)
+        self.assertFalse(self.config.exists())
+
+    def test_theme_uninstall_keeps_references_other_themes_and_app_integrations(self):
+        codex.configure(CLI, install=True, home=self.directory)
+        zsh.configure(CLI, install=True, home=self.directory)
+        hooks = [self.directory / "hooks.json", self.directory / ".zshrc"]
+        original_hooks = [path.read_bytes() for path in hooks]
+        first = self.install_theme("first", "- bg-color-working: teal\n")
+        second = self.install_theme("second", "- bg-color-working: orange\n")
+        source = self.root / "first.yml"
+        source.write_text("- bg-color-working: blue\n")
+        result = self.cli("theme", "install", str(source), ok=False)
+        self.assertIn("--replace", result.stderr)
+        source.write_text("- theme:second\n")
+        result = self.cli("theme", "install", "--replace", str(source), ok=False)
+        self.assertIn(f"{source}:1: Write theme: second", result.stderr)
+        self.assertIn("teal", first.read_text())
+        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["first", "second"])
+        self.cli("set", "theme", "first")
+        before = self.config.read_bytes()
+
+        self.cli("theme", "uninstall", "first")
+        self.assertFalse(first.exists())
+        self.assertTrue(second.exists())
+        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["second"])
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertEqual([path.read_bytes() for path in hooks], original_hooks)
+
+    def test_osc_colors_and_restore(self):
         read_fd, write_fd = os.pipe()
         try:
             macos_ghostty.set_background(write_fd, "#203050")
             macos_ghostty.set_background(write_fd, None)
-            self.assertEqual(os.read(read_fd, 128), self.background("#203050") + b"\x1b]111\x1b\\")
+            macos_ghostty.set_foreground(write_fd, "#abcdef")
+            macos_ghostty.set_foreground(write_fd, None)
+            expected = (self.background("#203050") + b"\x1b]111\x1b\\"
+                        + b"\x1b]10;#abcdef\x1b\\\x1b]110\x1b\\")
+            self.assertEqual(os.read(read_fd, 128), expected)
         finally:
             os.close(read_fd)
             os.close(write_fd)
@@ -347,12 +609,74 @@ class TuicolorsTests(unittest.TestCase):
         self.terminal_output(fd, blue)
 
     @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
+    def test_monitor_animates_both_colors_independently_and_restores_font(self):
+        self.cli("set", "--app", "*", "color", "bg", "completed", "red, 2300, blue")
+        self.cli("set", "--app", "*", "color", "font", "completed", "yellow, 200, cyan")
+        command = '"$1" -B "$2"; exec /bin/sleep 30'
+        _, fd = self.start_terminal("/bin/sh", "-c", command, "sh", sys.executable, str(CLI))
+        output = self.terminal_output(fd, b"\x1b]10;#00ffff\x1b\\")
+        self.assertIn(self.background("#ff0000"), output)
+        self.assertIn(b"\x1b]10;#ffff00\x1b\\", output)
+        self.assertNotIn(self.background("#0000ff"), output)
+
+        self.cli("set", "--app", "*", "color", "font", "completed", "white")
+        self.terminal_output(fd, b"\x1b]10;#ffffff\x1b\\")
+        self.write_config(self.config, {"directory-*": [{"app-*": [
+            {"bg-color-completed": "red, 2300, blue"},
+        ]}]})
+        output = self.terminal_output(fd, b"\x1b]110\x1b\\")
+        self.assertNotIn(b"\x1b]111\x1b\\", output)
+        self.terminal_output(fd, self.background("#0000ff"))
+
+    @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
+    def test_monitor_reloads_nested_themes_and_keeps_colors_on_invalid_updates(self):
+        self.install_theme("outer", "- theme: inner\n")
+        inner = self.install_theme("inner", "- bg-color-completed: teal\n- font-color-completed: white\n")
+        self.cli("set", "theme", "outer")
+        command = '"$1" -B "$2"; exec /bin/sleep 30'
+        _, fd = self.start_terminal("/bin/sh", "-c", command, "sh", sys.executable, str(CLI))
+        initial = self.terminal_output(fd, b"\x1b]10;#ffffff\x1b\\")
+        self.assertIn(self.background("#008080"), initial)
+        self.install_theme("inner", "- bg-color-completed: blue\n- font-color-completed: yellow\n", replace=True)
+        yellow = b"\x1b]10;#ffff00\x1b\\"
+        blue = self.background("#0000ff")
+        self.assertIn(blue, self.terminal_output(fd, yellow))
+
+        log = Path(self.env["XDG_RUNTIME_DIR"]) / "tuicolors" / "errors.log"
+        inner.write_text("- bg-color-completed: orange\n- theme: missing\n")
+        self.assertIn(blue, self.terminal_output(fd, yellow))
+        self.assertIn("outer -> inner -> missing", log.read_text())
+        inner.write_text("- theme: outer\n")
+        self.assertIn(blue, self.terminal_output(fd, yellow))
+        self.assertIn("outer -> inner -> outer", log.read_text())
+        self.assertIn("circular theme include", log.read_text())
+
+        inner.write_text("- bg-color-completed: red\n- font-color-completed: cyan\n")
+        self.assertIn(self.background("#ff0000"), self.terminal_output(fd, b"\x1b]10;#00ffff\x1b\\"))
+
+    @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
+    def test_monitor_refreshes_referenced_colors_while_codex_stays_blocked(self):
+        self.cli("set", "--app", "codex", "blocked", "$color-bg-working, $color-bg-completed")
+        self.install_theme("palette", "- bg-color-working: blue\n- bg-color-completed: green\n")
+        self.cli("set", "theme", "--app", "codex", "palette")
+        self.cli("state", "--app", "codex", "--session", "paused", "blocked")
+        command = '"$1" -B "$2"; exec /bin/sleep 30'
+        _, fd = self.start_terminal("/bin/sh", "-c", command, "sh", sys.executable, str(CLI))
+        self.terminal_output(fd, self.background("#0000ff"))
+        self.terminal_output(fd, self.background("#008000"))
+
+        self.install_theme("palette", "- bg-color-working: red\n- bg-color-completed: teal\n", replace=True)
+        self.terminal_output(fd, self.background("#ff0000"))
+        self.terminal_output(fd, self.background("#008080"))
+        self.assertEqual(self.state()["codex"]["paused"], "blocked")
+
+    @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
     def test_zsh_events_and_monitor_follow_directory_changes(self):
         self.write_config(self.config, {"directory-*": [{"app-*": [
-            {"color-completed": "white"}, {"color-error": "red"},
+            {"bg-color-completed": "white"}, {"bg-color-error": "red"},
         ]}, {"app-zsh": [
-            {"color-working-telnet": "magenta"}, {"color-working*": "green"},
-            {"color-completed-ls": "cyan"}, {"color-completed-df": "yellow"},
+            {"bg-color-working*": "green"}, {"bg-color-working-telnet": "magenta"},
+            {"bg-color-completed-ls": "cyan"}, {"bg-color-completed-df": "yellow"},
         ]}]})
         child = self.directory / "child"
         child.mkdir()

@@ -1,0 +1,10 @@
+# Derived from Nord Light in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de)
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#414858'
+- bg-color-completed*: '#e5e9f0'
+- bg-color-working*: '#cdd8e5'
+- bg-color-error*: '#dac0c8'
+- bg-color-blocked*: '#e5e9f0, 800, #e7e1d4, 800'

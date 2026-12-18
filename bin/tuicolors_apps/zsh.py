@@ -9,7 +9,10 @@ from tuicolors_files import update_file
 MARKER = " # tuicolors zsh integration"
 
 
-def color_preset(color):
+def color_preset(color, *, channel="bg"):
+    if channel == "font":
+        error = "#ff6b6b"
+        return {"working": color, "completed": f"dark {color}", "error": error, "blocked": [color, error]}
     completed = f".5*{color}"
     return {"completed": completed, "working": f".25*{color}", "blocked": [completed, ".5*red"]}
 

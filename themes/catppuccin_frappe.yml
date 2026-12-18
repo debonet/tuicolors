@@ -1,0 +1,11 @@
+# Derived from Catppuccin Frappe in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 Catppuccin
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#c6d0f5'
+- bg-color-completed*: '#303446'
+- bg-color-working*: '#46506e'
+- bg-color-error*: '#674b59'
+- bg-color-blocked*: '#303446, 800, #635d5b, 800'
+- font-color-blocked*: '#ffffff'

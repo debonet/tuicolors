@@ -1,6 +1,8 @@
 directory-*:
 - app-*:
-  - color-working: black
-  - color-completed: dark dark gray
-  - color-error: dark red
+  - bg-color-working: black
+  - bg-color-completed: dark dark gray
+  - bg-color-error: dark red
   - state-file: .tuicolors-state
+- app-codex:
+  - bg-color-blocked: [$bg-color-working, $bg-color-completed]

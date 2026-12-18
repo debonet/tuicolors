@@ -1,0 +1,10 @@
+# Derived from Catppuccin Mocha in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 Catppuccin
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#cdd6f4'
+- bg-color-completed*: '#1e1e2e'
+- bg-color-working*: '#38425f'
+- bg-color-error*: '#5e3f53'
+- bg-color-blocked*: '#1e1e2e, 800, #5b5552, 800'

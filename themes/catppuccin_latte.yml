@@ -1,0 +1,11 @@
+# Derived from Catppuccin Latte in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) 2021 Catppuccin
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#4c4f69'
+- bg-color-completed*: '#eff1f5'
+- bg-color-working*: '#bdd0f5'
+- bg-color-error*: '#e6adbd'
+- font-color-error*: '#000000'
+- bg-color-blocked*: '#eff1f5, 800, #ebd5b9, 800'

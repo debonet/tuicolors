@@ -1,0 +1,10 @@
+# Derived from Rose Pine in iTerm2 Color Schemes.
+# Copyright (c) 2011 to Present Mark Badolato
+# Copyright (c) mvllow
+# SPDX-License-Identifier: MIT
+# See LICENSE in the tuicolors theme catalog.
+- font-color-*: '#e0def4'
+- bg-color-completed*: '#191724'
+- bg-color-working*: '#38434f'
+- bg-color-error*: '#583145'
+- bg-color-blocked*: '#191724, 800, #57473b, 800'

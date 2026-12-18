@@ -3,6 +3,7 @@
 import fcntl
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
@@ -26,18 +27,35 @@ class UniqueKeys(yaml.SafeLoader):
         super().flatten_mapping(node)
 
 
-def read_yaml(path):
+def parse_yaml(text):
+    loader = UniqueKeys(text)
     try:
-        data = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeys)
+        node = loader.get_single_node()
+        return (loader.construct_document(node), node) if node is not None else (None, None)
+    finally:
+        loader.dispose()
+
+
+def read_yaml(path, *, with_node=False):
+    try:
+        data, node = parse_yaml(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {}
+        data, node = None, None
     except (ValueError, yaml.YAMLError) as exc:
         raise ValueError(f"{path}: {exc}") from exc
     if data is None:
-        return {}
+        data = {}
     if not isinstance(data, dict):
         raise ValueError(f"{path}: expected a YAML mapping")
-    return data
+    return (data, node) if with_node else data
+
+
+def file_stamp(path):
+    try:
+        info = path.stat()
+        return path, info.st_ino, info.st_size, info.st_mtime_ns
+    except FileNotFoundError:
+        return path, None
 
 
 def write_text(path, text):
@@ -59,10 +77,16 @@ def write_bytes(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def update_file(path, read, edit, serialize):
+@contextmanager
+def file_lock(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_name(path.name + ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def update_file(path, read, edit, serialize):
+    with file_lock(path):
         current = read(path)
         updated = edit(current)
         if updated != current:
