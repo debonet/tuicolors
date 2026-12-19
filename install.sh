@@ -24,4 +24,14 @@ if [ ! -e "$HOME/.tuicolors" ] && [ ! -L "$HOME/.tuicolors" ]; then
     (set -C; cat "$app_dir/bin/tuicolors_default.yml" > "$HOME/.tuicolors")
 fi
 
-printf 'Installed tuicolors in %s. Integrations are available through tuicolors install zsh and tuicolors install codex.\n' "$bin_dir"
+cp "$project_dir/themes/LICENSE" "$app_dir/themes-LICENSE"
+installed_themes=$("$bin_dir/tuicolors" theme list)
+for theme in "$project_dir"/themes/*.yml; do
+    name=${theme##*/}
+    name=${name%.yml}
+    if ! printf '%s\n' "$installed_themes" | grep -Fxq "$name"; then
+        "$bin_dir/tuicolors" theme install "$theme"
+    fi
+done
+
+printf 'Installed tuicolors in %s and registered the bundled themes. Integrations are available through tuicolors install zsh and tuicolors install codex.\n' "$bin_dir"

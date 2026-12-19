@@ -1,13 +1,14 @@
 # tuicolors theme catalog
 
-These 20 themes are ready to install individually. Run this from the repository
-root to install and apply Catppuccin Mocha in the current directory and its
-descendants.
+`./install.sh` registers all 20 bundled themes. Apply Catppuccin Mocha in the
+current directory and its descendants.
 
 ```sh
-tuicolors theme install themes/catppuccin_mocha.yml
 tuicolors set theme catppuccin_mocha
 ```
+
+To register only this file manually, run `tuicolors theme install
+themes/catppuccin_mocha.yml` from the repository root.
 
 Add `--app codex` to apply the theme to Codex, or `--dir .` to limit the change
 to the current directory.
@@ -23,11 +24,10 @@ to the current directory.
 
 Each theme uses the source palette's background for `completed*`. Working
 blends in 24% of ANSI color 4, and error blends in 30% of ANSI color 1.
-Blocked alternates the completed background with a 28% blend of ANSI color 3
-every 800 ms. The patterns also cover shell states such as `working-ls`.
-The source foreground is used where it meets 4.5:1 contrast. A few states
-use an alternate text color, and blocked keeps the same text color through
-both background frames.
+The patterns also cover shell states such as `working-ls`. The themes
+inherit app-specific blocked colors. With the Codex defaults, blocked
+alternates between the theme's working and completed backgrounds and
+foregrounds. The source foreground is used where it meets 4.5:1 contrast.
 
 The source palettes are the iTerm2 exports at revision `7f9d673`. The
 collection's license index identifies the selected palettes as MIT-licensed.

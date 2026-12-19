@@ -6,10 +6,13 @@ from pathlib import Path
 import shlex
 import sys
 
+from tuicolors_config import entry_matches, ordered_rows, update_config
 from tuicolors_files import update_file
 from tuicolors_state import set_state
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt", "SessionEnd")
+BLOCKED_BG = ("$bg-color-working", "$bg-color-completed")
+BLOCKED_FONT = ("$font-color-working", "$font-color-completed")
 
 
 def in_session():
@@ -18,10 +21,30 @@ def in_session():
 
 def color_preset(color, *, channel="bg"):
     if channel == "font":
-        return {"working": color, "completed": f"dark {color}", "blocked": [color, "yellow"]}
+        return {"working": color, "completed": f"dark {color}", "blocked": list(BLOCKED_FONT)}
     working = f".1*{color}"
     completed = f".2*{color}"
-    return {"working": working, "completed": completed, "blocked": ["$bg-color-working", "$bg-color-completed"]}
+    return {"working": working, "completed": completed, "blocked": list(BLOCKED_BG)}
+
+
+def install_defaults():
+    app_key = "app(codex)"
+
+    def edit(document):
+        rows = ordered_rows(document.get(app_key, []))
+        missing = [
+            {key: list(colors)}
+            for key, colors in (("bg-color-blocked", BLOCKED_BG), ("font-color-blocked", BLOCKED_FONT))
+            if not any(entry_matches(row, key) for row in rows)
+        ]
+        if not missing:
+            return document
+        defaults = [*missing, *rows]
+        if app_key in document:
+            return {**document, app_key: defaults}
+        return {app_key: defaults, **document}
+
+    update_config(Path.home().resolve(), edit)
 
 
 def read_hooks(path):
@@ -69,6 +92,8 @@ def configure(executable, *, install, home=None):
                 hooks.setdefault(event, []).append({"hooks": [action]})
         return {**document, "hooks": hooks}
 
+    if install:
+        install_defaults()
     update_file(path, read_hooks, edit, lambda doc: json.dumps(doc, indent=2) + "\n")
     print(f"{'Installed' if install else 'Removed'} tuicolors Codex hooks")
 

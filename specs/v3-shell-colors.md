@@ -11,25 +11,33 @@ Configuration is UTF-8 YAML stored in `.tuicolors`. Apply the default
 `~/.tuicolors`, then the files from the root down to the working directory.
 Apply the built-in template before the user files. Within a file, apply broad
 directory selectors before more specific ones and use document order to break
-ties. Within each directory and app list, the last matching entry wins for each
+ties. Within each directory and app body, the last matching entry wins for each
 color channel. Put catchalls before exceptions. A more local file can override
 a single property while inheriting the others.
 
 ```yaml
-directory-*:
-- app-*:
-  - bg-color-working: black
-  - bg-color-completed: dark dark gray
-  - bg-color-error: dark red
-  - state-file: .tuicolors-state
-- app-codex:
-  - bg-color-blocked: [$bg-color-working, $bg-color-completed]
+app(*):
+  bg-color-working: black
+  bg-color-completed: dark dark gray
+  bg-color-error: dark red
+  state-file: .tuicolors-state
 ```
 
-Match the canonical working directory relative to the file. `directory-.`
-means the directory containing the file, and `directory-*` includes
-descendants. App and state selectors match the reported names with shell
-globs. Resolve relative state-file paths from the app's working directory.
+Use `directory(<pattern>)` or `dir(<pattern>)` for a directory scope and
+`app(<pattern>)` for an application scope. Both can appear at the top level
+or inside the other. Every enclosing selector must match. Match directory
+selectors against the working directory relative to the configuration file.
+`directory(.)` selects the directory containing the file, and `directory(*)`
+includes descendants. A top-level app scope has directory specificity
+equivalent to `directory(*)`. App and state selectors match the reported
+names with shell globs.
+
+A scope body can be an ordered YAML mapping of directives and child scopes
+or a sequence of one-key entries. Use the sequence form to repeat a key,
+such as `theme`. Directives within a scope apply to every app and directory
+matched by that scope. Resolve relative state-file paths from the app's
+working directory. Existing `directory-<pattern>` and `app-<pattern>`
+sections are read and converted to parenthesized selectors on a config edit.
 
 Saving configuration in a Git worktree adds `.tuicolors` and `.tuicolors.lock`
 to the nearest repository root's `.gitignore`. Existing entries retain their
@@ -61,18 +69,21 @@ Modifiers apply to each referenced frame. Sequences keep their existing
 durations unless the reference supplies a duration. A missing or circular
 reference reports the requested rule and its source where available.
 
-Codex's default blocked background alternates between its effective working
-and completed backgrounds.
+The Codex integration installs default blocked background and foreground
+rules in `~/.tuicolors`. Each rule alternates between the effective working
+and completed colors for its channel. The installer adds each missing rule
+independently. If the working foreground is absent, its reference falls
+back to the completed foreground. An absent completed foreground uses
+the terminal's default text color.
 
 ## Themes
 
 An installed theme is a YAML sequence of one-key entries. A `theme: name`
 entry expands the sequence at its position in a directory or application list.
-Directory lists can contain color rules and named values for all apps, app
-sections, and theme references. Application lists can contain color rules,
-named values, state-file settings, and theme references. A theme's entries follow the rules of the list
-where they expand. A theme can include other installed themes and can be
-included multiple times.
+Directory and application scopes can contain color rules, named values,
+state-file settings, theme references, and child scopes. A theme's entries
+follow the rules of the scope where they expand. A theme can include other
+installed themes and can be included multiple times.
 
 `tuicolors theme install [--replace] <file>` stores the sequence in
 `$XDG_CONFIG_HOME/tuicolors/themes` or `~/.config/tuicolors/themes`. The
@@ -80,10 +91,12 @@ filename stem supplies the name, a lowercase identifier such as `sea_foam`.
 `tuicolors theme list` lists installed names. `tuicolors theme uninstall
 <name>` removes that theme and leaves existing references in place.
 
-`tuicolors set theme [--dir <pattern>] [--app <pattern>] <name>` appends a
-reference to the current directory's config. The directory pattern defaults to
-`*`. An app pattern selects an app section, and omitting it selects directory
-scope. The command creates missing sections, validates expansion before
+`tuicolors set theme [--dir <pattern>] [--app <pattern>] <name>` saves a
+reference to the current directory's config. The directory pattern defaults
+to `*`. With an app pattern, the command replaces that app's section for
+the selected directory pattern, including equivalent app-first rules.
+Without an app pattern, it appends the theme at directory scope. The command
+creates missing sections, validates expansion before
 saving, and follows the same atomic write and Git ignore policy as other
 settings. The special value `random` chooses from installed themes and
 saves and prints the selected name. A later reload uses the saved theme.
@@ -161,7 +174,7 @@ UserPromptSubmit writes working. Stop and Interrupt write completed while
 preserving blocked. SessionEnd removes the state entry.
 
 The Codex font preset uses the supplied color for working, 80% for completed,
-and alternates the supplied color with yellow for blocked. The zsh font preset
+and alternates working and completed foregrounds for blocked. The zsh font preset
 uses the supplied color for working, 80% for completed, soft red for error,
 and alternates the supplied color with soft red for blocked.
 

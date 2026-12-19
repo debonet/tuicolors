@@ -9,12 +9,13 @@ import re
 
 from tuicolors_colors import COLOR_PREFIX, canonical_references, color_key, color_selector, legacy_color, parse_pattern
 from tuicolors_files import ignore_project_config, read_yaml, update_yaml
-from tuicolors_themes import ThemeResolver, installed_themes, mapping_child, rule_error, theme_name
+from tuicolors_themes import ThemeResolver, installed_themes, rules, theme_name
 
 DEFAULT_FILE = ".tuicolors-state"
 DEFAULT_PATH = Path(__file__).with_name("tuicolors_default.yml")
 DEFAULTS = read_yaml(DEFAULT_PATH)
 GLOB_TOKENS = re.compile(r"\[[^\]]+\]|[*?]")
+SCOPE = re.compile(r"(app|dir|directory)\((.*)\)")
 
 
 def entries(value, label):
@@ -39,10 +40,21 @@ def state_family(app, state):
     return state
 
 
-def pattern_name(key, prefix):
-    if not isinstance(key, str) or not key.startswith(prefix) or len(key) == len(prefix):
-        raise ValueError(f"expected a {prefix}<pattern> key")
-    return key[len(prefix):]
+def scope_selector(key):
+    if match := SCOPE.fullmatch(key):
+        kind, pattern = match.groups()
+        kind = "directory" if kind == "dir" else kind
+    elif key.startswith(("app-", "directory-")):
+        kind, _, pattern = key.partition("-")
+    elif key.startswith(("app(", "dir(", "directory(")):
+        raise ValueError(f"expected a closing parenthesis in {key}")
+    else:
+        return None
+    if not pattern:
+        raise ValueError(f"{kind} scope requires a pattern")
+    if kind == "directory" and Path(pattern).is_absolute():
+        raise ValueError("directory patterns must be relative to the configuration file")
+    return kind, pattern
 
 
 def state_path(directory, value):
@@ -66,35 +78,38 @@ def migrate_flat_config(document):
             colors.append({f"bg-color-{state}": legacy_color(expression)})
     normalized = {"allow-in-git": document["allow-in-git"]} if "allow-in-git" in document else {}
     if colors:
-        normalized["directory-*"] = [{"app-codex": colors}]
+        normalized["directory(*)"] = [{"app(codex)": colors}]
     return normalized
 
 
 def normalize(document):
-    normalized = migrate_flat_config(document).copy()
-    for directory, rows in normalized.items():
-        if isinstance(directory, str) and directory.startswith("directory-"):
-            normalized[directory] = normalize_rules(rows, directory_scope=True)
-    return normalized
+    return normalize_rules(migrate_flat_config(document))
 
 
-def normalize_rules(rows, *, directory_scope=False):
-    if not isinstance(rows, list):
-        return rows
-    normalized = []
-    for row in rows:
-        if not isinstance(row, dict) or len(row) != 1:
-            normalized.append(row)
-            continue
-        key, value = next(iter(row.items()))
-        if isinstance(key, str):
-            key = color_key(key)
-            if directory_scope and key.startswith("app-"):
-                value = normalize_rules(value)
-            elif color_selector(key) is not None:
-                value = canonical_references(value)
-        normalized.append({key: value})
-    return normalized
+def normalize_rules(rows, ancestors=()):
+    if id(rows) in ancestors:
+        raise ValueError("circular YAML scope")
+    ancestors = (*ancestors, id(rows))
+    if isinstance(rows, list):
+        return [normalize_rules(row, ancestors) if isinstance(row, dict) and len(row) == 1 else row
+                for row in rows]
+    if isinstance(rows, dict):
+        normalized = {}
+        for key, value in rows.items():
+            if isinstance(key, str):
+                if selector := scope_selector(key):
+                    kind, pattern = selector
+                    key = f"{kind}({pattern})"
+                    value = normalize_rules(value, ancestors)
+                else:
+                    key = color_key(key)
+                    if color_selector(key) is not None:
+                        value = canonical_references(value)
+            if key in normalized:
+                raise ValueError(f"duplicate rule {key!r}; use a YAML sequence to keep both entries")
+            normalized[key] = value
+        return normalized
+    return rows
 
 
 def rule_color(rule):
@@ -132,7 +147,10 @@ class AppConfig:
 
     def color(self, state, *, channel="bg"):
         definition = self.find_color(channel, state)
-        return self.expand_color(*definition, ()) if definition is not None else None
+        if definition is None:
+            return None
+        frames = self.expand_color(*definition, ())
+        return frames if any(expression is not None for expression, _ in frames) else None
 
     def find_color(self, channel, state):
         for pattern, value, origin in reversed(self.colors[channel]):
@@ -152,6 +170,10 @@ class AppConfig:
             selector = color_selector(reference)
             if selector is not None:
                 definition = self.find_color(*selector)
+                if definition is None and selector == ("font", "working"):
+                    definition = self.find_color("font", "completed")
+                if definition is None and selector in {("font", "working"), ("font", "completed")}:
+                    return [(None, None)]
             elif reference in self.values:
                 rule = self.values[reference]
                 definition = reference, rule_color(rule), rule
@@ -185,52 +207,59 @@ class Config:
             self.add(document, relative, path, node)
 
     def add(self, document, relative, source, node=None):
-        matching = []
-        for key, rows in normalize(document).items():
-            section = mapping_child(node, key)
-            try:
-                if key == "allow-in-git":
-                    if not isinstance(rows, bool):
-                        raise ValueError("allow-in-git must be true or false")
-                    continue
-                directory = pattern_name(key, "directory-")
-                if Path(directory).is_absolute():
-                    raise ValueError("directory patterns must be relative to the configuration file")
-            except ValueError as exc:
-                raise rule_error(source, section, (), str(exc)) from exc
-            app_rules = [self.app_rules(rule) for rule in self.themes.expand(rows, source, section)]
-            if fnmatchcase(relative, directory.removeprefix("./") or "."):
-                matching.append((directory, app_rules))
-        for _, rules in sorted(matching, key=lambda item: specificity(item[0])):
-            self.rules.extend(rules)
+        scopes = []
+        for rule in rules(migrate_flat_config(document), source, node, (), allow_mapping=True):
+            if rule.key == "allow-in-git":
+                if not isinstance(rule.value, bool):
+                    raise rule.error("allow-in-git must be true or false")
+                continue
+            selector = self.read_selector(rule)
+            if selector is None:
+                raise rule.error("expected a directory(...) or app(...) scope at the top level")
+            kind, pattern = selector
+            scopes.append((specificity(pattern if kind == "directory" else "*"), rule, selector))
+        for _, rule, selector in sorted(scopes, key=lambda scope: scope[0]):
+            self.rules.extend(self.scope_rules(rule, selector, relative))
 
-    def app_rules(self, rule):
-        definitions = AppRules()
-        if not rule.key.startswith("app-"):
-            if rule.key == "state-file":
-                raise rule.error("state-file is only valid in app sections")
-            definitions.add(rule)
-            return "*", definitions
+    @staticmethod
+    def read_selector(rule):
         try:
-            app = pattern_name(rule.key, "app-")
+            return scope_selector(rule.key)
         except ValueError as exc:
             raise rule.error(str(exc)) from exc
+
+    def scope_rules(self, rule, selector, relative, apps=(), matches=True, ancestors=()):
+        if id(rule.value) in ancestors:
+            raise rule.error("circular YAML scope")
+        ancestors = (*ancestors, id(rule.value))
+        kind, pattern = selector
+        if kind == "directory":
+            matches = matches and fnmatchcase(relative, pattern.removeprefix("./") or ".")
+        else:
+            apps = (*apps, pattern)
+
         for option in self.themes.expand(rule.value, rule.source, rule.value_node, rule.chain):
-            if option.key.startswith("app-"):
-                raise option.error("app sections are only valid at directory scope")
+            child = self.read_selector(option)
+            if child is not None:
+                if child[0] == kind:
+                    raise option.error(f"{kind} scopes cannot directly contain other {kind} scopes")
+                yield from self.scope_rules(option, child, relative, apps, matches, ancestors)
+                continue
+            definitions = AppRules()
             if option.key == "state-file":
                 try:
                     definitions.path = state_path(self.directory, option.value)
                 except ValueError as exc:
                     raise option.error(str(exc)) from exc
-                continue
-            definitions.add(option)
-        return app, definitions
+            else:
+                definitions.add(option)
+            if matches:
+                yield apps, definitions
 
     def for_app(self, app):
         effective = AppRules(path=self.directory / DEFAULT_FILE)
-        for pattern, definitions in self.rules:
-            if fnmatchcase(app, pattern):
+        for patterns, definitions in self.rules:
+            if all(fnmatchcase(app, pattern) for pattern in patterns):
                 if definitions.path is not None:
                     effective.path = definitions.path
                 for channel, rules in definitions.colors.items():
@@ -264,8 +293,8 @@ def set_options(directory, directory_glob, app_glob, overrides):
         return options
 
     def edit(document):
-        directory_key = f"directory-{directory_glob}"
-        app_key = f"app-{app_glob}"
+        directory_key = f"directory({directory_glob})"
+        app_key = f"app({app_glob})"
         apps = replace_entry(document.get(directory_key, []), app_key, replace_options)
         return {**document, directory_key: apps}
 
@@ -282,22 +311,43 @@ def set_theme(directory, directory_glob, app_glob, name):
     if Path(directory_glob).is_absolute() or not directory_glob or app_glob == "":
         raise ValueError("provide a relative directory pattern and a non-empty app pattern")
 
-    def append_reference(rows):
-        if not isinstance(rows, list):
-            raise ValueError("expected a YAML sequence of rules")
-        return [*rows, {"theme": name}]
-
     def edit(document):
-        key = f"directory-{directory_glob}"
-        rows = document.get(key, [])
+        key = f"directory({directory_glob})"
+        rows = ordered_rows(document.get(key, []))
+        reference = {"theme": name}
         if app_glob is None:
-            rows = append_reference(rows)
-        else:
-            rows = replace_entry(rows, f"app-{app_glob}", append_reference)
-        return {**document, key: rows}
+            return {**document, key: [*rows, reference]}
+
+        app_key = f"app({app_glob})"
+        updated = remove_app_first_rules(document, app_key, key, all_directories=directory_glob == "*")
+        rows = [row for row in rows if not entry_matches(row, app_key)]
+        return {**updated, key: [*rows, {app_key: [reference]}]}
 
     update_config(directory, edit)
     return name
+
+
+def remove_app_first_rules(document, app_key, directory_key, *, all_directories):
+    if app_key not in document:
+        return document
+    rows = ordered_rows(document[app_key])
+    kept = []
+    for row in rows:
+        if entry_matches(row, directory_key):
+            continue
+        if all_directories and isinstance(row, dict) and len(row) == 1:
+            key = next(iter(row))
+            if isinstance(key, str) and scope_selector(key) is None:
+                continue
+        kept.append(row)
+    if rows == kept:
+        return document
+    updated = document.copy()
+    if kept:
+        updated[app_key] = kept
+    else:
+        del updated[app_key]
+    return updated
 
 
 def set_allow_in_git(directory, allow):
@@ -316,13 +366,22 @@ def update_config(directory, edit):
     update_yaml(config_path, edit_and_validate)
 
 
+def ordered_rows(rows):
+    if isinstance(rows, dict):
+        return [{key: value} for key, value in rows.items()]
+    if isinstance(rows, list):
+        return rows.copy()
+    raise ValueError("expected a YAML mapping or sequence of rules")
+
+
+def entry_matches(row, key):
+    return isinstance(row, dict) and row.keys() == {key}
+
+
 def replace_entry(rows, key, update):
-    # Keep earlier rules and copy the edited list even when it came from an alias.
-    if not isinstance(rows, list):
-        raise ValueError("expected a YAML sequence of rules")
-    rows = rows.copy()
+    rows = ordered_rows(rows)
     for index in range(len(rows) - 1, -1, -1):
-        if isinstance(rows[index], dict) and rows[index].keys() == {key}:
+        if entry_matches(rows[index], key):
             rows[index] = {key: update(rows[index][key])}
             break
     else:

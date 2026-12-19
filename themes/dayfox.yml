@@ -3,8 +3,9 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-*: '#3d2b5a'
+- font-color-working*: '#3d2b5a'
+- font-color-completed*: '#3d2b5a'
+- font-color-error*: '#3d2b5a'
 - bg-color-completed*: '#f6f2ee'
 - bg-color-working*: '#c5c9dd'
 - bg-color-error*: '#deb4b5'
-- bg-color-blocked*: '#f6f2ee, 800, #e1c6ac, 800'

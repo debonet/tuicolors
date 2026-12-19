@@ -120,7 +120,7 @@ def monitor(fd, original_directory, context):
                             tracks[channel] = ColorTrack(sequence, painters[channel])
                     plan = current
                     uses_title = any(TITLE.search(expression) for sequence in frames.values()
-                                     for expression, _ in sequence or [])
+                                     for expression, _ in sequence or [] if expression is not None)
                     next_title = 0.0
                 previous_inputs = current_inputs
             previous_error = None

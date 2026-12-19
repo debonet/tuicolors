@@ -124,7 +124,7 @@ class ColorPattern:
             if lookup is None:
                 raise ValueError("color references require a state rule")
             for expression, inherited in lookup(color.key):
-                if color.modifiers:
+                if color.modifiers and expression is not None:
                     expression = color.modifiers + expression
                     resolve(expression)
                 result.append((expression, duration or inherited or default))

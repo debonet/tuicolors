@@ -22,12 +22,6 @@ def theme_directory():
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "tuicolors" / "themes"
 
 
-def mapping_child(node, key):
-    if isinstance(node, yaml.MappingNode):
-        return next((value for child, value in node.value if child.value == key), None)
-    return None
-
-
 def rule_error(source, node, chain, message):
     line = f":{node.start_mark.line + 1}" if node is not None else ""
     includes = f" (theme chain: {' -> '.join(chain)})" if chain else ""
@@ -41,28 +35,40 @@ class Rule:
     source: Path
     node: object
     chain: tuple
+    value_node: object
 
     def error(self, message):
         return rule_error(self.source, self.node, self.chain, message)
 
-    @property
-    def value_node(self):
-        return mapping_child(self.node, self.key)
+
+def rule_entries(value, source, node, chain, *, allow_mapping):
+    if allow_mapping and isinstance(value, dict):
+        nodes = {}
+        if isinstance(node, yaml.MappingNode):
+            nodes = {key.value: (key, child) for key, child in node.value if isinstance(key, yaml.ScalarNode)}
+        for key, entry in value.items():
+            yield key, entry, *nodes.get(key, (None, None))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            row = node.value[index] if isinstance(node, yaml.SequenceNode) else None
+            if isinstance(item, str) and ":" in item:
+                key, _, entry = item.partition(":")
+                raise rule_error(source, row, chain, f"Write {key}: {entry.strip()}")
+            if not isinstance(item, dict) or len(item) != 1:
+                raise rule_error(source, row, chain, "expected a one-key rule mapping")
+            key, entry = next(iter(item.items()))
+            child = row.value[0][1] if isinstance(row, yaml.MappingNode) else None
+            yield key, entry, row, child
+    else:
+        expected = "a YAML mapping or sequence of rules" if allow_mapping else "a YAML sequence of rules"
+        raise rule_error(source, node, chain, f"expected {expected}")
 
 
-def rules(value, source, node, chain):
-    if not isinstance(value, list):
-        raise rule_error(source, node, chain, "expected a YAML sequence of rules")
-    for index, item in enumerate(value):
-        row = node.value[index] if isinstance(node, yaml.SequenceNode) else None
-        if isinstance(item, str) and item.startswith("theme:"):
-            raise rule_error(source, row, chain, f"Write theme: {item.partition(':')[2].strip()}")
-        if not isinstance(item, dict) or len(item) != 1:
-            raise rule_error(source, row, chain, "expected a one-key rule mapping")
-        key, entry = next(iter(item.items()))
+def rules(value, source, node, chain, *, allow_mapping=False):
+    for key, entry, row, child in rule_entries(value, source, node, chain, allow_mapping=allow_mapping):
         if not isinstance(key, str):
             raise rule_error(source, row, chain, "expected a string rule key")
-        rule = Rule(key, entry, source, row, chain)
+        rule = Rule(key, entry, source, row, chain, child)
         if key == "theme":
             try:
                 theme_name(entry)
@@ -114,8 +120,8 @@ class ThemeResolver:
         self.documents = {}
         self.stamps = {}
 
-    def expand(self, value, source, node=None, chain=()):
-        for rule in rules(value, source, node, chain):
+    def expand(self, value, source, node=None, chain=(), *, allow_mapping=True):
+        for rule in rules(value, source, node, chain, allow_mapping=allow_mapping):
             if rule.key != "theme":
                 yield rule
                 continue
@@ -134,4 +140,4 @@ class ThemeResolver:
                     raise rule_error(path, None, include_chain, str(exc)) from exc
                 self.documents[name] = parse_theme(content, path, include_chain)
             entries, entries_node = self.documents[name]
-            yield from self.expand(entries, path, entries_node, include_chain)
+            yield from self.expand(entries, path, entries_node, include_chain, allow_mapping=False)

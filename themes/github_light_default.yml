@@ -3,8 +3,9 @@
 # Copyright (c) 2020 Primer
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-*: '#1f2328'
+- font-color-working*: '#1f2328'
+- font-color-completed*: '#1f2328'
+- font-color-error*: '#1f2328'
 - bg-color-completed*: '#ffffff'
 - bg-color-working*: '#c4dbf6'
 - bg-color-error*: '#f1bdc0'
-- bg-color-blocked*: '#ffffff, 800, #cdc4b8, 800'
