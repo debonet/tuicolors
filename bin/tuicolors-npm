@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Prepare the per-user Python runtime for the npm distribution."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def setup(package):
+    home = Path.home()
+    runtime = home / ".local/share/tuicolors/npm"
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "tuicolors"
+    python = runtime / "venv/bin/python"
+    stamp = config / "npm-setup"
+    version = json.loads((package / "package.json").read_text(encoding="utf-8"))["version"]
+
+    runtime.mkdir(parents=True, exist_ok=True)
+    with (runtime / "setup.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (python.is_file() and stamp.is_file() and stamp.read_text(encoding="utf-8") == version):
+            subprocess.run(
+                ["/bin/sh", str(package / "install.sh"), "--npm"],
+                env={**os.environ, "HOME": str(home)},
+                stdout=sys.stderr,
+                check=True,
+            )
+            config.mkdir(parents=True, exist_ok=True)
+            stamp.write_text(version, encoding="utf-8")
+    return python
+
+
+def main():
+    if sys.version_info < (3, 10):
+        print("tuicolors: Python 3.10 or newer is required", file=sys.stderr)
+        return 1
+    launcher = Path(__file__).resolve()
+    try:
+        python = setup(launcher.parent.parent)
+        command = launcher.with_name("tuicolors")
+        environment = {**os.environ, "TUICOLORS_EXECUTABLE": str(launcher)}
+        os.execve(python, [str(python), str(command), *sys.argv[1:]], environment)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"tuicolors: npm setup failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -63,7 +63,7 @@ def owned(entry):
         return False
     program = Path(parts[0]).name
     return (
-        program in {"tuicolor", "tuicolors"} and parts[1:] in (["hook"], ["hook", "codex"])
+        program in {"tuicolor", "tuicolors", "tuicolors-npm"} and parts[1:] in (["hook"], ["hook", "codex"])
         or program in {"codex-tuicolors-hook", "codex-ghostty-title-color-hook", "set-bg-color-like-title"}
     )
 

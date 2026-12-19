@@ -1,7 +1,30 @@
 {
   "name": "tuicolors",
   "version": "3.0.0",
-  "private": true,
+  "description": "Show shell and app states in Ghostty with terminal color themes",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/debonet/tuicolors.git"
+  },
+  "bin": {
+    "tuicolors": "bin/tuicolors-npm",
+    "tuicolor": "bin/tuicolors-npm"
+  },
+  "files": [
+    "bin/tuicolors",
+    "bin/tuicolors-npm",
+    "bin/*.py",
+    "bin/*.yml",
+    "bin/tuicolors_apps/*.py",
+    "bin/tuicolors_apps/*.zsh",
+    "bin/tuicolors_platforms/*.py",
+    "install.sh",
+    "requirements.txt",
+    "themes/*.yml",
+    "themes/LICENSE",
+    "themes/README.md"
+  ],
   "scripts": {
     "test": "python3 -B -m unittest discover -s test"
   },

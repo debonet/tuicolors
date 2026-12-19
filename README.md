@@ -6,6 +6,25 @@ those apps. Ghostty on macOS is the supported terminal.
 
 ## Install and start
 
+### From an npm tarball
+
+Build and install the package from a checkout with npm and Python 3.10 or newer.
+
+```sh
+mkdir -p ./tmp
+npm pack --pack-destination ./tmp
+npm install --global ./tmp/tuicolors-3.0.0.tgz
+tuicolors theme list
+```
+
+npm provides both `tuicolors` and `tuicolor` on its global executable path.
+The first run sets up a private Python environment and registers the bundled
+themes. Use the integration commands below to register hooks for this installation.
+To remove the npm installation, uninstall the integrations you enabled and
+run `npm uninstall --global tuicolors`.
+
+### From a checkout
+
 Run the installer from a tuicolors checkout with Python 3.10 or newer.
 
 ```sh
@@ -19,6 +38,8 @@ Add the PATH line to your shell startup file if needed. The installer adds
 Python environment, seeds `~/.tuicolors` if absent, and registers the bundled
 themes. Run the same script to upgrade. It preserves existing config and
 installed themes. Open a new Ghostty terminal to start the updated monitor.
+
+### App integrations
 
 Enable whichever of the built-in integrations you use.
 
