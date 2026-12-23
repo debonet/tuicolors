@@ -3,9 +3,18 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#575279'
-- font-color-completed*: '#575279'
-- font-color-error*: '#575279'
-- bg-color-completed*: '#faf4ed'
-- bg-color-working*: '#c8d3d4'
-- bg-color-error*: '#e5c8ca'
+theme:
+  description: Gentle as early daylight, with cool mist and warm cream backgrounds,
+    violet-gray text, and a blush error color.
+  darker:
+    colors:
+      bg: '#c8d3d4'
+      font: '#575279'
+  lighter:
+    colors:
+      bg: '#faf4ed'
+      font: '#575279'
+status(error*):
+  colors:
+    bg: '#e5c8ca'
+    font: '#575279'

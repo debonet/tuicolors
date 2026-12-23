@@ -1,0 +1,10 @@
+theme:
+  description: A quiet grayscale palette with black and charcoal backgrounds and your terminal's usual text color.
+  lighter:
+    colors:
+      bg: 0.64 * gray
+      font: default
+  darker:
+    colors:
+      bg: black
+      font: default

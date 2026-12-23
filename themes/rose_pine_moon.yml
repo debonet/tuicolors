@@ -3,9 +3,18 @@
 # Copyright (c) mvllow
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#e0def4'
-- font-color-completed*: '#e0def4'
-- font-color-error*: '#e0def4'
-- bg-color-completed*: '#232136'
-- bg-color-working*: '#404b5d'
-- bg-color-error*: '#5f3852'
+theme:
+  description: Cool and contemplative, with twilight violet and cloudy slate backgrounds,
+    pale lavender text, and a dusky rose error color.
+  darker:
+    colors:
+      bg: '#232136'
+      font: '#e0def4'
+  lighter:
+    colors:
+      bg: '#404b5d'
+      font: '#e0def4'
+status(error*):
+  colors:
+    bg: '#5f3852'
+    font: '#e0def4'

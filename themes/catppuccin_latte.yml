@@ -3,10 +3,18 @@
 # Copyright (c) 2021 Catppuccin
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#4c4f69'
-- font-color-completed*: '#4c4f69'
-- font-color-error*: '#4c4f69'
-- bg-color-completed*: '#eff1f5'
-- bg-color-working*: '#bdd0f5'
-- bg-color-error*: '#e6adbd'
-- font-color-error*: '#000000'
+theme:
+  description: Bright and easygoing, with a pale blue and off-white pair, slate-violet
+    text, and pink for errors.
+  darker:
+    colors:
+      bg: '#bdd0f5'
+      font: '#4c4f69'
+  lighter:
+    colors:
+      bg: '#eff1f5'
+      font: '#4c4f69'
+status(error*):
+  colors:
+    bg: '#e6adbd'
+    font: '#000000'

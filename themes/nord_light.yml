@@ -3,9 +3,18 @@
 # Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de)
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#414858'
-- font-color-completed*: '#414858'
-- font-color-error*: '#414858'
-- bg-color-completed*: '#e5e9f0'
-- bg-color-working*: '#cdd8e5'
-- bg-color-error*: '#dac0c8'
+theme:
+  description: Like a clouded winter morning, with ice-blue and pale gray backgrounds,
+    slate text, and soft mauve for errors.
+  darker:
+    colors:
+      bg: '#cdd8e5'
+      font: '#414858'
+  lighter:
+    colors:
+      bg: '#e5e9f0'
+      font: '#414858'
+status(error*):
+  colors:
+    bg: '#dac0c8'
+    font: '#414858'

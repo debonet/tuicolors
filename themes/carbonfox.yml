@@ -3,9 +3,18 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#f2f4f8'
-- font-color-completed*: '#f2f4f8'
-- font-color-error*: '#f2f4f8'
-- bg-color-completed*: '#161616'
-- bg-color-working*: '#2e394e'
-- bg-color-error*: '#57283c'
+theme:
+  description: Focused and industrial, with charcoal and steel-blue backgrounds, icy
+    white text, and a deep raspberry error color.
+  darker:
+    colors:
+      bg: '#161616'
+      font: '#f2f4f8'
+  lighter:
+    colors:
+      bg: '#2e394e'
+      font: '#f2f4f8'
+status(error*):
+  colors:
+    bg: '#57283c'
+    font: '#f2f4f8'

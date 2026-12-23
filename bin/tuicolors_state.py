@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 
 from tuicolors_config import Config, entries, state_family
-from tuicolors_files import read_yaml, update_yaml
+from tuicolors_files import ignore_project_state, read_yaml, update_yaml
 
 PRIORITY = {"completed": 0, "active": 1, "working": 2, "error": 4, "blocked": 5}
 
@@ -52,6 +52,7 @@ def set_state(directory, app, session, state, *, keep_blocked=False):
             for name, members in states.items()
         ]}
 
+    ignore_project_state(path)
     update_yaml(path, edit)
 
 

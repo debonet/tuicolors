@@ -3,9 +3,18 @@
 # Copyright (c) 2019 Son A. Pham <sp@sonpham.me>
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#383a42'
-- font-color-completed*: '#383a42'
-- font-color-error*: '#383a42'
-- bg-color-completed*: '#fafafa'
-- bg-color-working*: '#bedeeb'
-- bg-color-error*: '#f3c9c5'
+theme:
+  description: Light and breezy, with off-white and powder-blue backgrounds, charcoal
+    text, and a pale coral error color.
+  darker:
+    colors:
+      bg: '#bedeeb'
+      font: '#383a42'
+  lighter:
+    colors:
+      bg: '#fafafa'
+      font: '#383a42'
+status(error*):
+  colors:
+    bg: '#f3c9c5'
+    font: '#383a42'

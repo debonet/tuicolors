@@ -3,9 +3,18 @@
 # Copyright (c) mvllow
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#e0def4'
-- font-color-completed*: '#e0def4'
-- font-color-error*: '#e0def4'
-- bg-color-completed*: '#191724'
-- bg-color-working*: '#38434f'
-- bg-color-error*: '#583145'
+theme:
+  description: Muted and intimate, with aubergine and slate backgrounds, pale lavender
+    text, and deep rose for errors.
+  darker:
+    colors:
+      bg: '#191724'
+      font: '#e0def4'
+  lighter:
+    colors:
+      bg: '#38434f'
+      font: '#e0def4'
+status(error*):
+  colors:
+    bg: '#583145'
+    font: '#e0def4'

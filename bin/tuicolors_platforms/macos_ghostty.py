@@ -7,6 +7,24 @@ import termios
 import time
 
 
+REPAINT_SCRIPT = """
+on run arguments
+    if application "Ghostty" is not running then return
+    set targetTTY to item 1 of arguments
+    with timeout of 2 seconds
+        tell application "Ghostty"
+            set matches to every terminal whose tty is targetTTY
+            if (count of matches) is 0 then return
+            set pane to item 1 of matches
+            perform action "increase_font_size:1" on pane
+            delay 0.15
+            perform action "decrease_font_size:1" on pane
+        end tell
+    end timeout
+end run
+"""
+
+
 def open_current_terminal():
     # Open the actual device. /dev/tty is a process-relative alias and does
     # not identify a particular window after the monitor detaches.
@@ -48,6 +66,15 @@ def set_background(fd, color):
 
 def set_foreground(fd, color):
     _set_color(fd, 10, color)
+
+
+def start_repaint(fd, lock):
+    # Keep terminal ownership through the font-size restore, including during restart.
+    return subprocess.Popen(
+        ["/usr/bin/osascript", "-e", REPAINT_SCRIPT, os.ttyname(fd)],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        pass_fds=(lock,), text=True,
+    )
 
 
 def title_from_response(response):

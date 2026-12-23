@@ -3,9 +3,18 @@
 # Copyright (c) 2020 Primer
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#f0f6fc'
-- font-color-completed*: '#f0f6fc'
-- font-color-error*: '#f0f6fc'
-- bg-color-completed*: '#0d1117'
-- bg-color-working*: '#1f354f'
-- bg-color-error*: '#563132'
+theme:
+  description: Crisp and understated, with near-black and navy backgrounds, cool white
+    text, and a muted red error color.
+  darker:
+    colors:
+      bg: '#0d1117'
+      font: '#f0f6fc'
+  lighter:
+    colors:
+      bg: '#1f354f'
+      font: '#f0f6fc'
+status(error*):
+  colors:
+    bg: '#563132'
+    font: '#f0f6fc'

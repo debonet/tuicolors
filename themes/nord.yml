@@ -3,9 +3,18 @@
 # Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de)
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#d8dee9'
-- font-color-completed*: '#d8dee9'
-- font-color-error*: '#d8dee9'
-- bg-color-completed*: '#2e3440'
-- bg-color-working*: '#424e5f'
-- bg-color-error*: '#5a424d'
+theme:
+  description: Cool and still, with arctic blue-gray backgrounds, frost-white text,
+    and a muted plum error color.
+  darker:
+    colors:
+      bg: '#2e3440'
+      font: '#d8dee9'
+  lighter:
+    colors:
+      bg: '#424e5f'
+      font: '#d8dee9'
+status(error*):
+  colors:
+    bg: '#5a424d'
+    font: '#d8dee9'

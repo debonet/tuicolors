@@ -7,9 +7,11 @@ import re
 
 import yaml
 
+from tuicolors_colors import structured_color_rule
 from tuicolors_files import file_lock, file_stamp, parse_yaml, write_text
 
 NAME = re.compile(r"[a-z][a-z0-9_]*")
+PACKAGED_DEFAULT = Path(__file__).resolve().parents[1] / "themes/default.yml"
 
 
 def theme_name(value):
@@ -24,8 +26,14 @@ def theme_directory():
 
 def rule_error(source, node, chain, message):
     line = f":{node.start_mark.line + 1}" if node is not None else ""
-    includes = f" (theme chain: {' -> '.join(chain)})" if chain else ""
+    includes = f" (theme chain: {' -> '.join(include.name for include in chain)})" if chain else ""
     return ValueError(f"{source}{line}: {message}{includes}")
+
+
+@dataclass(frozen=True)
+class Include:
+    name: str
+    path: Path
 
 
 @dataclass
@@ -41,8 +49,8 @@ class Rule:
         return rule_error(self.source, self.node, self.chain, message)
 
 
-def rule_entries(value, source, node, chain, *, allow_mapping):
-    if allow_mapping and isinstance(value, dict):
+def rule_entries(value, source, node, chain):
+    if isinstance(value, dict):
         nodes = {}
         if isinstance(node, yaml.MappingNode):
             nodes = {key.value: (key, child) for key, child in node.value if isinstance(key, yaml.ScalarNode)}
@@ -60,20 +68,22 @@ def rule_entries(value, source, node, chain, *, allow_mapping):
             child = row.value[0][1] if isinstance(row, yaml.MappingNode) else None
             yield key, entry, row, child
     else:
-        expected = "a YAML mapping or sequence of rules" if allow_mapping else "a YAML sequence of rules"
-        raise rule_error(source, node, chain, f"expected {expected}")
+        raise rule_error(source, node, chain, "expected a YAML mapping or sequence of rules")
 
 
-def rules(value, source, node, chain, *, allow_mapping=False):
-    for key, entry, row, child in rule_entries(value, source, node, chain, allow_mapping=allow_mapping):
+def rules(value, source, node, chain):
+    for key, entry, row, child in rule_entries(value, source, node, chain):
         if not isinstance(key, str):
             raise rule_error(source, row, chain, "expected a string rule key")
-        rule = Rule(key, entry, source, row, chain, child)
-        if key == "theme":
+        canonical, entry = structured_color_rule(key, entry)
+        rule = Rule(canonical, entry, source, row, chain, child if canonical == key else None)
+        if key == "theme" and not isinstance(entry, dict):
             try:
                 theme_name(entry)
             except ValueError as exc:
                 raise rule.error(str(exc)) from exc
+        if key == "include" and (not isinstance(entry, str) or not entry.strip()):
+            raise rule.error("include must name a theme or a file")
         yield rule
 
 
@@ -84,16 +94,20 @@ def parse_theme(text, path, chain):
         raise rule_error(path, None, chain, str(exc)) from exc
 
 
-def install_theme(source, *, replace):
+def install_theme(source, *, replace, normalize):
     name = theme_name(source.stem)
     target = theme_directory() / f"{name}.yml"
+    chain = (Include(name, source),)
     try:
         content = source.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
-        raise rule_error(source, None, (name,), str(exc)) from exc
-    value, node = parse_theme(content, source, (name,))
-    for _ in rules(value, source, node, (name,)):
+        raise rule_error(source, None, chain, str(exc)) from exc
+    value, node = parse_theme(content, source, chain)
+    for _ in rules(value, source, node, chain):
         pass
+    normalized = normalize(value)
+    if value != normalized:
+        content = yaml.safe_dump(normalized, sort_keys=False, allow_unicode=True)
     with file_lock(target):
         if target.exists() and not replace:
             raise ValueError(f"theme {name!r} is already installed; use --replace")
@@ -120,24 +134,56 @@ class ThemeResolver:
         self.documents = {}
         self.stamps = {}
 
-    def expand(self, value, source, node=None, chain=(), *, allow_mapping=True):
-        for rule in rules(value, source, node, chain, allow_mapping=allow_mapping):
-            if rule.key != "theme":
+    def expand(self, value, source, node=None, chain=()):
+        for rule in rules(value, source, node, chain):
+            if rule.key != "include" and not (rule.key == "theme" and isinstance(rule.value, str)):
                 yield rule
                 continue
-            name = rule.value
+            path, entries, entries_node, include_chain = self.load(rule)
+            yield from self.expand(entries, path, entries_node, include_chain)
+
+    def load(self, rule):
+        try:
+            path, missing = self.locate(rule)
+            selected = Include(rule.value, path.resolve())
+        except OSError as exc:
+            raise rule.error(str(exc)) from exc
+        chain = (*rule.chain, selected)
+        if any(include.path == selected.path for include in rule.chain):
+            raise rule_error(rule.source, rule.node, chain, "circular theme include")
+        if path not in self.documents:
+            try:
+                content = path.read_text(encoding="utf-8")
+            except FileNotFoundError as exc:
+                raise rule_error(rule.source, rule.node, chain, missing) from exc
+            except (OSError, UnicodeError) as exc:
+                raise rule_error(path, None, chain, str(exc)) from exc
+            self.documents[path] = parse_theme(content, path, chain)
+        value, node = self.documents[path]
+        return path, value, node, chain
+
+    def locate(self, rule):
+        name = rule.value
+        if NAME.fullmatch(name):
             path = self.directory / f"{name}.yml"
-            include_chain = (*chain, name)
-            if name in chain:
-                raise rule_error(source, rule.node, include_chain, "circular theme include")
-            if name not in self.documents:
-                try:
-                    self.stamps[path] = file_stamp(path)
-                    content = path.read_text(encoding="utf-8")
-                except FileNotFoundError as exc:
-                    raise rule_error(source, rule.node, include_chain, f"theme {name!r} is not installed") from exc
-                except (OSError, UnicodeError) as exc:
-                    raise rule_error(path, None, include_chain, str(exc)) from exc
-                self.documents[name] = parse_theme(content, path, include_chain)
-            entries, entries_node = self.documents[name]
-            yield from self.expand(entries, path, entries_node, include_chain, allow_mapping=False)
+            missing = f"theme {name!r} is not installed"
+            if self.watch(path) or name != "default":
+                return path, missing
+            if self.watch(PACKAGED_DEFAULT):
+                return PACKAGED_DEFAULT, missing
+            default = Path.home() / ".local/share/tuicolors/themes/default.yml"
+            self.watch(default)
+            return default, missing
+
+        file = Path(name)
+        path = rule.source.parent / file
+        if not self.watch(path) and name == file.name and file.suffix in {".yml", ".yaml"}:
+            installed = self.directory / f"{file.stem}.yml"
+            if self.watch(installed):
+                return installed, f"missing include file {name!r}"
+        return path, f"missing include file {name!r}"
+
+    def watch(self, path):
+        if path not in self.stamps:
+            self.stamps[path] = file_stamp(path)
+        return self.stamps[path][1] is not None

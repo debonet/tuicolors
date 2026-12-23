@@ -10,7 +10,7 @@ mode=${1:-}
 
 case "$mode" in
     "")
-        install -d -m 755 "$app_dir/bin" "$bin_dir"
+        install -d -m 755 "$app_dir/bin" "$bin_dir" "$share_dir/themes"
         ;;
     --npm)
         app_dir="$project_dir"
@@ -28,6 +28,8 @@ if [ -z "$mode" ]; then
     cp -R "$project_dir/bin/." "$app_dir/bin"
     cp "$project_dir/requirements.txt" "$app_dir/requirements.txt"
     cp "$project_dir/themes/LICENSE" "$app_dir/themes-LICENSE"
+    cp "$project_dir/themes/default.yml" "$share_dir/themes/default.yml"
+    rm -f "$app_dir/bin/tuicolors_default_palette.yml"
 
     cat > "$bin_dir/tuicolors" <<EOF
 #!/bin/sh
@@ -46,6 +48,7 @@ installed_themes=$("$venv_dir/bin/python" "$app_dir/bin/tuicolors" theme list)
 for theme in "$project_dir"/themes/*.yml; do
     name=${theme##*/}
     name=${name%.yml}
+    [ "$name" = default ] && continue
     if ! printf '%s\n' "$installed_themes" | grep -Fxq "$name"; then
         "$venv_dir/bin/python" "$app_dir/bin/tuicolors" theme install "$theme"
     fi

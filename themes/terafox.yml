@@ -3,9 +3,18 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#e6eaea'
-- font-color-completed*: '#e6eaea'
-- font-color-error*: '#e6eaea'
-- bg-color-completed*: '#152528'
-- bg-color-working*: '#263f47'
-- bg-color-error*: '#543634'
+theme:
+  description: Earthy and subdued, with dark teal and blue-green backgrounds, mist-gray
+    text, and a warm brown-red error color.
+  darker:
+    colors:
+      bg: '#152528'
+      font: '#e6eaea'
+  lighter:
+    colors:
+      bg: '#263f47'
+      font: '#e6eaea'
+status(error*):
+  colors:
+    bg: '#543634'
+    font: '#e6eaea'

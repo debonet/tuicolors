@@ -1,23 +1,25 @@
 """Parse and resolve color expressions shared by the CLI and monitor."""
 
+from colorsys import hsv_to_rgb, rgb_to_hsv
 from dataclasses import dataclass
+from functools import cache
 import math
+from pathlib import Path
 import re
 
-COLOR_PREFIX = {"bg": "bg-color-", "font": "font-color-"}
-COLOR_ALIASES = {"bgcolor": "bg-color", "fontcolor": "font-color",
-                 "color-bg": "bg-color", "color-font": "font-color",
-                 "color": "bg-color", "colordef": "bg-color"}
-REFERENCE = re.compile(r"\$([^\s$,\[\]*?]+)")
-COLORS = {
-    "black": "#000000", "white": "#ffffff", "gray": "#808080", "silver": "#c0c0c0",
-    "red": "#ff0000", "maroon": "#800000", "orange": "#ffa500", "yellow": "#ffff00",
-    "olive": "#808000", "lime": "#00ff00", "green": "#008000", "teal": "#008080",
-    "cyan": "#00ffff", "aqua": "#00ffff", "blue": "#0000ff", "navy": "#000080",
-    "purple": "#800080", "violet": "#ee82ee", "magenta": "#ff00ff", "fuchsia": "#ff00ff",
-    "pink": "#ffc0cb", "brown": "#a52a2a", "gold": "#ffd700", "indigo": "#4b0082",
+import yaml
+
+COLOR_CHANNELS = ("bg", "font")
+LEGACY_COLOR_KEYS = {
+    "bg-color": "bg", "font-color": "font", "bgcolor": "bg", "fontcolor": "font",
+    "color-bg": "bg", "color-font": "font", "color": "bg", "colordef": "bg",
 }
+STATUS_REF = r"status\(([^\s(),$\[\]*?]+|\*)\)"
+STATUS_REFERENCE = re.compile(rf"\${STATUS_REF}")
+STATUS_COLOR_REFERENCE = re.compile(rf"{STATUS_REF}\.colors\.(bg|font)")
+REFERENCE = re.compile(rf"\$({STATUS_COLOR_REFERENCE.pattern}|[^\s$,\[\]*?]+)")
 MODIFIER = {"dark": 0.8, "light": 1.2}
+HSV_OPPOSITE = {"opposite_hue": 0, "opposite_saturation": 1, "opposite_brightness": 2}
 NUMBER = r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)"
 FACTOR = re.compile(rf"({NUMBER})\s*\*\s*")
 HEX = re.compile(r"#[0-9a-f]{6}", re.IGNORECASE)
@@ -33,29 +35,73 @@ LEGACY_PALETTE = (
 )
 
 
-def color_key(key):
-    for alias, canonical in COLOR_ALIASES.items():
-        if key.startswith(alias + "-") or (key == alias and alias not in {"color", "colordef"}):
-            return canonical + key[len(alias):]
-    return key
+def color_name(value):
+    return "".join(char for char in value.casefold() if char.isalnum())
 
 
-def color_selector(key):
-    key = color_key(key)
-    for channel, prefix in COLOR_PREFIX.items():
-        if key == prefix[:-1]:
-            return channel, "*"
-        if key.startswith(prefix):
-            return channel, key[len(prefix):]
+@cache
+def named_colors():
+    path = Path(__file__).with_name("tuicolors_named_colors.yml")
+    with path.open(encoding="utf-8") as stream:
+        catalog = yaml.load(stream, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+    return {color_name(name): color for name, color in catalog.items()}
+
+
+def named_color(value):
+    if not value.startswith("$"):
+        return named_colors().get(color_name(value))
+
+
+def legacy_color_selector(key):
+    for prefix, channel in LEGACY_COLOR_KEYS.items():
+        if key.startswith(prefix + "-"):
+            return channel, key[len(prefix) + 1:]
+        if key == prefix and prefix not in {"color", "colordef"}:
+            return channel, None
     return None
+
+
+def status_color_key(state, channel):
+    return f"status({state}).colors.{channel}"
+
+
+def canonical_reference(key):
+    if selector := legacy_color_selector(key):
+        channel, state = selector
+        return status_color_key(state if state is not None else "*", channel)
+    return key
 
 
 def canonical_references(value):
     if isinstance(value, str):
-        return REFERENCE.sub(lambda match: "$" + color_key(match[1]), value)
+        return REFERENCE.sub(lambda match: "$" + canonical_reference(match[1]), value)
     if isinstance(value, list):
         return [canonical_references(item) if isinstance(item, str) else item for item in value]
     return value
+
+
+def canonical_colors(value):
+    if not isinstance(value, dict):
+        return value
+    return {channel: canonical_references(color) for channel, color in value.items()}
+
+
+def structured_color_rule(key, value):
+    if selector := legacy_color_selector(key):
+        channel, state = selector
+        colors = {channel: canonical_references(value)}
+        return ("colors", colors) if state is None else (f"status({state})", {"colors": colors})
+    if key == "colors":
+        value = canonical_colors(value)
+    elif key == "colorset" and isinstance(value, dict):
+        value = {name: canonical_colors(variant) for name, variant in value.items()}
+    elif key == "theme" and isinstance(value, dict):
+        value = {
+            name: {**variant, "colors": canonical_colors(variant["colors"])}
+            if isinstance(variant, dict) and "colors" in variant else variant
+            for name, variant in value.items()
+        }
+    return key, value
 
 
 def split_modifiers(value):
@@ -63,9 +109,12 @@ def split_modifiers(value):
         raise ValueError("expected a color expression")
     text = " ".join(value.split())
     source = text
+    operations = []
     factor = 1.0
     while source:
         prefix, _, remainder = source.partition(" ")
+        if not remainder.startswith("$") and named_color(source) is not None:
+            break
         prefix = prefix.lower()
         number = FACTOR.match(source)
         if number:
@@ -74,16 +123,50 @@ def split_modifiers(value):
         elif prefix in MODIFIER:
             factor *= MODIFIER[prefix]
             source = remainder
+        elif prefix == "contrast" or prefix in HSV_OPPOSITE:
+            operations.extend((factor, prefix))
+            factor = 1.0
+            source = remainder
         else:
             break
-    if not math.isfinite(factor):
+    operations.append(factor)
+    if any(isinstance(operation, float) and not math.isfinite(operation) for operation in operations):
         raise ValueError("color multiplier must be finite")
-    return source, text[:len(text) - len(source)], factor
+    return source, text[:len(text) - len(source)], operations
+
+
+def add_color_modifiers(modifiers, color):
+    modifiers = modifiers.rstrip()
+    expression = f"{modifiers} {color}"
+    if split_modifiers(expression)[0] != split_modifiers(color)[0]:
+        if modifiers in MODIFIER:
+            return f"{MODIFIER[modifiers]} * {color}"
+        # End the modifier prefix before a catalog name can consume it.
+        return f"{modifiers} 1 * {color}"
+    return expression
+
+
+def relative_luminance(channels):
+    linear = []
+    for channel in channels:
+        srgb = round(channel) / 255
+        linear.append(srgb / 12.92 if srgb <= 0.04045 else ((srgb + 0.055) / 1.055) ** 2.4)
+    red, green, blue = linear
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+MID_GRAY_LUMINANCE = relative_luminance((128, 128, 128))
+
+
+def contrast_color(channels):
+    return (255, 255, 255) if relative_luminance(channels) < MID_GRAY_LUMINANCE else (0, 0, 0)
 
 
 def resolve(value, directory="", title=None):
-    source, _, factor = split_modifiers(value)
+    source, _, operations = split_modifiers(value)
     source = source.lower()
+    if source == "default":
+        return None
     if HEX.fullmatch(source):
         channels = [int(source[i:i + 2], 16) for i in (1, 3, 5)]
     elif match := RGB.fullmatch(source):
@@ -91,8 +174,7 @@ def resolve(value, directory="", title=None):
         if max(channels) > 255:
             raise ValueError("RGB channels must be between 0 and 255")
     else:
-        name = "gray" if source == "grey" else source
-        color = COLORS.get(name)
+        color = named_color(source)
         if source in {"directory", "title"}:
             label = title if source == "title" and title else directory
             letter = re.search(r"[a-z]", label.lower())
@@ -100,7 +182,18 @@ def resolve(value, directory="", title=None):
         if color is None:
             raise ValueError(f"unsupported color: {value}")
         channels = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#" + "".join(f"{round(min(255, channel * factor)):02x}" for channel in channels)
+    for operation in reversed(operations):
+        if isinstance(operation, float):
+            channels = [min(255, channel * operation) for channel in channels]
+            continue
+        if operation == "contrast":
+            channels = contrast_color(channels)
+            continue
+        hsv = list(rgb_to_hsv(*(channel / 255 for channel in channels)))
+        component = HSV_OPPOSITE[operation]
+        hsv[component] = (hsv[component] + 0.5) % 1 if component == 0 else 1 - hsv[component]
+        channels = [channel * 255 for channel in hsv_to_rgb(*hsv)]
+    return "#" + "".join(f"{round(channel):02x}" for channel in channels)
 
 
 @dataclass(frozen=True)
@@ -125,7 +218,7 @@ class ColorPattern:
                 raise ValueError("color references require a state rule")
             for expression, inherited in lookup(color.key):
                 if color.modifiers and expression is not None:
-                    expression = color.modifiers + expression
+                    expression = add_color_modifiers(color.modifiers, expression)
                     resolve(expression)
                 result.append((expression, duration or inherited or default))
         return result
@@ -134,19 +227,19 @@ class ColorPattern:
 def parse_expression(value):
     if "$" in value:
         source, modifiers, _ = split_modifiers(value)
-        match = REFERENCE.fullmatch(source)
-        if match is None:
-            raise ValueError(f"invalid color reference {source!r}; use $name or $bg-color-<state>")
-        return ColorReference(color_key(match[1]), modifiers)
-    resolve(value)
-    return value
+        if named_color(source) is None:
+            match = REFERENCE.fullmatch(source)
+            if match is None:
+                raise ValueError(f"invalid color reference {source!r}; use $name or $status(state).colors.bg")
+            return ColorReference(canonical_reference(match[1]), modifiers)
+    return value if resolve(value) is not None else None
 
 
 def parse_pattern(value):
     if isinstance(value, str):
         # A comma inside an RGB tuple is followed by its closing parenthesis.
         parts = [part.strip() for part in re.split(r",(?![^()]*\))", value)]
-        if len(parts) == 1:
+        if len(parts) == 1 or named_color(split_modifiers(value)[0]) is not None:
             return ColorPattern([(parse_expression(value), None)])
     elif isinstance(value, list):
         parts = value

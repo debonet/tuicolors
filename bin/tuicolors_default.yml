@@ -1,5 +1,8 @@
-app(*):
-  bg-color-working: black
-  bg-color-completed: dark dark gray
-  bg-color-error: dark red
-  state-file: .tuicolors-state
+- include: default
+- status(completed): $theme.darker
+- status(working): $theme.lighter
+- status(error):
+    colors:
+      bg: 0.8 * red
+- state-file: .tuicolors-state
+- allow-in-git: false

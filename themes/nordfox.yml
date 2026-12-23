@@ -3,9 +3,18 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#cdcecf'
-- font-color-completed*: '#cdcecf'
-- font-color-error*: '#cdcecf'
-- bg-color-completed*: '#2e3440'
-- bg-color-working*: '#424e5f'
-- bg-color-error*: '#5a424d'
+theme:
+  description: Restrained and cool, with graphite and steel-blue backgrounds, neutral
+    silver text, and a muted plum error color.
+  darker:
+    colors:
+      bg: '#2e3440'
+      font: '#cdcecf'
+  lighter:
+    colors:
+      bg: '#424e5f'
+      font: '#cdcecf'
+status(error*):
+  colors:
+    bg: '#5a424d'
+    font: '#cdcecf'

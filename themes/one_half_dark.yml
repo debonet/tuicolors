@@ -3,9 +3,18 @@
 # Copyright (c) 2019 Son A. Pham <sp@sonpham.me>
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#dcdfe4'
-- font-color-completed*: '#dcdfe4'
-- font-color-error*: '#dcdfe4'
-- bg-color-completed*: '#282c34'
-- bg-color-working*: '#364b61'
-- bg-color-error*: '#5f3f48'
+theme:
+  description: Calm and clear, with charcoal and steel-blue backgrounds, soft silver
+    text, and dusty burgundy for errors.
+  darker:
+    colors:
+      bg: '#282c34'
+      font: '#dcdfe4'
+  lighter:
+    colors:
+      bg: '#364b61'
+      font: '#dcdfe4'
+status(error*):
+  colors:
+    bg: '#5f3f48'
+    font: '#dcdfe4'

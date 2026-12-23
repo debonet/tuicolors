@@ -8,22 +8,29 @@ from pathlib import Path
 from pkgutil import iter_modules
 import sys
 
+import yaml
+
 import tuicolors_apps
-from tuicolors_colors import checked_frames, parse_pattern
-from tuicolors_config import COLOR_PREFIX, set_allow_in_git, set_options, set_theme
-from tuicolors_monitor import run_monitor, start_monitor
+from tuicolors_colors import COLOR_CHANNELS, checked_frames, parse_pattern
+from tuicolors_config import normalize_rules, set_allow_in_git, set_colors, set_options, set_palette, set_theme
+from tuicolors_describe import describe
+from tuicolors_files import file_lock, parse_yaml, write_text
+from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
 from tuicolors_state import process_app, set_state
 from tuicolors_themes import install_theme, installed_themes, uninstall_theme
 
 APPS = tuple(sorted(item.name for item in iter_modules(tuicolors_apps.__path__)))
+CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "reset", "set", "setcolor", "setcolors", "statefile"}
+CONFIG_TARGET_HELP = "Append 'in DIRECTORY' to edit that directory's .tuicolors."
 
 
 def parse_args(argv):
     cli = argparse.ArgumentParser(prog="tuicolors")
     sub = cli.add_subparsers(dest="command")
     sub.add_parser("run", help="start the monitor in this terminal")
+    sub.add_parser("restart", help="restart every running terminal monitor with this installation")
     for name, option in (("color", "color"), ("statefile", "path")):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, epilog=CONFIG_TARGET_HELP)
         command.add_argument("--dir", default="*")
         command.add_argument("--app", default="*")
         if name == "color":
@@ -36,11 +43,12 @@ def parse_args(argv):
     state.add_argument("--session")
     state.add_argument("--clear", action="store_true")
     state.add_argument("state", nargs="?")
-    preset = sub.add_parser("setcolors", aliases=["setcolor"], help="apply an app's color preset to a directory pattern")
+    preset = sub.add_parser("setcolors", aliases=["setcolor"], help="apply an app's color preset to a directory pattern",
+                            epilog=CONFIG_TARGET_HELP)
     preset.add_argument("--dir", default="*")
     preset.add_argument("app", choices=APPS)
     preset.add_argument("color", nargs="+")
-    setting = sub.add_parser("set", help="set a color or apply a theme")
+    setting = sub.add_parser("set", help="set a color or apply a theme", epilog=CONFIG_TARGET_HELP)
     setting.add_argument("--app")
     setting.add_argument("--dir", default="*")
     setting.add_argument("setting", metavar="color|theme|STATE")
@@ -51,7 +59,13 @@ def parse_args(argv):
     install.add_argument("file", type=Path)
     themes.add_parser("list")
     themes.add_parser("uninstall").add_argument("name")
-    sharing = sub.add_parser("allow-in-git", help="allow Git to track this directory's color settings")
+    inspection = sub.add_parser("describe", help="show effective settings or an installed theme")
+    inspection.add_argument("fields", nargs="*", metavar="FIELD")
+    reset = sub.add_parser("reset", help="restore home defaults or empty a directory config",
+                           epilog=CONFIG_TARGET_HELP)
+    reset.add_argument("directory", nargs="?", type=Path, metavar="DIRECTORY")
+    sharing = sub.add_parser("allow-in-git", help="allow Git to track a directory's color settings",
+                             epilog=CONFIG_TARGET_HELP)
     sharing.add_argument("value", nargs="?", choices=("true", "false"), default="true")
     for command in ("install", "uninstall"):
         sub.add_parser(command, help=f"{command} an application integration").add_argument("app", choices=APPS)
@@ -61,7 +75,29 @@ def parse_args(argv):
     monitor.add_argument("lock", type=int)
     monitor.add_argument("directory", type=Path)
     monitor.add_argument("context", type=Path)
-    return cli.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    # Pull out scope options before parsing a multiword color or target directory.
+    selectors = argparse.ArgumentParser(prog=cli.prog, usage=argparse.SUPPRESS, add_help=False)
+    selectors.add_argument("--app")
+    selectors.add_argument("--dir")
+    selection, arguments = selectors.parse_known_args(arguments)
+    target = None
+    if len(arguments) >= 3 and arguments[0] in CONFIG_EDIT_COMMANDS and arguments[-2] == "in":
+        preceding = arguments[-3]
+        # A value-taking option may itself have the value "in".
+        if not preceding.startswith("--") or preceding == "--" or "=" in preceding:
+            if not arguments[-1]:
+                cli.error("'in' requires a directory")
+            target = Path(arguments[-1])
+            arguments = arguments[:-2]
+    arguments[1:1] = [f"--{name}={value}" for name, value in vars(selection).items() if value is not None]
+    parsed = cli.parse_args(arguments)
+    if parsed.command == "reset" and parsed.directory is not None:
+        if target is not None:
+            reset.error("specify the reset directory once")
+        target = parsed.directory
+    parsed.config_directory = target
+    return parsed
 
 
 def current_app():
@@ -77,7 +113,7 @@ def parse_color_setting(parts):
     command, *values = parts
     if command != "color":
         return "bg", command, " ".join(values)
-    if values and values[0] in COLOR_PREFIX:
+    if values and values[0] in COLOR_CHANNELS:
         channel, *values = values
         if len(values) > 1:
             try:
@@ -86,7 +122,13 @@ def parse_color_setting(parts):
                 state, *values = values
                 return channel, state, " ".join(values)
         return channel, None, " ".join(values)
-    return "bg", None, " ".join(values)
+    return None, None, " ".join(values)
+
+
+def require_base_color(color):
+    frames = checked_frames(color)
+    if len(frames) != 1 or frames[0][1] is not None:
+        raise ValueError("expected a single base color")
 
 
 def set_preset(directory, pattern, app, channel, color):
@@ -94,22 +136,47 @@ def set_preset(directory, pattern, app, channel, color):
     preset = getattr(module, "color_preset", None)
     if preset is None:
         raise ValueError(f"{app} has no color preset; specify a state")
-    frames = checked_frames(color)
-    if len(frames) != 1 or frames[0][1] is not None:
-        raise ValueError("a color preset requires a single base color")
-    settings = {f"{COLOR_PREFIX[channel]}{state}": value for state, value in preset(color, channel=channel).items()}
-    set_options(directory, pattern, app, settings)
+    require_base_color(color)
+    set_colors(directory, pattern, app, channel, preset(color, channel=channel))
+
+
+def home_defaults(executable):
+    text = executable.with_name("tuicolors_default.yml").read_text(encoding="utf-8")
+    base, _ = parse_yaml(text)
+    settings = base
+    for app in APPS:
+        module = importlib.import_module(f"tuicolors_apps.{app}")
+        restore = getattr(module, "restore_defaults", None)
+        if restore is not None:
+            settings = restore(settings)
+    return text if settings == base else yaml.safe_dump(settings, sort_keys=False, allow_unicode=True)
+
+
+def existing_directory(directory):
+    directory = directory.expanduser().resolve()
+    if not directory.is_dir():
+        raise ValueError(f"directory does not exist or is not a directory: {directory}")
+    return directory
+
+
+def reset_config(directory, executable):
+    path = directory / ".tuicolors"
+    with file_lock(path):
+        content = home_defaults(executable) if directory == Path.home().resolve() else ""
+        write_text(path, content)
 
 
 def main(argv=None):
     args = parse_args(argv)
-    directory = Path.cwd().resolve()
     executable = Path(__file__).resolve()
     try:
+        directory = existing_directory(args.config_directory) if args.config_directory is not None else Path.cwd().resolve()
         if args.command in (None, "run"):
             start_monitor(executable, directory)
+        elif args.command == "restart":
+            restart_monitors(executable)
         elif args.command == "color":
-            set_options(directory, args.dir, args.app, {f"{COLOR_PREFIX['bg']}{args.state}": " ".join(args.color)})
+            set_colors(directory, args.dir, args.app, "bg", {args.state: " ".join(args.color)})
         elif args.command in ("setcolors", "setcolor"):
             set_preset(directory, args.dir, args.app, "bg", " ".join(args.color))
         elif args.command == "set" and args.setting == "theme":
@@ -121,18 +188,25 @@ def main(argv=None):
         elif args.command == "set":
             channel, state, color = parse_color_setting([args.setting, *args.parts])
             app = args.app if args.app is not None else current_app()
-            if state is None:
+            if channel is None:
+                require_base_color(color)
+                set_palette(directory, args.dir, app, color)
+            elif state is None:
                 set_preset(directory, args.dir, app, channel, color)
             else:
-                set_options(directory, args.dir, app, {f"{COLOR_PREFIX[channel]}{state}": color})
+                set_colors(directory, args.dir, app, channel, {state: color})
         elif args.command == "theme":
             if args.action == "install":
-                install_theme(args.file, replace=args.replace)
+                install_theme(args.file, replace=args.replace, normalize=normalize_rules)
             elif args.action == "uninstall":
                 uninstall_theme(args.name)
             else:
                 for name in installed_themes():
                     print(name)
+        elif args.command == "describe":
+            print(describe(directory, args.fields, current_app()), end="")
+        elif args.command == "reset":
+            reset_config(directory, executable)
         elif args.command == "statefile":
             set_options(directory, args.dir, args.app, {"state-file": args.path})
         elif args.command == "allow-in-git":

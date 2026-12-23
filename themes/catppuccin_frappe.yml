@@ -3,9 +3,18 @@
 # Copyright (c) 2021 Catppuccin
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#c6d0f5'
-- font-color-completed*: '#c6d0f5'
-- font-color-error*: '#c6d0f5'
-- bg-color-completed*: '#303446'
-- bg-color-working*: '#46506e'
-- bg-color-error*: '#674b59'
+theme:
+  description: Soft and overcast, with slate-blue backgrounds, pale periwinkle text,
+    and a muted rose error color.
+  darker:
+    colors:
+      bg: '#303446'
+      font: '#c6d0f5'
+  lighter:
+    colors:
+      bg: '#46506e'
+      font: '#c6d0f5'
+status(error*):
+  colors:
+    bg: '#674b59'
+    font: '#c6d0f5'

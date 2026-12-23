@@ -3,9 +3,18 @@
 # Copyright (c) 2021 Catppuccin
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#cad3f5'
-- font-color-completed*: '#cad3f5'
-- font-color-error*: '#cad3f5'
-- bg-color-completed*: '#24273a'
-- bg-color-working*: '#3c4767'
-- bg-color-error*: '#604456'
+theme:
+  description: Quiet and cozy, with midnight indigo and dusty blue backgrounds, lavender-white
+    text, and mauve for errors.
+  darker:
+    colors:
+      bg: '#24273a'
+      font: '#cad3f5'
+  lighter:
+    colors:
+      bg: '#3c4767'
+      font: '#cad3f5'
+status(error*):
+  colors:
+    bg: '#604456'
+    font: '#cad3f5'

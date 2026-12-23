@@ -3,9 +3,18 @@
 # Copyright (c) 2021 Catppuccin
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#cdd6f4'
-- font-color-completed*: '#cdd6f4'
-- font-color-error*: '#cdd6f4'
-- bg-color-completed*: '#1e1e2e'
-- bg-color-working*: '#38425f'
-- bg-color-error*: '#5e3f53'
+theme:
+  description: Warm and restful, with deep plum and blue-gray backgrounds, pale lavender
+    text, and a dusty berry error color.
+  darker:
+    colors:
+      bg: '#1e1e2e'
+      font: '#cdd6f4'
+  lighter:
+    colors:
+      bg: '#38425f'
+      font: '#cdd6f4'
+status(error*):
+  colors:
+    bg: '#5e3f53'
+    font: '#cdd6f4'

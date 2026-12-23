@@ -8,6 +8,10 @@ from pathlib import Path
 
 import yaml
 
+DEFAULT_STATE_FILE = ".tuicolors-state"
+STATE_IGNORE_RULES = (os.fsencode(DEFAULT_STATE_FILE), os.fsencode(f"{DEFAULT_STATE_FILE}.lock"))
+CONFIG_POLICY_MARKER = b"# tuicolors allow-in-git"
+
 
 class UniqueKeys(yaml.SafeLoader):
     def __init__(self, stream):
@@ -36,7 +40,7 @@ def parse_yaml(text):
         loader.dispose()
 
 
-def read_yaml(path, *, with_node=False):
+def read_yaml(path, *, with_node=False, allow_sequence=False):
     try:
         data, node = parse_yaml(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -45,8 +49,9 @@ def read_yaml(path, *, with_node=False):
         raise ValueError(f"{path}: {exc}") from exc
     if data is None:
         data = {}
-    if not isinstance(data, dict):
-        raise ValueError(f"{path}: expected a YAML mapping")
+    if not isinstance(data, dict) and not (allow_sequence and isinstance(data, list)):
+        expected = "a YAML mapping or sequence" if allow_sequence else "a YAML mapping"
+        raise ValueError(f"{path}: expected {expected}")
     return (data, node) if with_node else data
 
 
@@ -93,21 +98,56 @@ def update_file(path, read, edit, serialize):
             write_text(path, serialize(updated))
 
 
-def update_yaml(path, edit):
-    update_file(path, read_yaml, edit, lambda doc: yaml.safe_dump(doc, sort_keys=False, allow_unicode=True))
+def update_yaml(path, edit, *, allow_sequence=False):
+    update_file(path, lambda target: read_yaml(target, allow_sequence=allow_sequence), edit,
+                lambda doc: yaml.safe_dump(doc, sort_keys=False, allow_unicode=True))
 
 
-def ignore_project_config(path, *, allow_in_git):
+def repository_root(path):
     directory = path.parent
-    repo = next((parent for parent in (directory, *directory.parents) if (parent / ".git").exists()), None)
-    if repo is None:
-        return
+    return next((parent for parent in (directory, *directory.parents) if (parent / ".git").exists()), None)
+
+
+def literal_gitignore_path(path, repo):
     relative = path.relative_to(repo).as_posix()
-    if allow_in_git and ("\n" in relative or "\r" in relative):
+    if "\n" in relative or "\r" in relative:
         raise ValueError("Git ignore rules cannot name a path containing a newline")
     escaped = "".join(f"\\{char}" if char in "\\*?[]" else char for char in relative)
-    exception = (b"# tuicolors allow-in-git", os.fsencode(f"!/{escaped}"))
-    patterns = (os.fsencode(path.name), os.fsencode(f"{path.name}.lock"))
+    stripped = escaped.rstrip(" ")
+    return os.fsencode(f"/{stripped}" + r"\ " * (len(escaped) - len(stripped)))
+
+
+def ignore_project_config(path, *, allow_in_git, home_allow_in_git):
+    repo = repository_root(path)
+    if repo is None:
+        return
+    patterns = (os.fsencode(f"{path.name}.lock"), *STATE_IGNORE_RULES)
+    if not home_allow_in_git:
+        patterns = (os.fsencode(path.name), *patterns)
+    relative = path.relative_to(repo).as_posix()
+    config_path = None
+    if allow_in_git or home_allow_in_git or ("\n" not in relative and "\r" not in relative):
+        config_path = literal_gitignore_path(path, repo)
+    config_rule = None
+    if allow_in_git:
+        config_rule = b"!" + config_path
+    elif home_allow_in_git:
+        config_rule = config_path
+    update_gitignore(repo, patterns, config_path=config_path, config_rule=config_rule)
+
+
+def ignore_project_state(path):
+    repo = repository_root(path)
+    if repo is None:
+        return
+    patterns = STATE_IGNORE_RULES
+    if path.name != DEFAULT_STATE_FILE:
+        state_rule = literal_gitignore_path(path, repo)
+        patterns = (*patterns, state_rule, state_rule + b".lock")
+    update_gitignore(repo, patterns)
+
+
+def update_gitignore(repo, patterns, *, config_path=None, config_rule=None):
     gitignore = repo / ".gitignore"
     while True:
         with gitignore.open("a+b") as stream:
@@ -117,24 +157,26 @@ def ignore_project_config(path, *, allow_in_git):
                 continue
             stream.seek(0)
             previous = stream.read()
-            updated = gitignore_rules(previous, patterns, exception, allow_in_git)
+            updated = gitignore_rules(previous, patterns, config_path=config_path, config_rule=config_rule)
             if updated != previous:
                 write_bytes(gitignore, updated)
             return
 
 
-def gitignore_rules(previous, patterns, exception, allow_in_git):
+def gitignore_rules(previous, patterns, *, config_path=None, config_rule=None):
     lines = previous.splitlines(keepends=True)
     rules = previous.splitlines()
     missing = [pattern for pattern in patterns if pattern not in rules]
-    for index, pair in enumerate(zip(rules, rules[1:])):
-        if pair == exception:
-            if allow_in_git and not missing:
-                return previous
-            del lines[index:index + 2]
-            break
-    if allow_in_git:
-        missing.extend(exception)
+    if config_path is not None:
+        own_rules = {config_path, b"!" + config_path}
+        for index, (marker, rule) in enumerate(zip(rules, rules[1:])):
+            if marker == CONFIG_POLICY_MARKER and rule in own_rules:
+                if rule == config_rule and not missing:
+                    return previous
+                del lines[index:index + 2]
+                break
+        if config_rule is not None:
+            missing.extend((CONFIG_POLICY_MARKER, config_rule))
     if missing:
         newline = b"\r\n" if b"\r\n" in previous else b"\n"
         if lines and not lines[-1].endswith(b"\n"):

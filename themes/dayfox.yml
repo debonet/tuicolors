@@ -3,9 +3,18 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#3d2b5a'
-- font-color-completed*: '#3d2b5a'
-- font-color-error*: '#3d2b5a'
-- bg-color-completed*: '#f6f2ee'
-- bg-color-working*: '#c5c9dd'
-- bg-color-error*: '#deb4b5'
+theme:
+  description: Bright and composed, with cream and pale lavender-gray backgrounds,
+    deep violet text, and a dusty rose error color.
+  darker:
+    colors:
+      bg: '#c5c9dd'
+      font: '#3d2b5a'
+  lighter:
+    colors:
+      bg: '#f6f2ee'
+      font: '#3d2b5a'
+status(error*):
+  colors:
+    bg: '#deb4b5'
+    font: '#3d2b5a'

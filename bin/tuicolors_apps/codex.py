@@ -6,13 +6,13 @@ from pathlib import Path
 import shlex
 import sys
 
-from tuicolors_config import entry_matches, ordered_rows, update_config
+from tuicolors_colors import add_color_modifiers
+from tuicolors_config import document_entry, ordered_rows, set_document_entry, status_sequence, update_config
 from tuicolors_files import update_file
 from tuicolors_state import set_state
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt", "SessionEnd")
-BLOCKED_BG = ("$bg-color-working", "$bg-color-completed")
-BLOCKED_FONT = ("$font-color-working", "$font-color-completed")
+BLOCKED = ("$status(working)", "$status(completed)")
 
 
 def in_session():
@@ -20,31 +20,55 @@ def in_session():
 
 
 def color_preset(color, *, channel="bg"):
+    blocked = [f"{status}.colors.{channel}" for status in BLOCKED]
     if channel == "font":
-        return {"working": color, "completed": f"dark {color}", "blocked": list(BLOCKED_FONT)}
+        return {"working": color, "completed": add_color_modifiers("dark", color), "blocked": blocked}
     working = f".1*{color}"
     completed = f".2*{color}"
-    return {"working": working, "completed": completed, "blocked": list(BLOCKED_BG)}
+    return {"working": working, "completed": completed, "blocked": blocked}
+
+
+def migrate_blocked_defaults(rows, default):
+    old = {channel: [f"{status}.colors.{channel}" for status in BLOCKED] for channel in ("bg", "font")}
+    combined = {"status(blocked)": {"colors": old}}
+    separate = [{"status(blocked)": {"colors": {channel: frames}}} for channel, frames in old.items()]
+    migrated = []
+    index = 0
+    while index < len(rows):
+        pair = rows[index:index + 2]
+        if rows[index] == combined:
+            migrated.append(default)
+        elif pair == separate or pair == separate[::-1]:
+            migrated.append(default)
+            index += 1
+        else:
+            migrated.append(rows[index])
+        index += 1
+    return migrated
+
+
+def add_defaults(document):
+    app_key = "app(codex)"
+    previous = document_entry(document, app_key, None)
+    rows = ordered_rows(previous if previous is not None else [])
+    default = {"status(blocked)": list(BLOCKED)}
+    defaults = migrate_blocked_defaults(rows, default)
+    if not any(status_sequence(row.get("status(blocked)")) for row in defaults):
+        defaults.insert(0, default)
+    if previous is not None:
+        return document if defaults == rows else set_document_entry(document, app_key, defaults)
+    if isinstance(document, dict):
+        return {app_key: defaults, **document}
+    return [{app_key: defaults}, *document]
 
 
 def install_defaults():
-    app_key = "app(codex)"
+    update_config(Path.home().resolve(), add_defaults)
 
-    def edit(document):
-        rows = ordered_rows(document.get(app_key, []))
-        missing = [
-            {key: list(colors)}
-            for key, colors in (("bg-color-blocked", BLOCKED_BG), ("font-color-blocked", BLOCKED_FONT))
-            if not any(entry_matches(row, key) for row in rows)
-        ]
-        if not missing:
-            return document
-        defaults = [*missing, *rows]
-        if app_key in document:
-            return {**document, app_key: defaults}
-        return {app_key: defaults, **document}
 
-    update_config(Path.home().resolve(), edit)
+def hooks_path(home=None):
+    directory = home if home is not None else Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    return (directory / "hooks.json").resolve()
 
 
 def read_hooks(path):
@@ -68,9 +92,16 @@ def owned(entry):
     )
 
 
+def restore_defaults(document):
+    hooks = read_hooks(hooks_path()).get("hooks", {})
+    if any(owned(entry) for event in EVENTS for group in hooks.get(event, ())
+           for entry in group.get("hooks", ())):
+        return add_defaults(document)
+    return document
+
+
 def configure(executable, *, install, home=None):
-    directory = home if home is not None else Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-    path = (directory / "hooks.json").resolve()
+    path = hooks_path(home)
     if not install and not path.exists():
         return
     binary = os.environ.get("TUICOLORS_EXECUTABLE", str(executable))

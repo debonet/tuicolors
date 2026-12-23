@@ -10,6 +10,9 @@ tuicolors set theme catppuccin_mocha
 To register only this file manually, run `tuicolors theme install
 themes/catppuccin_mocha.yml` from the repository root.
 
+The bundled fallback palette is [default.yml](default.yml). A checkout
+installation stores it at `~/.local/share/tuicolors/themes/default.yml`.
+
 Add `--app codex` to apply the theme to Codex, or `--dir .` to limit the change
 to the current directory.
 
@@ -22,12 +25,12 @@ to the current directory.
 | One Half | `one_half_dark` | `one_half_light` |
 | Rosé Pine | `rose_pine`, `rose_pine_moon` | `rose_pine_dawn` |
 
-Each theme uses the source palette's background for `completed*`. Working
-blends in 24% of ANSI color 4, and error blends in 30% of ANSI color 1.
-The patterns also cover shell states such as `working-ls`. The themes
-inherit app-specific blocked colors. With the Codex defaults, blocked
-alternates between the theme's working and completed backgrounds and
-foregrounds. The source foreground is used where it meets 4.5:1 contrast.
+Each theme pairs the source background with a 24% blend of ANSI color 4
+and labels the pair `theme.lighter` and `theme.darker` by background
+luminance. Your status selectors decide which variant to use for working and completed. Error still
+uses a 30% blend of ANSI color 1. The themes inherit app-specific blocked
+colors. With the Codex defaults, blocked alternates between the active
+working and completed colors for both channels.
 
 The source palettes are the iTerm2 exports at revision `7f9d673`. The
 collection's license index identifies the selected palettes as MIT-licensed.

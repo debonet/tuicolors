@@ -3,9 +3,18 @@
 # Copyright (c) 2021 James Simpson
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#cdcecf'
-- font-color-completed*: '#cdcecf'
-- font-color-error*: '#cdcecf'
-- bg-color-completed*: '#192330'
-- bg-color-working*: '#2e4058'
-- bg-color-error*: '#4e3042'
+theme:
+  description: A quiet night palette of dark navy and steel blue, with soft gray text
+    and a subdued berry error color.
+  darker:
+    colors:
+      bg: '#192330'
+      font: '#cdcecf'
+  lighter:
+    colors:
+      bg: '#2e4058'
+      font: '#cdcecf'
+status(error*):
+  colors:
+    bg: '#4e3042'
+    font: '#cdcecf'

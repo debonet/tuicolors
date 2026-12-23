@@ -3,9 +3,18 @@
 # Copyright (c) 2020 Primer
 # SPDX-License-Identifier: MIT
 # See LICENSE in the tuicolors theme catalog.
-- font-color-working*: '#1f2328'
-- font-color-completed*: '#1f2328'
-- font-color-error*: '#1f2328'
-- bg-color-completed*: '#ffffff'
-- bg-color-working*: '#c4dbf6'
-- bg-color-error*: '#f1bdc0'
+theme:
+  description: Clean and airy, with white and pale blue backgrounds, charcoal text,
+    and a soft red error color.
+  darker:
+    colors:
+      bg: '#c4dbf6'
+      font: '#1f2328'
+  lighter:
+    colors:
+      bg: '#ffffff'
+      font: '#1f2328'
+status(error*):
+  colors:
+    bg: '#f1bdc0'
+    font: '#1f2328'
