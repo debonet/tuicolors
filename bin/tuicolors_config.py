@@ -414,6 +414,52 @@ def set_options(directory, directory_glob, app_glob, overrides):
     update_config(directory, edit)
 
 
+def assign_field(mapping, path, value):
+    if not isinstance(mapping, dict):
+        raise ValueError("cannot assign a nested field beneath a non-mapping value")
+    key, *children = path
+    if children:
+        value = assign_field(mapping.get(key, {}), children, value)
+    return {**mapping, key: value}
+
+
+def set_variable(directory, directory_glob, app_glob, field, value):
+    if Path(directory_glob).is_absolute() or not directory_glob or app_glob == "":
+        raise ValueError("provide a relative directory pattern and a non-empty app pattern")
+    key, *path = re.split(r"\.(?![^()]*\))", field)
+    if not all(part and not any(char.isspace() for char in part)
+               for part in (key, *path)):
+        raise ValueError("provide a non-empty variable name or dot-separated field")
+    selector = scope_selector(key)
+    if selector is not None and selector[0] != "status":
+        raise ValueError("select directory and application scope with --dir and --app")
+    if key == "allow-in-git":
+        if path or app_glob is not None or directory_glob != "*" or not isinstance(value, bool):
+            raise ValueError("allow-in-git takes a boolean for the whole configuration")
+        set_allow_in_git(directory, value)
+        return
+
+    def edit_field(body):
+        if not path:
+            return edit_tail_section(body, key, lambda _: value)
+        rows = ordered_rows(body)
+        last_matches = bool(rows and entry_matches(rows[-1], key))
+        merges_fields = selector is not None or key in {"theme", "colorset", "colors"}
+        if last_matches and isinstance(rows[-1][key], dict):
+            return edit_tail_section(body, key, lambda previous: assign_field(previous, path, value))
+        previous = {} if merges_fields else document_entry(body, key, {})
+        return [*rows, {key: assign_field(previous, path, value)}]
+
+    def edit_scope(body):
+        return edit_field(body) if app_glob is None else edit_tail_section(
+            body, f"app({app_glob})", edit_field
+        )
+
+    update_config(directory, lambda document: edit_tail_section(
+        document, f"directory({directory_glob})", edit_scope
+    ))
+
+
 def set_theme(directory, directory_glob, app_glob, name):
     if name == "random":
         candidates = installed_themes()

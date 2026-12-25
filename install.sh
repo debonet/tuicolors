@@ -6,11 +6,13 @@ share_dir="$HOME/.local/share/tuicolors"
 app_dir="$share_dir/app"
 venv_dir="$share_dir/venv"
 bin_dir="$HOME/.local/bin"
+man_dir="$HOME/.local/share/man"
 mode=${1:-}
 
 case "$mode" in
     "")
         install -d -m 755 "$app_dir/bin" "$bin_dir" "$share_dir/themes"
+        install -d -m 755 "$man_dir/man1" "$man_dir/man5"
         ;;
     --npm)
         app_dir="$project_dir"
@@ -30,6 +32,8 @@ if [ -z "$mode" ]; then
     cp "$project_dir/themes/LICENSE" "$app_dir/themes-LICENSE"
     cp "$project_dir/themes/default.yml" "$share_dir/themes/default.yml"
     rm -f "$app_dir/bin/tuicolors_default_palette.yml"
+    install -m 644 "$project_dir/man/man1/tuicolors.1" "$man_dir/man1/tuicolors.1"
+    install -m 644 "$project_dir/man/man5/tuicolors.5" "$man_dir/man5/tuicolors.5"
 
     cat > "$bin_dir/tuicolors" <<EOF
 #!/bin/sh

@@ -1,0 +1,218 @@
+.Dd December 24, 2026
+.Dt TUICOLORS 1
+.Os
+.Sh NAME
+.Nm tuicolors ,
+.Nm tuicolor
+.Nd show shell and application states with terminal colors
+.Sh SYNOPSIS
+.Nm
+.Op Ar command Op Ar arguments
+.Nm
+.Fl Fl help
+.Nm
+.Ar command
+.Fl Fl help
+.Sh DESCRIPTION
+.Nm
+uses the background and foreground of Ghostty on macOS to show the
+state of the shell and applications.
+It runs one detached monitor per terminal.
+The
+.Nm tuicolor
+command is an alias.
+.Sh COMMANDS
+.Bl -tag -width Ds
+.It Cm run
+Start the monitor for this terminal and return.
+Invoking
+.Nm
+without a command does the same.
+.It Cm restart
+Restart running monitors on their existing terminals using the current
+installation.
+.It Xo
+.Cm set
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar app
+.Cm color Ar color
+.Xc
+Build an inline palette with darker and lighter backgrounds and
+contrasting foregrounds.
+The existing status rules select the palette variants.
+.Cm set colors
+accepts all the same forms as
+.Cm set color .
+.It Xo
+.Cm set
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar app
+.Cm color Cm bg Ns | Ns Cm font
+.Op Ar status
+.Ar color
+.Xc
+Set a single color channel.
+With a status, set that status's color.
+With only a base color, apply the app's preset for that channel.
+.It Xo
+.Cm set
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar app
+.Ar status color
+.Xc
+Set the background for a built-in state, shell command state, or state glob.
+For a custom state use
+.Cm set color bg Ar status color .
+.It Xo
+.Cm set
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar glob
+.Cm theme Ar name
+.Xc
+Apply a theme in the selected scope.
+With
+.Fl Fl app ,
+replace the selected app section.
+Otherwise, remove earlier includes in equivalent directory scopes.
+Append the new theme include.
+The value
+.Cm random
+chooses an installed theme and prints the name it saved.
+.It Xo
+.Cm set
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar glob
+.Ar var value
+.Xc
+Assign a named value or edit a dot-separated configuration field.
+Values use YAML syntax.
+Quote hex colors and YAML collections in the shell.
+A theme field assignment preserves the other theme fields.
+.It Xo
+.Cm color
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar glob
+.Op Fl Fl state Ar glob
+.Ar color
+.Xc
+Set a background rule.
+All three selectors default to
+.Sq * .
+.It Xo
+.Cm statefile
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar glob
+.Ar path
+.Xc
+Assign a state file to the selected directory and app patterns.
+Both selectors default to
+.Sq * .
+The path is relative to the app's working directory.
+.It Xo
+.Cm state
+.Op Fl Fl app Ar app
+.Op Fl Fl session Ar id
+.Ar status
+.Xc
+Set the state for an app session.
+The app and session ID default to the parent process's command name and PID.
+Use
+.Fl Fl clear
+in place of the status to remove the session entry.
+.It Cm install Ar app
+Install the
+.Cm zsh
+or
+.Cm codex
+integration.
+The zsh integration starts the monitor in new interactive Ghostty shells
+and reports command starts and outcomes.
+The Codex integration registers app lifecycle hooks and adds a default
+blocked color rule.
+.It Cm uninstall Ar app
+Remove the selected app integration.
+.It Xo
+.Cm theme install
+.Op Fl Fl replace
+.Ar file
+.Xc
+Install a YAML theme under the name derived from the file's stem.
+Use
+.Fl Fl replace
+to replace an existing theme.
+.It Cm theme list
+List installed theme names.
+.It Cm theme uninstall Ar name
+Remove the installed theme.
+Existing references stay in the configuration.
+.It Cm describe Oo Ar field ... Oc
+Print the combined configuration when no fields are given.
+Fields may start with dot-separated
+.Ql dir(PATH) ,
+.Ql app(PATTERN) ,
+and
+.Ql status(PATTERN)
+selectors.
+Omitted selectors use the current directory, app, and session status.
+.It Cm describe themes
+List installed themes and the bundled default with their descriptions.
+.It Cm describe theme Op Ar name
+Show the effective palette or, with a name, show that theme's
+description and YAML settings.
+.It Cm reset Op Ar directory
+Restore the bundled home configuration and installed integration defaults
+when the target is the home directory.
+For other directories, empty the selected configuration file.
+The current directory is the default.
+Installed themes, hooks, and state files stay in place.
+.It Cm allow-in-git Op Cm true Ns | Ns Cm false
+Set whether Git may track the selected configuration.
+The omitted value is
+.Cm true .
+.El
+.Sh EDIT TARGETS
+Configuration edits use the current directory unless the command ends in
+.Cm in Ar directory .
+This form is available for
+.Cm set ,
+.Cm color ,
+.Cm statefile ,
+.Cm reset ,
+and
+.Cm allow-in-git .
+.Pp
+.Fl Fl dir
+matches relative to the configuration file being edited.
+It defaults to
+.Sq * ,
+which includes descendants.
+Use
+.Sq \&.
+for the selected directory only.
+On commands that accept them,
+.Fl Fl app
+and
+.Fl Fl dir
+may appear anywhere before
+.Fl Fl .
+Color edits through
+.Cm set
+default to Codex in a Codex session and to zsh otherwise.
+Theme selection and variable assignments
+without
+.Fl Fl app
+apply at directory scope.
+.Sh EXIT STATUS
+.Ex -std
+.Sh EXAMPLES
+.Bd -literal -offset indent
+tuicolors set --app codex colors blue
+tuicolors set --app codex color bg blue
+tuicolors set theme.lighter.colors.bg '#123456'
+tuicolors color --state 'working-telnet' green
+tuicolors set theme random in ~/
+tuicolors describe 'app(codex).status(*).colors.bg'
+tuicolors theme install --help
+.Ed
+.Sh SEE ALSO
+.Xr tuicolors 5

@@ -1,0 +1,189 @@
+.Dd December 24, 2026
+.Dt TUICOLORS 5
+.Os
+.Sh NAME
+.Nm tuicolors
+.Nd configuration, themes, and state files for tuicolors
+.Sh DESCRIPTION
+Configuration files are UTF-8 YAML named
+.Pa .tuicolors .
+.Nm
+reads
+.Pa ~/.tuicolors
+first, then configuration files from the filesystem root down to the
+working directory.
+An omitted setting retains its inherited value.
+When no configuration applies, the monitor leaves terminal colors alone.
+.Pp
+Within a file, more specific top-level directory patterns take
+precedence over broader patterns.
+Within an ordered scope, the last matching rule wins for each color
+channel.
+Place catchalls before exceptions.
+.Sh RULES
+Use an ordered YAML mapping or a sequence of one-key mappings.
+Use the sequence form to repeat a key such as
+.Ic include .
+Directory and app scopes may appear at the top level or inside one another.
+Every enclosing selector must match.
+.Bl -tag -width Ds
+.It Ic directory Ns Pq Ar pattern
+Match the working directory relative to this configuration file.
+.Ic dir Ns Pq Ar pattern
+is an alias.
+Use
+.Sq \&.
+for the directory containing the configuration file and
+.Sq *
+for that directory and its descendants.
+.It Ic app Ns Pq Ar pattern
+Match an app name using a shell glob.
+.It Ic status Ns Pq Ar pattern
+Match a state name using a shell glob.
+.It Ic colors
+Set the
+.Ic bg
+and
+.Ic font
+color channels independently.
+Outside a status scope this applies to every status in the containing
+scope.
+.It Ic include
+Insert an installed theme by name or include a YAML file by path
+relative to the file containing the include.
+Included rules apply in place, in the scope of the include.
+.It Ic theme
+Define named palette variants such as
+.Ic darker
+and
+.Ic lighter .
+Each variant may define a
+.Ic colors
+mapping.
+An optional
+.Ic description
+provides human-readable text.
+.It Ic state-file
+Choose a state file relative to the app's working directory.
+The default is
+.Pa .tuicolors-state .
+.It Ic allow-in-git
+Choose whether Git can track the configuration.
+The top-level setting in
+.Pa ~/.tuicolors
+sets the default, which is false when omitted.
+An individual config can override it.
+Tuicolors adds state files and their locks to the nearest repository's
+ignore rules when it writes them.
+.El
+.Sh COLOR EXPRESSIONS
+Use a named color, a six-digit hexadecimal color such as
+.Ql #050505 ,
+a decimal RGB tuple such as
+.Ql (12,23,45) ,
+or
+.Ic default
+for the terminal's configured color.
+Quote hexadecimal colors in YAML and shell commands.
+Named colors ignore case and non-alphanumeric separators.
+.Pp
+Prefix a color with an explicit multiplier such as
+.Ql 0.8 * blue ,
+or use
+.Ic dark
+and
+.Ic light
+for factors of 0.8 and 1.2.
+Catalog names take precedence when an expression also names a color.
+For example,
+.Ql dark blue
+uses the catalog entry.
+.Pp
+.Ic opposite_hue
+adds half a turn to the HSV hue,
+.Ic opposite_saturation
+inverts saturation, and
+.Ic opposite_brightness
+inverts value.
+.Ic contrast
+returns white below the relative luminance of
+.Ql #808080
+and black at or above it.
+.Pp
+A comma-separated expression or YAML sequence can repeat a series of
+colors.
+After each color, an optional duration in milliseconds overrides the
+500 ms default.
+Use a YAML sequence or give a frame duration to disambiguate a
+comma-separated expression that also matches a named color.
+.Pp
+An ordinary key can store a YAML value.
+To assign a named value or change one field from the shell, use
+.Cm tuicolors set Ar var value .
+Use
+.Ql $name
+to reference that value, or
+.Ql $status(working).colors.bg
+to reference another status's color.
+References resolve after the cascade and theme expansion.
+A status may reference an entire palette variant such as
+.Ql $theme.darker ,
+or sequence both channels through a list of
+.Ql $status(...)
+references.
+.Sh STATE FILES
+Session states use a separate YAML file.
+Each entry records an app, an app-specific session ID, and a state string.
+For example
+.Bd -literal -offset indent
+states:
+- zsh:
+  - '4021': working-telnet
+- codex:
+  - example-session: working
+.Ed
+.Pp
+Use
+.Cm tuicolors state
+to update entries.
+The built-in zsh integration reports
+.Ic working- Ns Ar command ,
+.Ic completed- Ns Ar command ,
+and
+.Ic error- Ns Ar command .
+A status rule can give an app-specific state any valid color expression.
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.tuicolors
+User configuration.
+.It Pa .tuicolors
+Project and directory configuration.
+.It Pa .tuicolors-state
+Default session state file.
+.It Pa $XDG_CONFIG_HOME/tuicolors/themes
+Installed themes.
+When
+.Ev XDG_CONFIG_HOME
+is unset, the directory is
+.Pa ~/.config/tuicolors/themes .
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+- include: default
+- status(working): $theme.darker
+- status(completed): $theme.lighter
+- app(codex):
+  - status(blocked): [$status(working), $status(completed)]
+- app(zsh):
+  - status(working-telnet):
+      colors:
+        bg: green
+.Ed
+.Pp
+This assignment overrides the lighter background and preserves the other
+theme fields.
+.Bd -literal -offset indent
+tuicolors set theme.lighter.colors.bg '#123456'
+.Ed
+.Sh SEE ALSO
+.Xr tuicolors 1

@@ -12,7 +12,10 @@ import yaml
 
 import tuicolors_apps
 from tuicolors_colors import COLOR_CHANNELS, checked_frames, parse_pattern
-from tuicolors_config import normalize_rules, set_allow_in_git, set_colors, set_options, set_palette, set_theme
+from tuicolors_config import (
+    GLOB_TOKENS, normalize_rules, set_allow_in_git, set_colors, set_options,
+    set_palette, set_theme, set_variable,
+)
 from tuicolors_describe import describe
 from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
@@ -20,67 +23,189 @@ from tuicolors_state import process_app, set_state
 from tuicolors_themes import install_theme, installed_themes, uninstall_theme
 
 APPS = tuple(sorted(item.name for item in iter_modules(tuicolors_apps.__path__)))
-CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "reset", "set", "setcolor", "setcolors", "statefile"}
-CONFIG_TARGET_HELP = "Append 'in DIRECTORY' to edit that directory's .tuicolors."
+CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "reset", "set", "statefile"}
+COLOR_SETTINGS = {"color", "colors"}
+BUILTIN_STATES = {"active", "blocked", "completed", "error", "working"}
+CONFIG_TARGET_HELP = (
+    "Edit the current directory's .tuicolors by default. "
+    "Append 'in DIRECTORY' to edit another existing directory's .tuicolors."
+)
+DIRECTORY_PATTERN_HELP = (
+    "directory glob relative to the configuration file (default: %(default)s)"
+)
+
+
+def add_command(subparsers, name, summary, **options):
+    return subparsers.add_parser(
+        name, help=summary, description=summary, **options
+    )
 
 
 def parse_args(argv):
-    cli = argparse.ArgumentParser(prog="tuicolors")
-    sub = cli.add_subparsers(dest="command")
-    sub.add_parser("run", help="start the monitor in this terminal")
-    sub.add_parser("restart", help="restart every running terminal monitor with this installation")
-    for name, option in (("color", "color"), ("statefile", "path")):
-        command = sub.add_parser(name, epilog=CONFIG_TARGET_HELP)
-        command.add_argument("--dir", default="*")
-        command.add_argument("--app", default="*")
+    cli = argparse.ArgumentParser(
+        prog="tuicolors",
+        description=(
+            "Show shell and application states with terminal colors in "
+            "Ghostty on macOS. With no command, start the terminal monitor."
+        ),
+        epilog=(
+            "The tuicolor alias accepts the same commands. "
+            "See 'man 1 tuicolors' for commands and "
+            "'man 5 tuicolors' for configuration."
+        ),
+    )
+    sub = cli.add_subparsers(dest="command", metavar="COMMAND")
+    add_command(sub, "run", "Start the monitor in this terminal.")
+    add_command(
+        sub, "restart", "Restart every running monitor with this installation."
+    )
+
+    for name, summary in (
+        ("color", "Set a background color rule."),
+        ("statefile", "Set the file used to store session states."),
+    ):
+        command = add_command(sub, name, summary, epilog=CONFIG_TARGET_HELP)
+        command.add_argument(
+            "--dir", default="*", metavar="GLOB", help=DIRECTORY_PATTERN_HELP
+        )
+        command.add_argument(
+            "--app", default="*", metavar="GLOB",
+            help="application name glob (default: %(default)s)",
+        )
         if name == "color":
-            command.add_argument("--state", default="*")
-            command.add_argument(option, nargs="+")
+            command.add_argument(
+                "--state", default="*", metavar="GLOB",
+                help="state name glob (default: %(default)s)",
+            )
+            command.add_argument(
+                "color", nargs="+", metavar="COLOR",
+                help="color expression or animation, such as 'blue, 500, red'",
+            )
         else:
-            command.add_argument(option)
-    state = sub.add_parser("state", help="set a session state")
-    state.add_argument("--app")
-    state.add_argument("--session")
-    state.add_argument("--clear", action="store_true")
-    state.add_argument("state", nargs="?")
-    preset = sub.add_parser("setcolors", aliases=["setcolor"], help="apply an app's color preset to a directory pattern",
-                            epilog=CONFIG_TARGET_HELP)
-    preset.add_argument("--dir", default="*")
-    preset.add_argument("app", choices=APPS)
-    preset.add_argument("color", nargs="+")
-    setting = sub.add_parser("set", help="set a color or apply a theme", epilog=CONFIG_TARGET_HELP)
-    setting.add_argument("--app")
-    setting.add_argument("--dir", default="*")
-    setting.add_argument("setting", metavar="color|theme|STATE")
-    setting.add_argument("parts", nargs="+")
-    themes = sub.add_parser("theme", help="manage installed themes").add_subparsers(dest="action", required=True)
-    install = themes.add_parser("install")
-    install.add_argument("--replace", action="store_true")
-    install.add_argument("file", type=Path)
-    themes.add_parser("list")
-    themes.add_parser("uninstall").add_argument("name")
-    inspection = sub.add_parser("describe", help="show effective settings or an installed theme")
-    inspection.add_argument("fields", nargs="*", metavar="FIELD")
-    reset = sub.add_parser("reset", help="restore home defaults or empty a directory config",
-                           epilog=CONFIG_TARGET_HELP)
-    reset.add_argument("directory", nargs="?", type=Path, metavar="DIRECTORY")
-    sharing = sub.add_parser("allow-in-git", help="allow Git to track a directory's color settings",
-                             epilog=CONFIG_TARGET_HELP)
-    sharing.add_argument("value", nargs="?", choices=("true", "false"), default="true")
-    for command in ("install", "uninstall"):
-        sub.add_parser(command, help=f"{command} an application integration").add_argument("app", choices=APPS)
-    sub.add_parser("hook", help=argparse.SUPPRESS).add_argument("app", nargs="?", default="codex", choices=APPS)
-    monitor = sub.add_parser("_monitor", help=argparse.SUPPRESS)
-    monitor.add_argument("fd", type=int)
-    monitor.add_argument("lock", type=int)
-    monitor.add_argument("directory", type=Path)
-    monitor.add_argument("context", type=Path)
+            command.add_argument(
+                "path", metavar="PATH",
+                help="state file relative to the app's working directory",
+            )
+
+    state = add_command(
+        sub, "state", "Report or clear a session state.",
+        usage="%(prog)s [--app APP] [--session ID] (STATE | --clear)",
+    )
+    state.add_argument("--app", help="application name (default: parent command)")
+    state.add_argument(
+        "--session", metavar="ID", help="session ID (default: parent PID)"
+    )
+    state.add_argument(
+        "--clear", action="store_true", help="remove the session's stored state"
+    )
+    state.add_argument("state", nargs="?", metavar="STATE", help="state to report")
+
+    setting = add_command(
+        sub, "set", "Set a color, theme, or configuration value.",
+        usage=(
+            "%(prog)s [--app APP] [--dir GLOB] SETTING [in DIRECTORY]\n"
+            "       SETTING can be any of:\n"
+            "         color COLOR                  build a palette\n"
+            "         color bg|font [STATE] COLOR  set a rule or channel preset\n"
+            "         STATE COLOR                  set a built-in, shell, or glob state\n"
+            "         theme NAME                   use a named or 'random' theme\n"
+            "         VAR VALUE                    assign a named or dot-separated field"
+        ),
+        epilog=(
+            "Use 'set colors' as an alias for 'set color'. Values use YAML "
+            "syntax. For example, tuicolors set theme.lighter.colors.bg '#123456'. "
+            + CONFIG_TARGET_HELP
+        ),
+    )
+    setting.add_argument(
+        "--app",
+        help=(
+            "application name or glob. By default, colors use codex in a "
+            "Codex session and zsh otherwise. Themes and values use directory scope."
+        ),
+    )
+    setting.add_argument(
+        "--dir", default="*", metavar="GLOB", help=DIRECTORY_PATTERN_HELP
+    )
+    setting.add_argument("setting", help=argparse.SUPPRESS)
+    setting.add_argument("parts", nargs="+", help=argparse.SUPPRESS)
+
+    themes = add_command(sub, "theme", "Manage installed themes.").add_subparsers(
+        dest="action", required=True
+    )
+    install = add_command(themes, "install", "Install a theme from a YAML file.")
+    install.add_argument(
+        "--replace", action="store_true", help="replace a theme of the same name"
+    )
+    install.add_argument(
+        "file", type=Path, metavar="FILE",
+        help="theme file whose stem supplies the name",
+    )
+    add_command(themes, "list", "List installed themes.")
+    uninstall = add_command(themes, "uninstall", "Remove an installed theme.")
+    uninstall.add_argument("name", metavar="NAME", help="installed theme name")
+
+    inspection = add_command(
+        sub, "describe", "Show effective settings or inspect themes.",
+        usage=(
+            "%(prog)s [FIELD ...]\n"
+            "       %(prog)s themes\n"
+            "       %(prog)s theme [NAME]"
+        ),
+        epilog=(
+            "With no fields, show the merged settings. Use 'themes' to list "
+            "themes with descriptions or 'theme [NAME]' to inspect the active "
+            "palette or a named theme."
+        ),
+    )
+    inspection.add_argument(
+        "fields", nargs="*", metavar="FIELD",
+        help=(
+            "setting or scoped field, such as "
+            "'app(codex).status(working).colors.bg'"
+        ),
+    )
+
+    reset = add_command(
+        sub, "reset", "Restore home defaults or empty a directory config.",
+        usage="%(prog)s [DIRECTORY | in DIRECTORY]", epilog=CONFIG_TARGET_HELP,
+    )
+    reset.add_argument(
+        "directory", nargs="?", type=Path, metavar="DIRECTORY",
+        help="directory to reset (default: current directory)",
+    )
+    sharing = add_command(
+        sub, "allow-in-git", "Set whether Git may track the color settings.",
+        epilog=CONFIG_TARGET_HELP,
+    )
+    sharing.add_argument(
+        "value", nargs="?", choices=("true", "false"), default="true",
+        help="permit or prevent tracking (default: %(default)s)",
+    )
+    for name, summary in (
+        ("install", "Install an application integration."),
+        ("uninstall", "Remove an application integration."),
+    ):
+        integration = add_command(sub, name, summary)
+        integration.add_argument(
+            "app", choices=APPS, help="application integration"
+        )
+
     arguments = sys.argv[1:] if argv is None else list(argv)
     # Pull out scope options before parsing a multiword color or target directory.
     selectors = argparse.ArgumentParser(prog=cli.prog, usage=argparse.SUPPRESS, add_help=False)
     selectors.add_argument("--app")
     selectors.add_argument("--dir")
     selection, arguments = selectors.parse_known_args(arguments)
+    if arguments[:1] == ["hook"]:
+        hook = sub.add_parser("hook")
+        hook.add_argument("app", nargs="?", default="codex", choices=APPS)
+    elif arguments[:1] == ["_monitor"]:
+        monitor = sub.add_parser("_monitor")
+        monitor.add_argument("fd", type=int)
+        monitor.add_argument("lock", type=int)
+        monitor.add_argument("directory", type=Path)
+        monitor.add_argument("context", type=Path)
     target = None
     if len(arguments) >= 3 and arguments[0] in CONFIG_EDIT_COMMANDS and arguments[-2] == "in":
         preceding = arguments[-3]
@@ -111,7 +236,7 @@ def current_app():
 
 def parse_color_setting(parts):
     command, *values = parts
-    if command != "color":
+    if command not in COLOR_SETTINGS:
         return "bg", command, " ".join(values)
     if values and values[0] in COLOR_CHANNELS:
         channel, *values = values
@@ -123,6 +248,25 @@ def parse_color_setting(parts):
                 return channel, state, " ".join(values)
         return channel, None, " ".join(values)
     return None, None, " ".join(values)
+
+
+def state_shorthand(name):
+    return (
+        name in BUILTIN_STATES
+        or name.startswith(("working-", "completed-", "error-"))
+        or ("(" not in name and GLOB_TOKENS.search(name) is not None)
+    )
+
+
+def parse_variable_value(parts):
+    value = " ".join(parts)
+    if value.lstrip().startswith("#") or not value:
+        return value
+    try:
+        parsed, _ = parse_yaml(value)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"invalid YAML value: {exc}") from exc
+    return parsed
 
 
 def require_base_color(color):
@@ -177,15 +321,15 @@ def main(argv=None):
             restart_monitors(executable)
         elif args.command == "color":
             set_colors(directory, args.dir, args.app, "bg", {args.state: " ".join(args.color)})
-        elif args.command in ("setcolors", "setcolor"):
-            set_preset(directory, args.dir, args.app, "bg", " ".join(args.color))
         elif args.command == "set" and args.setting == "theme":
             if len(args.parts) != 1:
                 raise ValueError("provide one theme name")
             name = set_theme(directory, args.dir, args.app, args.parts[0])
             if args.parts[0] == "random":
                 print(name)
-        elif args.command == "set":
+        elif args.command == "set" and (
+            args.setting in COLOR_SETTINGS or state_shorthand(args.setting)
+        ):
             channel, state, color = parse_color_setting([args.setting, *args.parts])
             app = args.app if args.app is not None else current_app()
             if channel is None:
@@ -195,6 +339,9 @@ def main(argv=None):
                 set_preset(directory, args.dir, app, channel, color)
             else:
                 set_colors(directory, args.dir, app, channel, {state: color})
+        elif args.command == "set":
+            set_variable(directory, args.dir, args.app, args.setting,
+                         parse_variable_value(args.parts))
         elif args.command == "theme":
             if args.action == "install":
                 install_theme(args.file, replace=args.replace, normalize=normalize_rules)

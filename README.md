@@ -69,15 +69,21 @@ integration. Open a new shell after uninstalling the zsh startup entry.
 
 ## Command reference
 
+Run `tuicolors --help` to list commands, `tuicolors set --help` for syntax,
+or `tuicolors theme install --help` for nested commands. Both installers
+provide `man 1 tuicolors` for the CLI and `man 5 tuicolors` for configuration.
+If your manual search path omits `~/.local/share/man` after a checkout
+install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
+
 | Command | Effect |
 | --- | --- |
 | `tuicolors [run]` | Starts the monitor in the current terminal. |
 | `tuicolors restart` | Restarts the running monitors on their existing terminals using this installation. |
 | `tuicolors set [--dir GLOB] [--app APP] color COLOR` | Builds an inline palette for both channels from one base color. |
 | `tuicolors set [--dir GLOB] [--app APP] color bg\|font COLOR` | Applies an app's preset for one channel. |
-| `tuicolors set [--dir GLOB] [--app APP] STATE COLOR` | Sets one background rule. |
+| `tuicolors set [--dir GLOB] [--app APP] STATE COLOR` | Sets a background for a built-in state, shell command state, or state glob. |
 | `tuicolors set [--dir GLOB] [--app APP] color bg\|font STATE COLOR` | Sets one rule for the chosen channel. |
-| `tuicolors setcolors [--dir GLOB] APP COLOR` | Applies a named app's background preset. `setcolor` is an alias. |
+| `tuicolors set [--dir GLOB] [--app GLOB] VAR VALUE` | Writes a named value or a dot-separated configuration field. |
 | `tuicolors color [--dir GLOB] [--app GLOB] [--state GLOB] COLOR` | Sets a background rule. All selectors default to `*`. |
 | `tuicolors statefile [--dir GLOB] [--app GLOB] PATH` | Sets the relative state file for matching apps and directories. Both selectors default to `*`. |
 | `tuicolors state [--app APP] [--session ID] STATE` | Reports a state for one session. Replace `STATE` with `--clear` to remove it. |
@@ -93,7 +99,7 @@ integration. Open a new shell after uninstalling the zsh startup entry.
 | `tuicolors allow-in-git [true\|false]` | Sets whether Git can track the selected config. The default argument is `true`. |
 
 Config edits default to the current directory. Append `in DIRECTORY` to
-`set`, `setcolors`, `color`, `statefile`, or `allow-in-git` to edit that
+`set`, `color`, `statefile`, `reset`, or `allow-in-git` to edit that
 directory's `.tuicolors`. Quote paths with spaces. A `--dir` pattern
 matches relative to the configuration file you're editing.
 Place `--app` and `--dir` anywhere before the `--` option terminator
@@ -105,8 +111,6 @@ tuicolors set color blue in ~/ --app '*' --dir 'projects/*'
 tuicolors set theme random in ~/
 tuicolors color --dir . --app codex --state working 'dark blue' in "../Other Project"
 ```
-
-Run `tuicolors COMMAND --help` for command options.
 
 Use `tuicolors reset in ~/` or `tuicolors reset ~/` to rebuild your home
 config from the bundled template and restore defaults from installed app integrations. A reset in
@@ -171,16 +175,18 @@ Use a mapping for unique directives or a sequence of one-key entries when
 repeating a directive such as `include`. Put a space after the colon before
 a YAML value. Saved color rules use the structured form shown above.
 
-Use `set color COLOR` to build an inline palette for both channels. It
+Use `set color COLOR` or `set colors COLOR` to build an inline palette for both channels. It
 defines the darker and lighter backgrounds as `dark COLOR` and
 `light COLOR` and uses `contrast` on each background for the text.
 Existing status rules select the palette variants. Specify `bg` or `font`
-to apply the app's preset for one channel, or specify a status to set one
-background rule. The command selects Codex in a Codex session and zsh in
-the shell. Use `--app` to choose explicitly.
+to apply the app's preset for one channel. Use `set color bg STATE COLOR`
+for any custom state. Built-in states, shell command states, and state globs
+also accept `set STATE COLOR`. The color commands select Codex in a Codex
+session and zsh in the shell. Use `--app` to choose explicitly.
+`set colors` accepts all the same forms as `set color`.
 
 ```sh
-tuicolor set color blue
+tuicolor set colors blue
 tuicolor set color bg blue
 tuicolor set color font white
 tuicolor set working dark blue
@@ -188,7 +194,7 @@ tuicolor set color bg completed black
 tuicolor set color font working yellow
 ```
 
-The `color` and `setcolors` commands also write background rules.
+The `color` command writes background rules for directory, app, and state globs.
 
 ```sh
 tuicolors color --app codex --state blocked 'dark red, 800, dark dark gray'
@@ -214,14 +220,14 @@ it in their own configuration. Use `--dir .` to scope it to the current
 directory.
 
 ```sh
-tuicolors setcolors codex blue
-tuicolors setcolors zsh green
+tuicolors set --app codex color bg blue
+tuicolors set --app zsh color bg green
 ```
 
 For backgrounds, Codex uses 10% of the base color for working and 20% for
 completed. Its blocked sequence shows working first, then completed. zsh uses
 25% for working and 50% for completed. Its blocked sequence shows completed
-first, then 50% red. `setcolor` is an alias for `setcolors`.
+first, then 50% red.
 
 For fonts, both apps use the base color while working and 80% of it after
 completion. Codex alternates its working and completed colors when blocked. zsh uses
@@ -251,6 +257,18 @@ one base color.
 Quote hex colors beginning with `#` in shell commands and YAML. For example,
 use `tuicolor set completed '#050505'` or
 `status(completed): {colors: {bg: '#050505'}}`.
+
+Use `set VAR VALUE` to write a named value or edit a dot-separated field.
+Values use YAML syntax. Quote hex colors and YAML collections for the shell.
+Assignments default to the directory pattern `*` and apply to all apps
+unless you supply `--app`. A theme field assignment preserves the other
+theme fields.
+
+```sh
+tuicolors set accent '#884444'
+tuicolors set theme.lighter.colors.bg '#123456'
+tuicolors set --app codex theme.lighter.colors.font white
+```
 
 Define a value with a key such as `red` and use `$red` to read it. A local
 directory or app can override the value just like a color rule. Here, Codex

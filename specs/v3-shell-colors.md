@@ -1,184 +1,154 @@
 # tuicolors v3
 
-Each supported terminal can run one detached monitor. It retains the terminal
-descriptor and selects background and foreground colors from the effective
-configuration and the application states. The terminal monitor can follow
-changes of directory from an integrated shell.
+Statement ids: complete
+
+## Terminal monitor
+
+* {#s-tc0001 <arch} Each supported terminal can run one detached monitor bound to that terminal.
+* {#s-tc0002 <arch} The monitor selects background and foreground colors from the effective configuration and application state.
+* {#s-tc0003 <arch} The monitor follows working directory changes published by an integrated shell.
+* {#s-tc0004 <arch} A foreground color change sends the terminal color sequences immediately and waits 500 ms for terminal output before forcing a repaint.
+* {#s-tc0005 <arch} Output from an app during the repaint wait cancels the forced repaint.
+* {#s-tc0006 <arch} Color changes sent by the monitor do not count as app output.
+* {#s-tc0007 <arch} Reapplying identical colors does not start a new repaint timer.
+* {#s-tc0008 <arch} When a repaint is still due, the monitor briefly increases and restores the terminal font size through macOS Automation.
+* {#s-tc0009 <arch} When the active configuration stops supplying a foreground color, the monitor restores the terminal default foreground.
 
 ## Configuration
 
-Configuration is UTF-8 YAML stored in `.tuicolors`. Apply `~/.tuicolors` if it
-exists, then the files from the root down to the working directory. Start a
-monitor without changing terminal colors when no configuration applies.
-Within a file, apply broad
-directory selectors before more specific ones and use document order to break
-ties. Within each directory and app body, the last matching entry wins for each
-color channel. Put catchalls before exceptions. A more local file can override
-a single property while inheriting the others.
+* {#s-tc0010 <arch} Configuration is UTF-8 YAML stored in `.tuicolors`.
+* {#s-tc0011 <m-j4s6e8} The configuration cascade applies `~/.tuicolors` first when present, then the files from the root down to the working directory.
+* {#s-tc0012 <m-n2h9f4} The monitor leaves terminal colors alone when no configuration applies.
+* {#s-tc0013 <arch} Within a configuration file, broader directory selectors apply before more specific ones, with document order breaking ties.
+* {#s-tc0014 <m-j4s6e8} Within a directory or app body, the last matching entry wins independently for each color channel.
+* {#s-tc0015 <arch} A property omitted by a more local file retains its inherited value.
+* {#s-tc0016 <arch} Directory scopes accept `directory(<pattern>)` and `dir(<pattern>)`.
+* {#s-tc0017 <arch} Application scopes use `app(<pattern>)`.
+* {#s-tc0018 <arch} Directory and application scopes may appear at the top level or inside each other.
+* {#s-tc0019 <arch} A rule matches when all of its enclosing selectors match.
+* {#s-tc0020 <arch} Directory selectors match the working directory relative to the configuration file.
+* {#s-tc0021 <arch} `directory(.)` matches only the directory that contains the file.
+* {#s-tc0022 <arch} `directory(*)` matches the directory that contains the file and its descendants.
+* {#s-tc0023 <arch} A top-level app scope has the directory specificity of `directory(*)`.
+* {#s-tc0024 <arch} App and status selectors match the reported names with shell globs.
+* {#s-tc0025 <arch} Configuration files and scope bodies accept ordered YAML mappings and sequences of one-key entries.
+* {#s-tc0026 <arch} An ordered sequence may repeat an entry key.
+* {#s-tc0027 <arch} A relative state-file path resolves from the application's working directory.
+* {#s-tc0028 <arch} The reader accepts legacy `directory-<pattern>` and `app-<pattern>` selectors.
+* {#s-tc0029 <arch} Editing a config converts legacy directory and app selectors to the parenthesized form.
+* {#s-tc0030 <arch} Saving configuration or writing state in a Git worktree adds `.tuicolors-state` and `.tuicolors-state.lock` to the nearest repository root's `.gitignore`.
+* {#s-tc0031 <arch} A write to a custom state file also adds its path and its lock to that repository's `.gitignore`.
+* {#s-tc0032 <arch} Saving configuration in a Git worktree adds `.tuicolors.lock` to the nearest repository root's `.gitignore`.
+* {#s-tc0033 <arch} The top-level `allow-in-git` in `~/.tuicolors` sets the default Git policy for project configurations, and that default is false when absent.
+* {#s-tc0034 <arch} A project `allow-in-git` setting overrides the home policy for that configuration file.
+* {#s-tc0035 <arch} A configuration save applies the Git preference and preserves the relative order of existing ignore entries.
 
-```yaml
-- include: default
-- status(completed): $theme.darker
-- status(working): $theme.lighter
-- status(error):
-    colors:
-      bg: 0.8 * red
-- state-file: .tuicolors-state
-- allow-in-git: false
-```
+## Color expressions
 
-Use `directory(<pattern>)` or `dir(<pattern>)` for a directory scope and
-`app(<pattern>)` for an application scope. Both can appear at the top level
-or inside the other. Every enclosing selector must match. Match directory
-selectors against the working directory relative to the configuration file.
-`directory(.)` selects the directory containing the file, and `directory(*)`
-includes descendants. A top-level app scope has directory specificity
-equivalent to `directory(*)`. App and state selectors match the reported
-names with shell globs.
+* {#s-tc0036 <arch} The `colors.bg` and `colors.font` declarations set the background and foreground channels independently.
+* {#s-tc0037 <arch} A `colors` mapping outside a status scope applies to every status in its containing scope.
+* {#s-tc0038 <arch} Both channels accept named colors, six-digit hex, decimal RGB tuples, and the terminal color `default`.
+* {#s-tc0039 <m-b6p3v9} The bundled named color catalog is a data file separate from the implementation.
+* {#s-tc0040 <m-g4k8f2} Named colors match case-insensitively and ignore non-alphanumeric separators.
+* {#s-tc0041 <arch} An exact catalog name takes precedence over a modifier or a comma-separated sequence.
+* {#s-tc0042 <arch} Explicit multipliers disambiguate modifier expressions, and explicit durations or YAML lists disambiguate sequences.
+* {#s-tc0043 <arch} Consecutive prefix multipliers accumulate and final RGB channels are rounded and clamped to the range 0 to 255.
+* {#s-tc0044 <arch} The modifier `dark` applies a multiplier of 0.8.
+* {#s-tc0045 <arch} The modifier `light` applies a multiplier of 1.2.
+* {#s-tc0046 <arch} The modifier `opposite_hue` adds half a turn to HSV hue, wrapping at one.
+* {#s-tc0047 <arch} The modifier `opposite_saturation` maps HSV saturation to `1-S`.
+* {#s-tc0048 <arch} The modifier `opposite_brightness` maps HSV value to `1-V` while preserving hue and saturation.
+* {#s-tc0049 <arch} Modifiers apply from the color outward, clamping each adjacent group of RGB multipliers before applying an HSV modifier.
+* {#s-tc0050 <m-p8j2s5} The modifier `contrast` returns white below the sRGB relative luminance of `#808080` and black at or above it.
+* {#s-tc0051 <arch} Color sequences repeat and may give each frame a duration in milliseconds.
+* {#s-tc0052 <arch} A sequence frame defaults to 500 ms.
+* {#s-tc0053 <arch} Background and foreground sequence frames use independent timing.
 
-A configuration and its scope bodies can be ordered YAML mappings
-or a sequence of one-key entries. Use the sequence form to repeat a key,
-such as `theme`. Directives within a scope apply to every app and directory
-matched by that scope. Resolve relative state-file paths from the app's
-working directory. Existing `directory-<pattern>` and `app-<pattern>`
-sections are read and converted to parenthesized selectors on a config edit.
+## References
 
-Saving configuration or writing state in a Git worktree adds
-`.tuicolors-state` and `.tuicolors-state.lock` to the nearest repository
-root's `.gitignore`. A write to a custom state file also ignores that
-file and its lock. Config saves always ignore `.tuicolors.lock`. The
-top-level `allow-in-git` in `~/.tuicolors` sets the default for project
-configs and defaults to false. A project setting overrides it for that
-file. Apply the preference on config saves and preserve existing ignore
-entries and their order.
-
-`status(pattern)` selects the matching states. Its `colors.bg` and
-`colors.font` declarations set the background and foreground independently.
-A `colors` mapping outside a status applies to every state. Both channels accept named colors, six-digit
-hex, decimal RGB triples, the terminal color `default`, prefix multipliers, and repeating sequences with
-optional per-color duration in milliseconds. Named colors from the bundled
-catalog match case-insensitively and ignore non-alphanumeric separators. An
-exact catalog name takes precedence over a modifier or comma-separated sequence.
-Explicit multipliers, frame durations, and YAML lists disambiguate the
-expression. Multipliers accumulate and final channels are rounded and
-clamped to 0 through 255. `dark` is `0.8 *` and `light` is `1.2 *`.
-`opposite_hue` adds half a turn to HSV hue, wrapping at one.
-`opposite_saturation` maps HSV saturation to `1-S`.
-`opposite_brightness` maps HSV value to `1-V` with hue and saturation
-unchanged. Evaluate these modifiers from the color outward, applying and
-clamping each adjacent group of RGB multipliers before converting to HSV.
-`contrast` compares the resolved color's sRGB relative luminance with
-`#808080`. It returns white below that threshold and black at or above it. The
-default duration for sequence frames is 500 ms. Each channel keeps its own
-frame timing. When the foreground changes, the monitor sends the color sequences
-and waits 500 ms for terminal output. Writes to the terminal during that
-window cancel the forced repaint. Monitor writes do not count as app output
-or start another timer when the colors are identical. If no app output
-arrives, the monitor briefly increases and restores the font size through
-macOS Automation. The monitor restores the
-terminal's default foreground when the active configuration no longer
-supplies a font color.
-
-A list entry with an ordinary name stores its YAML value. At directory scope
-the value applies to all apps. Inside an app section it applies to matching
-apps. Later matching definitions replace earlier ones. A color expression can
-use `$name` to read a stored value or `$status(working).colors.bg` and
-`$status(working).colors.font` to read another state's effective color. A stored value can contain any YAML
-data. When used in a color expression it must itself be a color or sequence.
-Resolve references after merging all configuration layers and expanding
-themes. A rule inherited from home can refer to values and colors supplied
-by a later directory layer.
-Modifiers apply to each referenced frame. Sequences keep their existing
-durations unless the reference supplies a duration. A missing or circular
-reference reports the requested rule and its source where available.
-
-A status rule can sequence the effective colors of named states with
-`status(blocked): [$status(working), $status(completed)]`. Both channels
-use the referenced states' colors after the full config cascade. A frame
-can be followed by a duration in milliseconds and defaults to 500 ms if
-the referenced color supplies no duration. A missing working color falls
-back to completed for that channel. An unset channel uses the terminal
-default. Undefined states and circular references report a configuration
-error.
-
-The Codex integration installs this blocked sequence in `~/.tuicolors`,
-migrates the previous generated pair in place, and preserves custom
-blocked colors.
+* {#s-tc0054 <arch} An entry with an ordinary name stores its YAML value for all apps at directory scope or for matching apps at app scope.
+* {#s-tc0055 <arch} Later matching definitions replace earlier definitions of the same name.
+* {#s-tc0056 <arch} A color expression reads a stored value with `$name`.
+* {#s-tc0057 <arch} A color expression reads an effective status channel with a reference such as `$status(working).colors.bg` or `$status(working).colors.font`.
+* {#s-tc0058 <arch} A named value accepts any YAML data, and a color expression requires the referenced value to resolve to a color or sequence.
+* {#s-tc0059 <arch} References resolve after the full configuration cascade and theme expansion, including when the referencing rule comes from home.
+* {#s-tc0060 <arch} A modifier on a reference applies to each referenced frame.
+* {#s-tc0061 <arch} A reference keeps the frame's duration unless it supplies a replacement.
+* {#s-tc0062 <arch} A missing or circular reference reports the requested rule and its source location when available.
+* {#s-tc0063 <arch} A status rule can sequence the effective colors of named states for both channels using values such as `[$status(working), $status(completed)]`.
+* {#s-tc0064 <arch} An explicit frame duration controls a status reference's timing, which otherwise retains the referenced duration or defaults to 500 ms.
+* {#s-tc0065 <arch} In a status sequence, a missing working color falls back to the completed color for that channel.
+* {#s-tc0066 <arch} An unset channel uses the terminal default.
+* {#s-tc0067 <arch} An undefined status or a circular status reference in a sequence reports a configuration error.
 
 ## Themes
 
-An installed theme is a YAML mapping or a sequence of one-key entries.
-`include: name` inserts the installed theme at that position. An include can
-also name a YAML file relative to the file containing the include.
-`theme: name` remains a legacy spelling for an installed theme reference.
-Directory and application scopes can contain color rules, named values,
-state-file settings, palette definitions, theme references, and child scopes. A theme's entries
-follow the rules of the scope where they expand. A theme can include other
-installed themes and can be included multiple times.
-
-A `theme` mapping can contain a human-readable `description` and defines
-named variants such as `lighter` and `darker`.
-Each variant can contain a `colors` mapping with `bg` and `font` entries.
-`status(pattern)` accepts its own `colors` mapping or a reference to a
-whole variant, such as `$theme.darker`. A single channel can reference
-`$theme.darker.colors.bg` or `$theme.darker.colors.font`. A `colors` directive
-outside a status applies to every status in its scope. Directory, app, and
-status selectors are optional. Palette fields resolve through the same
-directory and app layers as other named values and can be overridden
-independently. The built-in `default` theme supplies fallback variants.
-Bundled themes supply variants independently of the working and completed
-assignments so the user's preference carries across theme switches.
-
-`tuicolors theme install [--replace] <file>` stores the theme in
-`$XDG_CONFIG_HOME/tuicolors/themes` or `~/.config/tuicolors/themes`. The
-filename stem supplies the name, a lowercase identifier such as `sea_foam`.
-`tuicolors theme list` lists installed names. `tuicolors theme uninstall
-<name>` removes that theme and leaves existing references in place.
-
-`tuicolors set theme [--dir <pattern>] [--app <pattern>] <name>` saves a
-reference to the selected config. The directory pattern defaults
-to `*`. With an app pattern, the command replaces that app's section for
-the selected directory pattern, including equivalent app-first rules.
-Without an app pattern, it removes earlier includes in equivalent directory
-scopes, including unscoped includes when the pattern is `*`. The new
-include is added at the bottom of the configuration. The command creates
-missing sections, validates expansion before
-saving, and follows the same atomic write and Git ignore policy as other
-settings. The special value `random` chooses from installed themes and
-saves and prints the selected name. A later reload uses the saved theme.
-
-Invalid theme rules identify the theme and their source location where
-available. Missing themes and cycles report the include chain. A monitor
-watches referenced theme files, including nested themes. When an update is
-invalid, it reports the error and continues displaying the last valid colors.
+* {#s-tc0068 <arch} An installed theme accepts a YAML mapping or a sequence of one-key entries.
+* {#s-tc0069 <m-d3v8b7} `include: name` inserts the installed theme's entries at the position of the include.
+* {#s-tc0070 <arch} An include may name a YAML file relative to the file containing the include.
+* {#s-tc0071 <m-d3v8b7} `theme: name` remains a legacy spelling for an installed theme reference.
+* {#s-tc0072 <arch} Directory and application scopes may contain color rules, named values, state-file settings, palette definitions, theme references, and child scopes.
+* {#s-tc0073 <m-d3v8b7} A theme's entries take the scope of the include.
+* {#s-tc0074 <arch} A theme may include other installed themes.
+* {#s-tc0075 <arch} A theme may expand at more than one position.
+* {#s-tc0076 <arch} A `theme` mapping accepts a human-readable `description`.
+* {#s-tc0077 <arch} A `theme` mapping defines named palette variants, such as `lighter` and `darker`.
+* {#s-tc0078 <arch} A palette variant can contain a `colors` mapping with `bg` and `font` entries.
+* {#s-tc0079 <arch} A status accepts an inline `colors` mapping or a whole palette variant such as `$theme.darker`.
+* {#s-tc0080 <arch} A color channel accepts a palette field reference such as `$theme.darker.colors.bg` or `$theme.darker.colors.font`.
+* {#s-tc0081 <arch} Directory, app, and status selectors are optional.
+* {#s-tc0082 <arch} Palette fields follow the configuration cascade and can be overridden independently.
+* {#s-tc0083 <arch} The bundled `default` theme provides fallback variants.
+* {#s-tc0084 <arch} Bundled themes define palette variants independently of assignments to working and completed statuses.
+* {#s-tc0085 <arch} `tuicolors theme install [--replace] FILE` stores the theme in `$XDG_CONFIG_HOME/tuicolors/themes` or, by default, in `~/.config/tuicolors/themes`.
+* {#s-tc0086 <arch} The installed name is a lowercase identifier derived from the file's stem.
+* {#s-tc0087 <arch} Replacing an installed theme requires `--replace`.
+* {#s-tc0088 <arch} `tuicolors theme list` lists installed theme names.
+* {#s-tc0089 <arch} `tuicolors theme uninstall NAME` removes the installed theme and preserves its configuration references.
+* {#s-tc0090 <arch} `tuicolors set theme [--dir PATTERN] [--app PATTERN] NAME` stores a theme reference in the selected configuration.
+* {#s-tc0091 <arch} The default directory pattern for setting a theme is `*`.
+* {#s-tc0092 <arch} Setting a theme for an app replaces that app section for the selected directory pattern, including equivalent app-first rules.
+* {#s-tc0093 <m-y6g8v2} Setting a theme without an app removes earlier includes in equivalent directory scopes, including unscoped includes when the directory pattern is `*`.
+* {#s-tc0094 <m-y6g8v2} Setting a theme puts the new include at the end of the selected configuration scope.
+* {#s-tc0095 <arch} Setting a theme creates missing scopes.
+* {#s-tc0096 <arch} Setting a theme validates the expansion before saving.
+* {#s-tc0097 <arch} Setting a theme follows the atomic write and Git ignore policy used for configuration edits.
+* {#s-tc0098 <arch} Setting a theme to `random` selects from installed themes, saves the selected name, and prints it.
+* {#s-tc0099 <arch} Invalid theme rules report the theme name and the source location when available.
+* {#s-tc0100 <arch} A missing or circular theme include reports the include chain.
+* {#s-tc0101 <arch} The monitor reloads changes to referenced themes, including nested themes.
+* {#s-tc0102 <arch} The monitor reports invalid updates and continues to display the last valid colors.
 
 ## Configuration inspection
 
-`tuicolors describe themes` lists the installed themes and the bundled
-default by name and description. Themes without a description display
-`No description provided.`
-
-`tuicolors describe theme` shows the effective palette for the current
-context. Its name comes from the most recent applicable palette include.
-Inline overrides retain that name.
-
-`tuicolors describe theme NAME` prints the installed theme's description and
-its YAML settings. A theme may declare its description at the top level or
-under `theme`. `tuicolors describe` prints the combined configuration for
-the current directory as YAML. It merges compatible settings and preserves
-application order wherever selectors overlap.
-
-`tuicolors describe FIELD [FIELD ...]` prints selected values. Prefix a field
-with optional `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` selectors
-separated by dots. Omitted selectors use the current directory, app, and
-session status. App and status globs select known app names and configured
-status entries. Color fields resolve the effective expressions and retain
-frame durations. Inspecting the configuration leaves terminal and app state alone.
+* {#s-tc0103 <arch} `tuicolors describe themes` lists installed themes and the bundled default by name and description.
+* {#s-tc0104 <arch} A theme with no description displays `No description provided.`
+* {#s-tc0105 <arch} `tuicolors describe theme` displays the effective palette for the current context.
+* {#s-tc0106 <arch} The effective palette name comes from the latest applicable palette include and is retained by inline overrides.
+* {#s-tc0107 <arch} `tuicolors describe theme NAME` displays the named installed theme's description and YAML settings.
+* {#s-tc0108 <arch} A theme description may be supplied at the top level or under `theme`.
+* {#s-tc0109 <arch} `tuicolors describe` prints the combined configuration for the current directory as YAML.
+* {#s-tc0110 <arch} Describing the combined configuration merges compatible settings and preserves rule order where selectors overlap.
+* {#s-tc0111 <arch} `tuicolors describe FIELD [FIELD ...]` prints the requested fields with optional dot-separated `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` prefixes.
+* {#s-tc0112 <arch} A field description uses the current directory, app, and session status for omitted selectors.
+* {#s-tc0113 <arch} App and status globs in field descriptions select known apps and configured status entries.
+* {#s-tc0114 <arch} Describing color fields resolves the effective expressions and preserves frame durations.
+* {#s-tc0115 <arch} Inspecting configuration leaves terminal and app state unchanged.
 
 ## Session state
 
-State lives separately from configuration. Writers serialize read-modify-write
-updates using a lock and replace the YAML atomically.
+* {#s-tc0116 <arch} The state file is separate from configuration.
+* {#s-tc0117 <arch} State writers use a lock to serialize read-modify-write updates.
+* {#s-tc0118 <arch} State writers replace the state file atomically.
+* {#s-tc0119 <arch} State entries associate an app name and a session ID with a state string.
+* {#s-tc0120 <arch} Session IDs are unique within an app's entries, allowing different apps to use the same session ID.
+* {#s-tc0121 <arch} Apps can report custom state names, and status selectors can assign them colors.
+* {#s-tc0122 <arch} The monitor uses the foreground application's reported state when available and the current zsh shell's own state.
+* {#s-tc0123 <arch} When a shell wrapper obscures the foreground app, the monitor follows the app that reported activity until the shell starts another command or returns to its prompt.
+* {#s-tc0124 <arch} Applicable states are ordered by priority from blocked to error, custom, app working, shell working, and completed.
+* {#s-tc0125 <arch} The most recently updated session wins ties within the same priority.
+* {#s-tc0126 <arch} With no entries, the monitor displays completed.
+* {#s-tc0127 <arch} A command-specific zsh state without a matching rule uses the corresponding plain state color.
 
 ```yaml
 states:
@@ -188,90 +158,101 @@ states:
   - example-session: working
 ```
 
-Each entry records an app name, a session ID, and a state string. Session IDs
-only need to be unique within an app's file. Apps can report custom states
-and give them colors with `status(pattern)` rules. A monitor with the zsh
-integration has access to its shell PID and the foreground command name.
-It uses the foreground app's reported state when available and the current
-shell's own zsh state. When a shell wrapper obscures the foreground app,
-the monitor follows the app it observed reporting activity until the shell
-starts another command or returns to its prompt. Across applicable candidates,
-priority is blocked, error, custom states, app working, shell working, then
-completed. The most recently updated session takes precedence within the same
-priority. With no entries, the monitor displays completed. A command-specific
-zsh state with no matching rule uses the corresponding plain state color.
-
 ## Commands and integrations
 
-`set`, `setcolors` and its alias, `color`, `statefile`, `allow-in-git`, and `reset`
-accept a trailing `in DIRECTORY`. Write the selected existing directory's
-`.tuicolors` using the normal validation and Git ignore policy for that
-directory. Resolve relative target paths from the command's working
-directory and expand `~` to the user's home. Directory patterns in the
-resulting configuration are relative to the selected file.
-Where supported, `--app` and `--dir` can appear anywhere before the
-`--` option terminator, including before the command and after `in DIRECTORY`.
+* {#s-v9pr6b <arch,m-m7cs8w} `set`, `color`, `statefile`, `allow-in-git`, and `reset` accept a trailing `in DIRECTORY` to select an existing directory's configuration.
+* {#s-tc0129 <arch} A directory edit target expands `~` to the user's home and resolves relative paths from the command's working directory.
+* {#s-tc0130 <arch} Directory patterns written by a command are relative to its selected configuration file.
+* {#s-tc0131 <arch} Where supported, `--app` and `--dir` may appear anywhere before the `--` option terminator.
+* {#s-tc0132 <arch} `tuicolors` and `tuicolors run` start the monitor and return.
+* {#s-tc0133 <m-w7q2c6} `tuicolors restart` replaces running monitors in the user's runtime directory with processes from the current installation.
+* {#s-tc0134 <arch} Restart verifies each monitor still owns its terminal and lock before stopping it.
+* {#s-tc0135 <arch} Restart preserves the terminal, working directory, and context of each replaced monitor.
+* {#s-tc0136 <arch} `tuicolor set [--dir GLOB] [--app APP] color COLOR` writes an inline palette into the selected app and directory scope.
+* {#s-tc0137 <arch} The inline palette records the base command in its description.
+* {#s-tc0138 <arch} The inline palette uses 80% of the base RGB channels for the darker background and 120% for the lighter background.
+* {#s-tc0139 <m-p8j2s5} The inline palette calculates each foreground with `contrast` using that variant's background.
+* {#s-tc0140 <arch} The inline palette leaves the existing status assignments to variants intact.
+* {#s-tc0141 <arch} `tuicolor set color bg|font COLOR` applies the selected app's preset for that channel.
+* {#s-tc0142 <arch} `tuicolor set color bg|font STATE COLOR` sets the selected state's rule for that channel.
+* {#s-p7mj3v <arch,m-y4dt5c} `tuicolors set STATE COLOR` sets the background rule for a built-in state name, a shell command state, or a state glob.
+* {#s-tc0144 <arch} The `set` color commands select Codex in a Codex session and zsh otherwise unless `--app` specifies an app.
+* {#s-w9fz4d <m-s8zp4q} `tuicolors set colors` accepts every form supported by `tuicolors set color` and produces the same configuration.
+* {#s-q5cc6n <m-y4dt5c} `tuicolors set VAR VALUE` assigns a named value or a dot-separated field in the selected configuration.
+* {#s-t3wp9j <arch,m-y4dt5c} A variable assignment without `--dir` applies to directory pattern `*`.
+* {#s-c5gs7h <arch,m-y4dt5c} A variable assignment applies at directory scope unless `--app` supplies an application scope.
+* {#s-d7wq4m <arch,m-y4dt5c} A variable assignment parses its value as YAML.
+* {#s-f4sy8x <arch,m-y4dt5c} A variable assignment reads a leading hexadecimal color such as `#123456` as a color expression.
+* {#s-r6mg2t <m-y4dt5c} An assignment to `theme.VARIANT.colors.CHANNEL` changes that channel while preserving the theme's other fields and the configuration outside the selected scope.
+* {#s-bh4p2m <arch,m-y4dt5c} A variable assignment uses the existing atomic configuration write and Git ignore policy.
+* {#s-jx3z6n <arch,m-y4dt5c} An invalid variable assignment leaves the configuration file unchanged.
+* {#s-tc0145 <arch} `tuicolors color [--dir GLOB] [--app GLOB] [--state GLOB] COLOR` writes a background rule to the selected configuration, with omitted selectors defaulting to `*`.
+* {#s-tc0146 <arch} `tuicolors statefile [--dir GLOB] [--app GLOB] PATH` assigns a state file to the matching directory and app.
+* {#s-tc0147 <arch} `tuicolors reset [DIRECTORY]` and `tuicolors reset in DIRECTORY` reset the selected configuration, defaulting to the current directory when omitted.
+* {#s-tc0148 <arch} A reset targeting the user's home restores the bundled home configuration and the defaults for installed app integrations.
+* {#s-tc0149 <arch} A reset targeting any other existing directory writes an empty `.tuicolors`.
+* {#s-tc0150 <arch} Reset replaces the configuration atomically.
+* {#s-tc0151 <arch} Reset preserves hooks, themes, and state files.
+* {#s-tc0152 <arch} `tuicolors allow-in-git [true|false]` sets the selected configuration's Git policy, with an omitted argument opting in.
+* {#s-ht8p5r <m-m7cs8w} The CLI rejects the top-level commands `setcolor` and `setcolors`.
+* {#s-tc0155 <arch} Applying a preset writes all of its state colors in one update.
+* {#s-tc0156 <arch} `tuicolors state [--app APP] [--session ID] STATE` sets the selected session's state.
+* {#s-tc0157 <arch} The state command defaults the app to the parent process's command name.
+* {#s-tc0158 <arch} The state command defaults the session ID to the parent process's PID.
+* {#s-tc0159 <arch} `tuicolors state --clear` removes the selected session's entry.
+* {#s-tc0160 <arch} `tuicolors install APP` and `tuicolors uninstall APP` manage only the selected app's integration.
+* {#s-tc0161 <arch} Base installation installs the CLI and creates the bundled home configuration when `~/.tuicolors` is absent.
+* {#s-tc0162 <arch} The bundled home configuration includes the default palette and assigns its darker variant to completed and lighter variant to working.
+* {#s-tc0163 <arch} The bundled home configuration uses 80% red for the error background.
+* {#s-tc0164 <arch} The bundled home configuration uses the directory-local `.tuicolors-state` file.
 
-- `tuicolors` and `tuicolors run` start the monitor and return.
-- `tuicolors restart` replaces running monitors in the user's runtime
-  directory with processes from the current installation. Validate that
-  each process owns its terminal and lock before stopping it. Keep the
-  original terminal, directory, context, and one monitor per terminal.
-- `tuicolor set [--dir GLOB] [--app APP] color COLOR` writes an inline
-  palette into the selected app and directory scope. It records the base
-  command in the description and sets the darker and lighter backgrounds
-  to `dark COLOR` and `light COLOR`. The font for each variant applies
-  `contrast` to its background. Existing status assignments
-  continue to select the variants.
-- `tuicolor set [--dir GLOB] [--app APP] color bg|font [STATE] COLOR`
-  applies the integration's channel preset when the state is omitted. With
-  a state, it sets that state's rule for the channel. `tuicolor set STATE
-  COLOR` sets the background. These `set` commands select Codex in a Codex
-  session and zsh otherwise unless `--app` specifies an app.
-- `tuicolors color [--dir GLOB] [--app GLOB] [--state GLOB] COLOR` writes
-  a background rule to the selected configuration. Selectors default
-  to `*`.
-- `tuicolors statefile [--dir GLOB] [--app GLOB] PATH` assigns a state file
-  to the matching directory and app.
-- `tuicolors reset [DIRECTORY]` and `tuicolors reset in DIRECTORY` select
-  a config to reset. With no directory, reset uses the current directory. A path
-  that resolves to the user's home replaces `~/.tuicolors` with the bundled
-  template and defaults for installed app integrations. For any other
-  existing directory, it writes an empty `.tuicolors`. Reset replaces the
-  file atomically and leaves hooks, themes, and state files intact.
-- `tuicolors allow-in-git [true|false]` sets the selected configuration file's
-  Git policy. Omitting the argument opts in.
-- `tuicolors setcolors [--dir GLOB] APP COLOR` applies the named integration's
-  background preset to a directory pattern. The default `*` applies to the
-  selected directory and its descendants, and `.` applies to the selected directory.
-  A preset writes all of its state colors in one update. `setcolor` is an
-  alias. Codex uses 10% of the base color for working and 20% for completed.
-  Its blocked sequence is working then completed. zsh uses 25% for working
-  and 50% for completed. Its blocked sequence is completed then half red.
-- `tuicolors state [--app APP] [--session ID] STATE` sets a session state.
-  The app and ID default to the parent process's command name and PID.
-  `--clear` removes the session's entry.
-- `tuicolors install APP` and `tuicolors uninstall APP` manage only that
-  app's integration. Base installation prepares the CLI and initializes the
-  home template when absent.
+## Command documentation
 
-The zsh integration starts the terminal monitor from interactive shell
-startup. It publishes working directory changes and reports `working-<command>`
-before a command, `completed-<command>` on zero exit, and `error-<command>` on
-nonzero exit. These states take the command name from zsh's execution event.
-Rules such as `status(working-telnet)` and `status(working*)` can color shell
-commands without a dedicated application integration.
+* {#s-p3fx9a <m-h2r9kv} `tuicolors --help` lists the public commands with short descriptions.
+* {#s-z4th8n <m-h2r9kv} The top-level help synopsis and command list exclude private entry points.
+* {#s-vx7d4m <m-h2r9kv} Each public command and nested subcommand accepts `--help` and displays its supported invocation forms and options.
+* {#s-k8q3zn <arch,m-h2r9kv} A valid help request exits successfully without executing the selected command.
+* {#s-j6w2pb <m-h2r9kv} Help for a command that accepts a configuration edit target describes the `in DIRECTORY` form.
+* {#s-c7m4rg <arch,m-h2r9kv} Top-level help identifies the `tuicolor` alias and the installed manual pages.
+* {#s-yr5j82 <m-h2r9kv} The section 1 `tuicolors` manual page documents the public command syntax, option defaults, and examples.
+* {#s-w3kt8n <m-h2r9kv} The section 5 `tuicolors` manual page documents configuration locations, precedence, rule syntax, color expressions, and the state file format.
+* {#s-a9dp4w <arch,m-h2r9kv} Each manual page cross-references the other by name and section.
 
-The Codex integration takes the session ID and working directory from hook
-event JSON. SessionStart supplies the explicit blocked command.
-UserPromptSubmit writes working. Stop and Interrupt write completed while
-preserving blocked. SessionEnd removes the state entry.
+## zsh integration
 
-The Codex font preset uses the supplied color for working, 80% for completed,
-and alternates working and completed foregrounds for blocked. The zsh font preset
-uses the supplied color for working, 80% for completed, soft red for error,
-and alternates the supplied color with soft red for blocked.
+* {#s-tc0165 <arch} The zsh integration starts the monitor during interactive shell startup.
+* {#s-tc0166 <arch} The zsh integration publishes working directory changes to the monitor.
+* {#s-tc0167 <m-u3h7a5} Before executing a command, the zsh integration reports `working-<command>` with the name from zsh's execution event.
+* {#s-tc0168 <arch} A command that exits zero reports `completed-<command>`.
+* {#s-tc0169 <arch} A command that exits nonzero reports `error-<command>`.
+* {#s-tc0170 <m-u3h7a5} Status rules such as `status(working-telnet)` apply to zsh commands even when there is no integration for the foreground app.
+* {#s-tc0171 <arch} The zsh background preset uses 25% of the base color while working.
+* {#s-tc0172 <arch} The zsh background preset uses 50% of the base color when completed.
+* {#s-tc0173 <arch} The zsh background preset alternates completed and 50% red when blocked.
+* {#s-tc0174 <arch} The zsh foreground preset uses the supplied color while working.
+* {#s-tc0175 <arch} The zsh foreground preset uses 80% of the supplied color when completed.
+* {#s-tc0176 <arch} The zsh foreground preset uses soft red on errors.
+* {#s-tc0177 <arch} The zsh foreground preset alternates the supplied color and soft red when blocked.
 
-Legacy flat color settings remain readable. Earlier color keys and references
-are converted to structured status colors when saved. V2 runtime lists
-are transient and new state writes use only the v3 state file.
+## Codex integration
+
+* {#s-tc0178 <arch} The Codex integration reads the session ID and working directory from hook event JSON.
+* {#s-tc0179 <arch} The SessionStart hook supplies the command for explicitly setting blocked state.
+* {#s-tc0180 <arch} The UserPromptSubmit hook writes working state.
+* {#s-tc0181 <arch} The Stop and Interrupt hooks write completed while preserving explicit blocked state.
+* {#s-tc0182 <arch} The SessionEnd hook removes the session entry.
+* {#s-tc0183 <arch} Installing the Codex integration adds the working-and-completed blocked sequence to `~/.tuicolors`.
+* {#s-tc0184 <arch} Installing the Codex integration migrates a previous generated blocked rule pair in place.
+* {#s-tc0185 <arch} Installing the Codex integration preserves custom blocked colors.
+* {#s-tc0186 <arch} The Codex background preset uses 10% of the supplied color while working.
+* {#s-tc0187 <arch} The Codex background preset uses 20% of the supplied color when completed.
+* {#s-tc0188 <arch} The Codex background preset alternates working and completed when blocked.
+* {#s-tc0189 <arch} The Codex foreground preset uses the supplied color while working.
+* {#s-tc0190 <arch} The Codex foreground preset uses 80% of the supplied color when completed.
+* {#s-tc0191 <arch} The Codex foreground preset alternates working and completed when blocked.
+
+## Legacy configuration
+
+* {#s-tc0192 <arch} The reader accepts legacy flat color settings.
+* {#s-tc0193 <arch} A configuration save converts earlier color keys and references to structured status colors.
+* {#s-tc0194 <arch} Session state writes use only the separate v3 state file.

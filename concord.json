@@ -1,0 +1,34 @@
+{
+  "name": "tuicolors",
+  "suites": [
+    {
+      "name": "root",
+      "directories": [
+        "test"
+      ]
+    }
+  ],
+  "test_directories": [
+    "test"
+  ],
+  "intent_directories": [
+    "intent"
+  ],
+  "guidance_directories": [
+    "guidance"
+  ],
+  "languages": [
+    "bash"
+  ],
+  "read_directories": [
+    "."
+  ],
+  "ignored_directories": [
+    ".git",
+    "node_modules",
+    "tmp",
+    "dist",
+    "coverage"
+  ],
+  "record_file": "test/interactive-passes.jsonl"
+}

@@ -278,6 +278,7 @@ class TuicolorsTests(unittest.TestCase):
         self.assertIn({"directory(*)": [{"include": "shore"}]}, home_config)
         self.assertEqual(self.theme_config().for_app("editor").color("review"), [("teal", None)])
 
+    # @proves s-v9pr6b
     def test_config_edits_in_other_directory_use_its_scope(self):
         target = self.directory / "alternate folder"
         target.mkdir()
@@ -287,7 +288,7 @@ class TuicolorsTests(unittest.TestCase):
         relative = target.name
         self.cli("color", "--dir", ".", "--app", "editor", "--state", "working", "dark", "blue", "in", relative)
         self.cli("set", "--app", "editor", "completed", "green", "in", str(target))
-        self.cli("setcolor", "codex", "red", "in", relative)
+        self.cli("set", "--app", "codex", "color", "bg", "red", "in", relative)
         self.cli("statefile", "--app", "editor", "editor-state.yml", "in", relative)
         self.cli("allow-in-git", "in", relative)
         self.assertFalse(self.config.exists())
@@ -339,7 +340,7 @@ class TuicolorsTests(unittest.TestCase):
         child.mkdir()
         self.cli("color", "invalid color", cwd=child, ok=False)
         self.assertEqual(ignore.read_text(), "# Existing rule\ncache/")
-        self.cli("setcolor", "codex", "blue", cwd=child)
+        self.cli("set", "--app", "codex", "color", "bg", "blue", cwd=child)
         self.cli("statefile", "--app", "codex", "codex-state.yml", cwd=child)
         self.assertEqual(ignore.read_text(),
                          "# Existing rule\ncache/\n.tuicolors\n.tuicolors.lock\n.tuicolors-state\n.tuicolors-state.lock\n")
@@ -403,11 +404,12 @@ class TuicolorsTests(unittest.TestCase):
         self.assertTrue(self.ignored_by_git(self.directory / "logs [editor]/state.yml.lock"))
         self.assertFalse(self.ignored_by_git(self.directory / "state.yml"))
 
-    def test_setcolors_inherits_each_app_preset_unless_a_directory_overrides_it(self):
+    # @proves s-tc0141
+    def test_set_color_bg_inherits_each_app_preset_unless_overridden(self):
         self.cli("color", "--app", "codex", "--state", "working", "red")
         self.cli("statefile", "--dir", ".", "--app", "codex", "codex.yml")
-        self.cli("setcolor", "codex", "blue")
-        self.cli("setcolors", "zsh", "blue")
+        self.cli("set", "--app", "codex", "color", "bg", "blue")
+        self.cli("set", "--app", "zsh", "color", "bg", "blue")
         config = Config(self.directory, home=self.home)
         presets = {
             "codex": (".1*blue", ".2*blue", ["#00001a", "#000033"]),
@@ -424,15 +426,16 @@ class TuicolorsTests(unittest.TestCase):
         child = self.directory / "child"
         child.mkdir()
         self.assertEqual(Config(child, home=self.home).for_app("codex").color("working"), [(".1*blue", None)])
-        self.cli("setcolors", "--dir", ".", "codex", "green", cwd=child)
+        self.cli("set", "--dir", ".", "--app", "codex", "color", "bg", "green", cwd=child)
         self.assertEqual(Config(child, home=self.home).for_app("codex").color("working"), [(".1*green", None)])
         grandchild = child / "grandchild"
         grandchild.mkdir()
         self.assertEqual(Config(grandchild, home=self.home).for_app("codex").color("working"), [(".1*blue", None)])
         before = self.config.read_bytes()
-        self.cli("setcolors", "codex", "blue, red", ok=False)
+        self.cli("set", "--app", "codex", "color", "bg", "blue, red", ok=False)
         self.assertEqual(self.config.read_bytes(), before)
 
+    # @proves s-p7mj3v
     def test_set_accepts_each_color_form_and_chooses_the_app_preset(self):
         self.env.pop("CODEX_SESSION_ID", None)
         self.cli("set", "color", "blue")
@@ -451,6 +454,9 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("set", "color", "font", "working", "green, 200, white")
         self.cli("set", "--app", "zsh", "color", "font", "light gray")
         self.cli("set", "--app", "zsh", "color", "font", "working-telnet", "yellow")
+        self.cli("set", "--app", "zsh", "working-telnet", "teal")
+        self.cli("set", "--app", "zsh", "completed-*", "blue")
+        self.cli("set", "--app", "zsh", "status(review.pending).colors.bg", "#012345")
         config = Config(self.directory, home=self.home)
         codex_colors = config.for_app("codex")
         self.assertEqual(codex_colors.color("error"), [("maroon", None)])
@@ -458,6 +464,9 @@ class TuicolorsTests(unittest.TestCase):
         self.assertEqual(codex_colors.color("working", channel="font"), [("green", 0.2), ("white", 0.5)])
         zsh_colors = config.for_app("zsh")
         self.assertEqual(zsh_colors.color("working-telnet", channel="font"), [("yellow", None)])
+        self.assertEqual(zsh_colors.color("working-telnet"), [("teal", None)])
+        self.assertEqual(zsh_colors.color("completed-telnet"), [("blue", None)])
+        self.assertEqual(zsh_colors.color("review.pending"), [("#012345", None)])
         self.assertEqual(zsh_colors.color("working-sleep", channel="font"), [("light gray", None)])
         self.assertEqual(zsh_colors.color("error-ls", channel="font"), [("#ff6b6b", None)])
 
@@ -494,6 +503,104 @@ class TuicolorsTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(), before)
         self.cli("set", "color", "blue, red", ok=False)
         self.assertEqual(self.config.read_bytes(), before)
+
+    # @proves s-w9fz4d
+    # @proves s-ht8p5r
+    def test_set_colors_alias_and_removed_commands(self):  # {#it-kq4f8b}
+        self.write_config(self.config, {"include": "default"})
+        original = self.config.read_bytes()
+        for parts in (("blue",), ("bg", "blue"), ("font", "white"),
+                      ("bg", "completed", "teal"), ("font", "blocked", "yellow")):
+            with self.subTest(parts=parts):
+                self.config.write_bytes(original)
+                self.cli("set", "--app", "codex", "color", *parts)
+                canonical = self.config.read_bytes()
+                self.config.write_bytes(original)
+                self.cli("set", "--app", "codex", "colors", *parts)
+                self.assertEqual(self.config.read_bytes(), canonical)
+        current = self.config.read_bytes()
+        for removed in ("setcolor", "setcolors"):
+            with self.subTest(removed=removed):
+                self.assertIn(
+                    "invalid choice",
+                    self.cli(removed, "codex", "blue", ok=False).stderr,
+                )
+                self.assertEqual(self.config.read_bytes(), current)
+
+    # @proves s-q5cc6n
+    # @proves s-t3wp9j
+    # @proves s-c5gs7h
+    # @proves s-d7wq4m
+    # @proves s-bh4p2m
+    def test_set_variables_accepts_yaml_and_uses_selected_scopes(self):  # {#it-j6m5wb}
+        subprocess.run(["git", "init", "-q"], cwd=self.directory, check=True)
+        self.cli("set", "metadata", "{enabled: true, count: 3}")
+        self.cli("set", "metadata.count", "9")
+        self.cli("set", "accent", "navy")
+        self.cli("set", "--app", "editor", "accent", "white")
+        self.assertTrue(self.ignored_by_git(self.config))
+        self.cli("set", "allow-in-git", "true")
+        self.assertFalse(self.ignored_by_git(self.config))
+        child = self.directory / "child"
+        child.mkdir()
+        for directory in (self.directory, child):
+            for app, accent in (("editor", "white"), ("zsh", "navy")):
+                with self.subTest(directory=directory, app=app):
+                    summary = self.cli("describe", f"app({app}).metadata",
+                                       f"app({app}).accent", cwd=directory)
+                    self.assertEqual(yaml.safe_load(summary.stdout), {
+                        f"app({app}).metadata": {"enabled": True, "count": 9},
+                        f"app({app}).accent": accent,
+                    })
+
+    # @proves s-v9pr6b
+    # @proves s-f4sy8x
+    # @proves s-r6mg2t
+    # @proves s-jx3z6n
+    def test_set_variable_updates_one_theme_channel(self):  # {#it-p5t3ka}
+        self.install_theme(
+            "shore",
+            "theme:\n"
+            "  lighter: {colors: {bg: white, font: black}}\n"
+            "  darker: {colors: {bg: blue, font: white}}\n",
+        )
+        self.write_config(self.config, {"include": "shore"})
+        original = self.config.read_bytes()
+        child = self.directory / "child"
+        child.mkdir()
+        child_config = child / ".tuicolors"
+        self.write_config(child_config, {"directory(.)": [
+            {"app(editor)": [{"theme": "shore"}]},
+        ]})
+        path = "theme.lighter.colors.bg"
+        self.cli("set", "--app", "editor", "--dir", ".", path, "#123456",
+                 "in", "child")
+        self.assertEqual(
+            self.theme_config(child).for_app("editor").color("working", channel="font"),
+            [("black", None)],
+        )
+        self.cli("set", "--app", "editor", "--dir", ".",
+                 "theme.lighter.colors.font", "yellow", "in", "child")
+        self.assertEqual(self.config.read_bytes(), original)
+        config = self.theme_config(child)
+        editor = config.for_app("editor")
+        self.assertEqual(editor.color("working"), [("#123456", None)])
+        self.assertEqual(editor.color("working", channel="font"), [("yellow", None)])
+        self.assertEqual(editor.color("completed"), [("blue", None)])
+        self.assertEqual(config.for_app("zsh").color("working"), [("white", None)])
+        rows = yaml.safe_load(child_config.read_bytes())["directory(.)"][0]["app(editor)"]
+        self.assertIn({"theme": "shore"}, rows)
+        grandchild = child / "grandchild"
+        grandchild.mkdir()
+        self.assertEqual(
+            self.theme_config(grandchild).for_app("editor").color("working"),
+            [("white", None)],
+        )
+        before = child_config.read_bytes()
+        for invalid_path, value in ((path, "#123"), (path, "[red,"),
+                                    ("theme..colors.bg", "#010203")):
+            self.cli("set", invalid_path, value, cwd=child, ok=False)
+            self.assertEqual(child_config.read_bytes(), before)
 
     def test_invalid_inputs_leave_files_intact(self):
         self.cli("color", "red")
@@ -1477,6 +1584,61 @@ class TuicolorsTests(unittest.TestCase):
         self.assertEqual(self.state(), {
             "zsh": {str(pid): "working-sh"}, "codex": {"inside-wrapper": "completed"},
         })
+
+    # @proves s-p3fx9a
+    # @proves s-z4th8n
+    # @proves s-c7m4rg
+    # @proves s-ht8p5r
+    def test_help_lists_only_public_commands(self):  # {#it-d8i2rx}
+        output = self.cli("--help").stdout
+        for command in (
+            "run", "restart", "color", "statefile", "state",
+            "set", "theme", "describe", "reset", "allow-in-git", "install",
+            "uninstall",
+        ):
+            with self.subTest(command=command):
+                self.assertRegex(output, rf"(?m)^  +{command}\s+\S")
+        self.assertNotRegex(output, r"\bhook\b|_monitor|==SUPPRESS==")
+        self.assertNotRegex(output, r"\bsetcolors?\b")
+        self.assertIn("tuicolor", output.split())
+        self.assertIn("man 1 tuicolors", output)
+        self.assertIn("man 5 tuicolors", output)
+
+    # @proves s-vx7d4m
+    # @proves s-k8q3zn
+    # @proves s-j6w2pb
+    def test_help_documents_command_forms_without_running_them(self):  # {#it-lp7a4u}
+        cases = {
+            ("run",): ("monitor",),
+            ("restart",): ("monitor",),
+            ("color",): ("--dir", "--app", "--state", "COLOR", "in DIRECTORY"),
+            ("statefile",): ("--dir", "--app", "PATH", "in DIRECTORY"),
+            ("state",): ("--app", "--session", "--clear", "STATE"),
+            ("set",): (
+                "--app", "--dir", "color COLOR", "color bg|font [STATE] COLOR",
+                "STATE COLOR", "theme NAME", "in DIRECTORY", "directory scope",
+                "VAR VALUE", "set colors", "theme.lighter.colors.bg '#123456'",
+            ),
+            ("theme",): ("install", "list", "uninstall"),
+            ("theme", "install"): ("--replace", "FILE"),
+            ("theme", "list"): ("installed themes",),
+            ("theme", "uninstall"): ("NAME",),
+            ("describe",): ("FIELD", "theme [NAME]", "themes"),
+            ("reset",): ("in DIRECTORY",),
+            ("allow-in-git",): ("true", "false", "in DIRECTORY"),
+            ("install",): ("codex", "zsh"),
+            ("uninstall",): ("codex", "zsh"),
+        }
+        before = set(self.root.rglob("*"))
+        for command, phrases in cases.items():
+            with self.subTest(command=command):
+                result = self.cli(*command, "--help")
+                self.assertEqual(result.stderr, "")
+                output = " ".join(result.stdout.split())
+                self.assertIn(f"usage: tuicolors {' '.join(command)}", output)
+                for phrase in phrases:
+                    self.assertIn(phrase, output)
+        self.assertEqual(set(self.root.rglob("*")), before)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "motives": {
+    "m-b6p3v9": {
+      "hash": "e52bbe792b7747df2eb60a0acb6f8f4a3dea99bed859940436e71ac68818b187",
+      "status": "active"
+    },
+    "m-d3v8b7": {
+      "hash": "86f5830a242bf8fae400db67c74716a99f7696ad206f90c2446bb7ceb0352490",
+      "status": "active"
+    },
+    "m-g4k8f2": {
+      "hash": "828e1e2804aa0638b4b8669c4cd54053b2c20da0e8fbd96917e2fefbd6b9f29d",
+      "status": "active"
+    },
+    "m-h2r9kv": {
+      "hash": "95fffe7df4c08f86ec0a8b05c4950ad0960d8d2b23cfebbb2ce40a4bc9e406eb",
+      "status": "active"
+    },
+    "m-j4s6e8": {
+      "hash": "8e02a65fdae592bba37981599d9460fd1d723a4fe27e523709aae1fd49d636cd",
+      "status": "active"
+    },
+    "m-k8f4q2": {
+      "hash": "b23a118ed0b97ea2a7eab21bef27087a95b42c735dc4efea0fdcaeed9f5bd255",
+      "status": "active"
+    },
+    "m-m7cs8w": {
+      "hash": "3bac2d55c03aad8c3b38a798e82ac7eb135d9b40d1da195c09c3f2f157e97bb9",
+      "status": "active"
+    },
+    "m-n2h9f4": {
+      "hash": "7453f771543beca3d8d911508b36504baaadf5b8a8a33d66ca8af501e322e9f6",
+      "status": "active"
+    },
+    "m-p8j2s5": {
+      "hash": "ee6462b35f555c47ed9bb1c0f48f70f70c2c66b7df9fec3d2d2dfa2a2c31b0a8",
+      "status": "active"
+    },
+    "m-s8zp4q": {
+      "hash": "fc264bd0fff7c5475862cd3b68b7dd29d9c9ef14de9992d89901a9180778e27e",
+      "status": "active"
+    },
+    "m-u3h7a5": {
+      "hash": "9c2d78d1ec7841f611a49c5c1f1365be33e7991f0270d7e0a3defe8acfa6858c",
+      "status": "active"
+    },
+    "m-w7q2c6": {
+      "hash": "06f92041d40c0bf6c04aa89a7baf730ccf3a00ba2ca73bf56edf215dc00f7fb1",
+      "status": "active"
+    },
+    "m-y4dt5c": {
+      "hash": "5fff8007b8da5f24bba0ed6103b269dfe75039299627458381c8a19314f279ae",
+      "status": "active"
+    },
+    "m-y6g8v2": {
+      "hash": "0d59008dd067ad1695bd9770c1c1162a7e2e7142cffa7819c440a41ab951013b",
+      "status": "active"
+    },
+    "m-z7t3w8": {
+      "hash": "acd8cb74a7f2f2eb198b9c9c604662136264dbe86498b61851baa038fca76ae3",
+      "status": "active"
+    }
+  }
+}

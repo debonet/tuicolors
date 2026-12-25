@@ -11,6 +11,10 @@
     "tuicolors": "bin/tuicolors-npm",
     "tuicolor": "bin/tuicolors-npm"
   },
+  "man": [
+    "man/man1/tuicolors.1",
+    "man/man5/tuicolors.5"
+  ],
   "files": [
     "bin/tuicolors",
     "bin/tuicolors-npm",
@@ -20,13 +24,17 @@
     "bin/tuicolors_apps/*.zsh",
     "bin/tuicolors_platforms/*.py",
     "install.sh",
+    "man/man1/tuicolors.1",
+    "man/man5/tuicolors.5",
     "requirements.txt",
     "themes/*.yml",
     "themes/LICENSE",
     "themes/README.md"
   ],
   "scripts": {
-    "test": "python3 -B -m unittest discover -s test"
+    "test": "python3 -B -m unittest discover -s test",
+    "validate": "concord validate",
+    "spec-coverage": "concord spec-coverage"
   },
   "devDependencies": {
     "@debonet/idd": "^0.1.62"
