@@ -7,8 +7,11 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bin"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
+
+from tuicolors_bootstrap import ROOT, add_module_paths
+
+add_module_paths()
 
 import tuicolors_monitor as monitor
 

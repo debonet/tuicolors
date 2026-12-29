@@ -1,0 +1,59 @@
+from pathlib import Path
+import sys
+import unittest
+
+import yaml
+
+
+bootstrap = next(
+    parent / "bin" for parent in Path(__file__).resolve().parents
+    if (parent / "bin" / "tuicolors_bootstrap.py").is_file()
+)
+sys.path.insert(0, str(bootstrap))
+
+from tuicolors_bootstrap import ROOT, add_module_paths
+
+add_module_paths()
+
+from tuicolors_colors import relative_luminance
+
+
+class CoolorsPaletteDataTests(unittest.TestCase):
+    # @proves s-q9cx3m
+    # @proves s-t6vq2b
+    # @proves s-z8kn3p
+    # @proves s-h7dm4w
+    # @proves s-mx9t6c
+    # @proves s-tc0084
+    # {#ut-j6p4ke}
+    def test_cobalt_denim_is_a_palette_variant_pair_in_the_coolors_pack(self):
+        directory = ROOT / "theme-packs" / "coolors-trending"
+        names = sorted(directory.glob("*.yml"))
+        source = directory / "cobalt_denim.yml"
+        self.assertIn(source, names)
+        self.assertIn(len(names), range(180, 221))
+        sources = set()
+        for path in names:
+            with path.open(encoding="utf-8") as stream:
+                header = stream.readline().strip()
+            self.assertTrue(header.startswith(
+                "# Palette from Coolors Trending: https://coolors.co/",
+            ))
+            sources.add(frozenset(header.rsplit("/", 1)[1].split("-")))
+            self.assertFalse(path.stem.startswith("coolors_"))
+        self.assertEqual(len(sources), len(names))
+        document = yaml.safe_load(source.read_text(encoding="utf-8"))
+        self.assertNotIn("status(working*)", document)
+        self.assertNotIn("status(completed*)", document)
+        backgrounds = []
+        for label in ("darker", "lighter"):
+            colors = document["theme"][label]["colors"]
+            self.assertEqual(set(colors), {"bg", "font"})
+            bg, font = (
+                relative_luminance(bytes.fromhex(colors[channel].removeprefix("#")))
+                for channel in ("bg", "font")
+            )
+            backgrounds.append(bg)
+            low, high = sorted((bg, font))
+            self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+        self.assertLess(*backgrounds)

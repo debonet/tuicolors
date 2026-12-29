@@ -1,6 +1,6 @@
+# @spec modules/cli-and-integrations/specs/cli-and-integrations.md
+# @spec modules/terminal-monitor/specs/terminal-monitor.md
 import contextlib
-import importlib.machinery
-import importlib.util
 import io
 import os
 from pathlib import Path
@@ -12,19 +12,18 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin" / "tuicolors"
-sys.path.insert(0, str(CLI.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 
+from tuicolors_bootstrap import ROOT, add_module_paths
+
+add_module_paths()
+
+import tuicolors_cli as cli
 import tuicolors_monitor
 from tuicolors_platforms import macos_ghostty
 
 
-def load_cli():
-    loader = importlib.machinery.SourceFileLoader("terminal_adapter_cli", str(CLI))
-    cli = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-    loader.exec_module(cli)
-    return cli
+CLI = ROOT / "bin" / "tuicolors"
 
 
 class TerminalAdapterTests(unittest.TestCase):
@@ -43,7 +42,6 @@ class TerminalAdapterTests(unittest.TestCase):
     # @proves s-g4pb2t
     # {#it-nzxqxx}
     def test_cli_registers_and_selects_a_second_adapter(self):
-        cli = load_cli()
         with patch.dict(cli.TERMINAL_ADAPTERS, {"other": self.adapter}), \
              patch.dict(os.environ, {"TERM_PROGRAM": "other"}), \
              patch.object(cli, "start_monitor") as start, \
@@ -79,38 +77,10 @@ class TerminalAdapterTests(unittest.TestCase):
         self.adapter.set_background.assert_called_once_with(9, "#123456")
         self.adapter.set_foreground.assert_called_once_with(9, "#abcdef")
 
-    # @proves s-q3kd7n
-    # {#ut-dbsib8}
-    def test_ghostty_recognizes_only_ghostty_on_macos(self):
-        self.assertTrue(macos_ghostty.supports_current_terminal(
-            "darwin", {"TERM_PROGRAM": "Ghostty"}
-        ))
-        self.assertFalse(macos_ghostty.supports_current_terminal(
-            "linux", {"TERM_PROGRAM": "ghostty"}
-        ))
-        self.assertFalse(macos_ghostty.supports_current_terminal(
-            "darwin", {"TERM_PROGRAM": "other"}
-        ))
-        self.assertFalse(macos_ghostty.supports_current_terminal("darwin", {}))
-
-    # @proves s-x5sb4p
-    # {#ut-ppomru}
-    def test_ghostty_starts_its_repaint_for_the_retained_terminal(self):
-        with patch.object(macos_ghostty.os, "ttyname", return_value="/dev/ttys002") as name, \
-             patch.object(macos_ghostty.subprocess, "Popen") as start:
-            self.assertIs(macos_ghostty.start_repaint(9, 10), start.return_value)
-        name.assert_called_once_with(9)
-        command = start.call_args.args[0]
-        self.assertEqual(command[:2], ["/usr/bin/osascript", "-e"])
-        self.assertIn('tell application "Ghostty"', command[2])
-        self.assertEqual(command[-1], "/dev/ttys002")
-        self.assertEqual(start.call_args.kwargs["pass_fds"], (10,))
-
     # @proves s-r9zc5f
     # @proves s-w6vg8m
     # {#it-elnrv9}
     def test_restart_dispatches_legacy_and_named_adapters_safely(self):
-        cli = load_cli()
         cwd = self.directory / "directory with spaces"
         legacy = self.directory / "ttys001.context"
         named = self.directory / "ttys002.context"

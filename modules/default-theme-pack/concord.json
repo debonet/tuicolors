@@ -1,0 +1,47 @@
+{
+  "name": "tuicolors-default-themes",
+  "suites": [
+    {
+      "name": "theme-contract",
+      "directories": [
+        "contract/test"
+      ]
+    }
+  ],
+  "intent_directories": [
+    "intent"
+  ],
+  "guidance_directories": [
+    "guidance"
+  ],
+  "languages": [
+    "python"
+  ],
+  "read_directories": [
+    "."
+  ],
+  "ignored_directories": [
+    ".git",
+    "node_modules",
+    "tmp",
+    "dist",
+    "coverage"
+  ],
+  "record_file": "contract/test/interactive-passes.jsonl",
+  "project_id": "project-46a055a37c0e4402",
+  "spec_directories": [
+    "contract/specs"
+  ],
+  "coverage": {
+    "source_directories": ["contract"],
+    "commands_before": [],
+    "review_file": "contract/test/coverage-review.md",
+    "runs": [
+      {
+        "name": "theme-contract",
+        "directory": "contract/test",
+        "runner": "pytest"
+      }
+    ]
+  }
+}

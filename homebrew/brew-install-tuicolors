@@ -1,0 +1,19 @@
+#!/bin/sh
+# Install Tuicolors and run its setup from the calling terminal.
+set -eu
+
+if [ "$#" -ne 0 ]; then
+    if [ "$#" -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
+        printf '%s\n' 'Usage: brew install-tuicolors' 'Install Tuicolors and choose app support.'
+        exit 0
+    else
+        printf '%s\n' 'Usage: brew install-tuicolors' >&2
+        exit 2
+    fi
+fi
+
+brew_command=${HOMEBREW_BREW_FILE:-brew}
+formula=debonet/tap/tuicolors
+"$brew_command" install "$formula"
+keg_bin=$("$brew_command" --prefix "$formula")/bin
+exec "$keg_bin/tuicolors" setup

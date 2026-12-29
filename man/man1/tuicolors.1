@@ -138,16 +138,23 @@ The app and session ID default to the parent process's command name and PID.
 Use
 .Fl Fl clear
 in place of the status to remove the session entry.
+.It Cm setup
+Register missing bundled themes and initialize the home configuration if absent.
+In a terminal, offer to install support for all, selected, or none of the
+detected apps. Selected mode asks for confirmation for each app.
 .It Cm install Ar app
-Install the
-.Cm zsh
-or
-.Cm codex
-integration.
-The zsh integration starts the monitor in new interactive Ghostty shells
-and reports command starts and outcomes.
-The Codex integration registers app lifecycle hooks and adds a default
-blocked color rule.
+Install the named integration.
+Available apps are
+.Cm bash ,
+.Cm claude ,
+.Cm codex ,
+.Cm fish ,
+.Cm tcsh ,
+and
+.Cm zsh .
+Shell integrations start the monitor in new interactive Ghostty shells and
+report command starts and outcomes.
+Claude Code and Codex integrations register their app lifecycle hooks.
 .It Cm uninstall Ar app
 Remove the selected app integration.
 .It Xo
@@ -218,7 +225,7 @@ may appear anywhere before
 .Fl Fl .
 Color edits through
 .Cm set
-default to Codex in a Codex session and to zsh otherwise.
+default to the detected app or shell, with zsh as the fallback.
 Theme selection and variable assignments
 without
 .Fl Fl app

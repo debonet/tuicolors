@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+concord validate || exit 1

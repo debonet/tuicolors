@@ -1,0 +1,11 @@
+--- a/theme-packs/coolors-trending/cobalt_denim.yml
++++ b/theme-packs/coolors-trending/cobalt_denim.yml
+@@ -1,0 +2,8 @@
++@implements s-q9cx3m
++@implements s-t6vq2b
++@implements s-z8kn3p
++@implements s-h7dm4w
++@implements s-mx9t6c
++@implements s-tc0084
++#im-5a04d7f1
++@tested-by #ut-j6p4ke

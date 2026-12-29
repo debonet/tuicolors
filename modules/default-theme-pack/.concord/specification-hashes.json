@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "statements": {
+    "s-tc0083": {
+      "hash": "a9a8d905367cbd91629afaa98eda6d673b774e7a4731b86b5eb9bf28ace25cd4",
+      "status": "active",
+      "algorithmVersion": 2
+    },
+    "s-j4mt7k": {
+      "hash": "b53e577ce3af8924144c0b1123f863cf119d291efd3e70ec96525e9474ce40b7",
+      "status": "active",
+      "algorithmVersion": 2
+    }
+  }
+}

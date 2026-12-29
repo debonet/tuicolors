@@ -1,0 +1,35 @@
+#!/bin/sh
+# Update a local tap from an already published Tuicolors release.
+set -eu
+
+if [ "$#" -ne 2 ]; then
+    printf '%s\n' 'Usage: homebrew/prepare-tap vVERSION TAP_CHECKOUT' >&2
+    exit 2
+fi
+
+tag=$1
+tap=$2
+case "$tag" in
+    *[!v0-9.]*) printf '%s\n' 'Use a vMAJOR.MINOR.PATCH tag.' >&2; exit 2 ;;
+esac
+if ! printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
+   ! tap=$(git -C "$tap" rev-parse --show-toplevel); then
+    printf '%s\n' 'Provide a vMAJOR.MINOR.PATCH tag and a tap checkout.' >&2
+    exit 2
+fi
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+source_url="https://github.com/debonet/tuicolors/archive/refs/tags/$tag.tar.gz"
+mkdir -p "$here/../tmp"
+scratch=$(mktemp -d "$here/../tmp/homebrew-release.XXXXXX")
+trap 'rm -f "$scratch/source.tar.gz" "$scratch/tuicolors.rb"; rmdir "$scratch"' EXIT
+curl --fail --silent --show-error --location "$source_url" -o "$scratch/source.tar.gz"
+checksum=$(shasum -a 256 "$scratch/source.tar.gz")
+sha256=${checksum%% *}
+
+sed -e "s|@SOURCE_URL@|$source_url|g" \
+    -e "s|@VERSION@|${tag#v}|g" \
+    -e "s|@SOURCE_SHA256@|$sha256|g" "$here/tuicolors.rb.in" > "$scratch/tuicolors.rb"
+install -d "$tap/Formula" "$tap/cmd"
+install -m 644 "$scratch/tuicolors.rb" "$tap/Formula/tuicolors.rb"
+install -m 755 "$here/brew-install-tuicolors" "$tap/cmd/brew-install-tuicolors"

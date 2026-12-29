@@ -1,0 +1,314 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import pty
+import select
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class DistributionEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory(dir=ROOT / "tmp")
+        self.addCleanup(workspace.cleanup)
+        self.workspace = Path(workspace.name)
+        self.home = self.workspace / "home"
+        self.home.mkdir()
+        self.bin = self.workspace / "commands"
+        self.bin.mkdir()
+        self.env = {
+            **os.environ,
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.home / "config"),
+            "XDG_STATE_HOME": str(self.home / "state"),
+            "PATH": f"{self.bin}:{os.environ['PATH']}",
+        }
+
+    def command(self, name, source):
+        target = self.bin / name
+        target.write_text("#!/bin/sh\n" + source)
+        target.chmod(0o755)
+        return target
+
+    def run_command(self, *args, env=None):
+        result = subprocess.run(
+            args, cwd=ROOT, env=self.env if env is None else env,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, timeout=15, check=True,
+        )
+        return result.stdout
+
+    # @proves s-gv7k4a
+    # {#ut-jmz6v2}
+    def test_npm_declares_both_manual_pages_and_packs_them(self):
+        manifest = json.loads((ROOT / "package.json").read_text())
+        expected = ["man/man1/tuicolors.1", "man/man5/tuicolors.5"]
+        self.assertEqual(manifest["man"], expected)
+        for target in expected:
+            self.assertIn(target, manifest["files"])
+            self.assertIn(".Dt TUICOLORS " + target[-1], (ROOT / target).read_text())
+
+    # @proves s-x5q3b8
+    # @proves s-r6t4m2
+    # @proves s-j7d2n5
+    # @proves s-y3j8xq
+    # @proves s-f7k4pq
+    # @proves s-v6x8tn
+    # @proves s-j2w5me
+    # {#ut-r7w3qc}
+    def test_npm_targets_dispatch_to_global_concord_and_unittest(self):
+        manifest = json.loads((ROOT / "package.json").read_text())
+        self.assertNotIn("@debonet/concord", manifest.get("dependencies", {}))
+        self.assertNotIn("@debonet/concord", manifest.get("devDependencies", {}))
+        log = self.workspace / "commands.log"
+        self.env["TEST_COMMAND_LOG"] = str(log)
+        self.command("concord", 'printf "global %s %s\\n" "$PWD" "$*" >> "$TEST_COMMAND_LOG"\n')
+        self.command("python3", 'printf "python %s\\n" "$*" >> "$TEST_COMMAND_LOG"\n')
+        npm = "npm"
+        self.run_command(npm, "run", "validate", "--", "--dirty")
+        self.run_command(npm, "run", "spec-coverage")
+        self.run_command(npm, "test")
+        self.run_command(npm, "run", "test:full")
+        self.run_command(npm, "run", "test:unittest")
+        self.assertEqual(log.read_text().splitlines(), [
+            f"global {ROOT} validate --dirty",
+            f"global {ROOT}/modules/default-theme-pack spec-coverage",
+            f"global {ROOT} spec-coverage",
+            f"global {ROOT} test",
+            f"global {ROOT} test --full",
+            "python -B -m unittest discover -s test",
+        ])
+
+    # @proves s-c8h2df
+    # @proves s-f6k3zp
+    # {#ut-fj3k8t}
+    def test_concord_declares_python_programs_and_pytest_suites(self):
+        config = json.loads((ROOT / "concord.json").read_text())
+        self.assertIn("python", config["languages"])
+        self.assertIn(".", config["read_directories"])
+        covered = config["coverage"]
+        for source, filename in (
+            ("bin", "tuicolors_bootstrap.py"),
+            ("modules/session-state/src", "tuicolors_state.py"),
+            ("modules/terminal-monitor/src", "tuicolors_monitor.py"),
+            ("modules/configuration-and-color-rules/src", "tuicolors_config.py"),
+            ("modules/ghostty-support/src", "tuicolors_platforms/macos_ghostty.py"),
+            ("modules/cli-and-integrations/src", "tuicolors_cli.py"),
+        ):
+            self.assertIn(source, covered["source_directories"])
+            self.assertTrue((ROOT / source / filename).is_file())
+        suites = {
+            suite["name"]: suite["directories"] for suite in config["suites"]
+            if any(list((ROOT / directory).glob("test_*.py"))
+                   for directory in suite["directories"])
+        }
+        for run in covered["runs"]:
+            if run["name"] not in suites:
+                continue
+            self.assertEqual(run["runner"], "pytest")
+            self.assertIn(run["directory"], suites.pop(run["name"]))
+            self.assertTrue(list((ROOT / run["directory"]).glob("test_*.py")))
+        self.assertFalse(suites)
+
+    def use_existing_python_environment(self):
+        interpreter = shlex.quote(sys.executable)
+        self.command("python3", f"""\
+if [ "$1 $2" = '-m venv' ]; then
+    mkdir -p "$3/bin"
+    cat > "$3/bin/python" <<'PYTHON'
+#!/bin/sh
+if [ "$1 $2" = '-m pip' ]; then exit 0; fi
+exec {interpreter} "$@"
+PYTHON
+    chmod +x "$3/bin/python"
+else
+    exec {interpreter} "$@"
+fi
+""")
+
+    def register_existing_theme(self):
+        registry = self.home / "config/tuicolors/themes"
+        registry.mkdir(parents=True)
+        coolors = ROOT / "theme-packs/coolors-trending"
+        current = next(iter(sorted(coolors.glob("*.yml"))))
+        local = registry / current.name
+        local.write_text("# local theme override\n")
+        return local
+
+    def verify_both_theme_packs(self, local):
+        self.assertEqual(local.read_text(), "# local theme override\n")
+        registry = local.parent
+        for source in (ROOT / "modules/default-theme-pack",
+                       ROOT / "theme-packs/coolors-trending"):
+            expected = {theme.name for theme in source.glob("*.yml")}
+            self.assertTrue(expected)
+            self.assertTrue(expected <= {theme.name for theme in registry.glob("*.yml")})
+
+    def verify_no_enabled_apps(self):
+        for name in (".zshrc", ".bashrc", ".tcshrc", ".codex/hooks.json",
+                     ".claude/settings.json", "config/fish/config.fish"):
+            self.assertFalse((self.home / name).exists(), name)
+
+    # @proves s-k2b6dx
+    # @proves s-u4qh8p
+    # @proves s-e7tp5v
+    # @proves s-n6d4yf
+    # {#ut-t3f8rx}
+    def test_checkout_places_manuals_and_registers_both_packs_without_app_edits(self):
+        self.use_existing_python_environment()
+        local = self.register_existing_theme()
+        self.run_command("/bin/sh", str(ROOT / "install.sh"))
+        for section in ("1", "5"):
+            path = f"man{section}/tuicolors.{section}"
+            installed = self.home / ".local/share/man" / path
+            self.assertEqual(installed.read_bytes(), (ROOT / "man" / path).read_bytes())
+        self.verify_both_theme_packs(local)
+        self.verify_no_enabled_apps()
+
+    # @proves s-v3rf9k
+    # @proves s-e7tp5v
+    # {#ut-vw4rm7}
+    def test_npm_launcher_registers_both_packs_and_keeps_existing_themes(self):
+        self.use_existing_python_environment()
+        local = self.register_existing_theme()
+        out = self.run_command(sys.executable, "bin/tuicolors-npm", "theme", "list")
+        self.assertIn(local.stem, out.splitlines())
+        self.verify_both_theme_packs(local)
+        self.verify_no_enabled_apps()
+
+    # @proves s-h5q8zb
+    # @proves s-n6d4yf
+    # {#ut-s7v4mq}
+    def test_checkout_prompts_in_a_terminal_and_declining_preserves_app_files(self):
+        self.use_existing_python_environment()
+        zsh = self.home / ".zshrc"
+        zsh.write_text("# user's existing startup\n")
+        self.env["ZDOTDIR"] = str(self.home)
+        master, terminal = pty.openpty()
+        with subprocess.Popen(
+            ["/bin/sh", ROOT / "install.sh"], cwd=ROOT, env=self.env,
+            stdin=terminal, stdout=terminal, stderr=terminal,
+        ) as installer:
+            try:
+                os.close(terminal)
+                deadline = time.monotonic() + 15
+                out = bytearray()
+                while b"[A]ll / [s]elected / [n]one" not in out:
+                    remaining = deadline - time.monotonic()
+                    self.assertGreater(remaining, 0, out.decode(errors="replace"))
+                    self.assertTrue(select.select([master], [], [], remaining)[0])
+                    out.extend(os.read(master, 4096))
+                os.write(master, b"N\n")
+                self.assertEqual(installer.wait(timeout=5), 0, out.decode(errors="replace"))
+            finally:
+                os.close(master)
+                if installer.poll() is None:
+                    installer.terminate()
+        self.assertEqual(zsh.read_text(), "# user's existing startup\n")
+        self.assertFalse((self.home / ".codex/hooks.json").exists())
+
+    # @proves s-u9x7rk
+    # {#ut-s2m6xr}
+    def test_tap_command_runs_setup_at_the_selected_keg(self):
+        keg = self.workspace / "keg with spaces"
+        binary = keg / "bin/tuicolors"
+        binary.parent.mkdir(parents=True)
+        binary.write_text('#!/bin/sh\nprintf "%s:%s" "$1" "$(test -t 0 && echo tty)"\n')
+        binary.chmod(0o755)
+        brew_log = self.workspace / "brew.log"
+        brew = self.command("brew", """\
+printf '%s\n' "$*" >> "$TEST_BREW_LOG"
+case "$1" in
+    install) exit 0;;
+    --prefix) printf '%s\n' "$TEST_KEG";;
+esac
+""")
+        env = {**self.env, "HOMEBREW_BREW_FILE": str(brew),
+               "TEST_BREW_LOG": str(brew_log), "TEST_KEG": str(keg)}
+        master, terminal = pty.openpty()
+        try:
+            subprocess.run([ROOT / "homebrew/brew-install-tuicolors"], cwd=ROOT,
+                           env=env, stdin=terminal, stdout=terminal, check=True,
+                           timeout=5)
+            self.assertEqual(os.read(master, 100), b"setup:tty")
+        finally:
+            os.close(master)
+            os.close(terminal)
+        self.assertEqual(brew_log.read_text().splitlines(), [
+            "install debonet/tap/tuicolors", "--prefix debonet/tap/tuicolors",
+        ])
+
+    def brew_recipe(self):
+        archive = b"pinned source"
+        checksum = hashlib.sha256(archive).hexdigest()
+        version = "v3.2.0"
+        release = f"https://github.com/debonet/tuicolors/archive/refs/tags/{version}.tar.gz"
+        tap = self.workspace / "tap"
+        self.run_command("git", "init", "--quiet", tap)
+        self.command("curl", 'printf "%s" "$TEST_SOURCE" > "$7"\n')
+        self.run_command(ROOT / "homebrew/prepare-tap", version, tap,
+                         env={**self.env, "TEST_SOURCE": archive.decode()})
+        return tap / "Formula/tuicolors.rb", release, checksum
+
+    def install_formula(self, keg, recipe):
+        helper = Path(__file__).with_name("trace_homebrew_install.rb")
+        result = self.run_command("ruby", helper, recipe, env={
+            **self.env, "TEST_KEG": str(keg), "TEST_PREFIX": str(self.workspace),
+        })
+        return json.loads(result)
+
+    # @proves s-c4j7vg
+    # @proves s-b2f6qd
+    # @proves s-n6d4yf
+    # @proves s-v8k3am
+    # {#ut-c9fr2k}
+    def test_formula_stages_release_contents_without_touching_user_settings(self):
+        recipe, release, checksum = self.brew_recipe()
+        first = self.workspace / "Cellar/tuicolors/3.2.0"
+        second = self.workspace / "Cellar/tuicolors/3.2.1"
+        config = self.home / ".tuicolors"
+        config.write_text("# user settings\n")
+        local = self.register_existing_theme()
+        trace = self.install_formula(first, recipe)
+        self.assertEqual((trace["release"], trace["checksum"]), (release, checksum))
+        wheel = trace["wheel_install"]
+        self.assertTrue(wheel["isolated"])
+        self.assertTrue(wheel["interpreter"].endswith("/python@3.14/bin/python3.14"))
+        self.assertRegex(wheel["wheel"], r"^pyyaml-.*-cp314-.*_arm64\.whl$")
+        for name in ("man1/tuicolors.1", "man5/tuicolors.5"):
+            self.assertEqual((first / "share/man" / name).read_bytes(),
+                             (ROOT / "man" / name).read_bytes())
+        for pack in ("modules/default-theme-pack", "theme-packs/coolors-trending"):
+            expected = {file.name for file in (ROOT / pack).glob("*.yml")}
+            self.assertTrue(expected)
+            self.assertEqual(expected, {file.name for file in
+                                        (first / "libexec" / pack).glob("*.yml")})
+        self.assertEqual(config.read_text(), "# user settings\n")
+        self.assertEqual(local.read_text(), "# local theme override\n")
+        self.verify_no_enabled_apps()
+        self.install_formula(second, recipe)
+        opt = self.workspace / "opt/tuicolors"
+        opt.parent.mkdir()
+        opt.symlink_to(first, target_is_directory=True)
+        launcher = opt / "bin/tuicolors"
+        original = self.run_command("/bin/sh", launcher).splitlines()
+        opt.unlink()
+        opt.symlink_to(second, target_is_directory=True)
+        updated = self.run_command("/bin/sh", launcher).splitlines()
+        self.assertEqual(original, [str(launcher), str(first / "libexec/bin/tuicolors")])
+        self.assertEqual(updated, [str(launcher), str(second / "libexec/bin/tuicolors")])
+
+    # @proves s-z6m2ap
+    # {#ut-k9w2cz}
+    def test_formula_caveats_point_to_interactive_setup(self):
+        recipe, _, _ = self.brew_recipe()
+        trace = self.install_formula(self.workspace / "payload", recipe)
+        self.assertIn("Run tuicolors setup", trace["caveats"])

@@ -1,0 +1,82 @@
+class Tuicolors < Formula
+  include Language::Python::Virtualenv
+
+  desc "Show shell and application states with terminal colors in Ghostty"
+  homepage "https://github.com/debonet/tuicolors"
+  url "@SOURCE_URL@"
+  version "@VERSION@"
+  sha256 "@SOURCE_SHA256@"
+
+  depends_on "python@3.14"
+  depends_on :macos
+
+  on_arm do
+    resource "pyyaml" do
+      url "https://files.pythonhosted.org/packages/bd/9c/4d95bb87eb2063d20db7b60faa3840c1b18025517ae857371c4dd55a6b3a/pyyaml-6.0.3-cp314-cp314-macosx_11_0_arm64.whl",
+          using: :nounzip
+      sha256 "34d5fcd24b8445fadc33f9cf348c1047101756fd760b4dacb5c3e99755703310"
+    end
+  end
+
+  on_intel do
+    resource "pyyaml" do
+      url "https://files.pythonhosted.org/packages/9d/8c/f4bd7f6465179953d3ac9bc44ac1a8a3e6122cf8ada906b4f96c60172d43/pyyaml-6.0.3-cp314-cp314-macosx_10_13_x86_64.whl",
+          using: :nounzip
+      sha256 "8d1fab6bb153a416f9aeb4b8763bc0f22a5586065f86f7664fc23339fc1c1fac"
+    end
+  end
+
+  def install
+    python = Formula["python@3.14"].opt_bin/"python3.14"
+    venv = virtualenv_create(libexec/"venv", python, system_site_packages: false)
+    wheel = resource("pyyaml")
+    wheel.stage { venv.pip_install(Pathname.pwd/wheel.downloader.basename) }
+
+    (libexec/"bin").install "bin/tuicolors", "bin/tuicolors_bootstrap.py", "bin/tuicolors_apps"
+    Pathname.glob("modules/*/src").each do |source|
+      (libexec/source.dirname).install source
+    end
+    (libexec/"modules/default-theme-pack").install Dir["modules/default-theme-pack/*.yml"],
+                                                   "modules/default-theme-pack/LICENSE",
+                                                   "modules/default-theme-pack/README.md"
+    (libexec/"theme-packs").install "theme-packs/coolors-trending"
+    man1.install "man/man1/tuicolors.1"
+    man5.install "man/man5/tuicolors.5"
+
+    (bin/"tuicolors").write <<~SH
+      #!/bin/sh
+      export TUICOLORS_EXECUTABLE="#{opt_bin}/tuicolors"
+      exec "#{libexec}/venv/bin/python" "#{libexec}/bin/tuicolors" "$@"
+    SH
+    bin.install_symlink "tuicolors" => "tuicolor"
+  end
+
+  def caveats
+    <<~EOS
+      Run tuicolors setup to register bundled themes and choose app support.
+      To do both steps together, use brew install-tuicolors.
+    EOS
+  end
+
+  test do
+    assert_match "setup", shell_output("#{bin}/tuicolors --help")
+    assert_predicate man1/"tuicolors.1", :exist?
+    assert_predicate man5/"tuicolors.5", :exist?
+    refute_predicate testpath/".tuicolors", :exist?
+    ENV["XDG_CONFIG_HOME"] = (testpath/"config").to_s
+    system bin/"tuicolors", "setup"
+    assert_predicate testpath/".tuicolors", :exist?
+    refute_predicate testpath/".zshrc", :exist?
+    refute_predicate testpath/".codex/hooks.json", :exist?
+    assert_includes shell_output("#{bin}/tuicolors theme list").lines.map(&:chomp), "default"
+
+    %w[bash fish tcsh zsh].each do |shell|
+      script = shell_output("#{bin}/tuicolors _shell-path #{shell}").strip
+      assert_predicate Pathname(script), :file?
+    end
+    system bin/"tuicolors", "install", "bash"
+    assert_includes (testpath/".bashrc").read, (opt_bin/"tuicolors").to_s
+    system bin/"tuicolors", "uninstall", "bash"
+    refute_includes (testpath/".bashrc").read, "tuicolors"
+  end
+end

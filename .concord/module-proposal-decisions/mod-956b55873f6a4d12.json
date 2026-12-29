@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "id": "mod-956b55873f6a4d12",
+  "evidence_fingerprint": "956b55873f6a4d128e202f6b8f3f1cd46191dfd4c178800d5829d18c87c8e482",
+  "disposition": "acted-upon",
+  "note": "Apply the six agreed Tuicolors modules with the reviewed specification and test destinations.",
+  "reviewed_at": "2026-12-29T19:00:42.659Z",
+  "intent_id": "m-m4jc7v",
+  "scope": {
+    "kind": "model-proposal:mod-956b55873f6a4d12",
+    "affected_paths": [
+      "bin/tuicolors_picker.py",
+      "bin/tuicolors_platforms/macos_ghostty.py",
+      "bin/tuicolors_theme_history.py",
+      "bin/tuicolors_themes.py",
+      "specs/build.md",
+      "specs/v3-shell-colors.md",
+      "test/test_tuicolors_coolors_pack.py",
+      "test/test_tuicolors_ghostty_input.py",
+      "test/test_tuicolors_monitor_activity.py",
+      "test/test_tuicolors_picker.py",
+      "test/test_tuicolors_terminal_adapters.py",
+      "test/test_tuicolors_theme_history.py",
+      "test/test_tuicolors_theme_packs.py",
+      "test/test_tuicolors_theme_renames.py",
+      "test/test_tuicolors_v3.py"
+    ]
+  }
+}

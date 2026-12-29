@@ -1,4 +1,3 @@
-# @spec specs/v3-shell-colors.md
 from pathlib import Path
 import re
 import sys
@@ -6,14 +5,36 @@ import unittest
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-PACK = ROOT / "theme-packs" / "coolors-trending"
-sys.path.insert(0, str(ROOT / "bin"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
+
+from tuicolors_bootstrap import ROOT, add_module_paths
+
+add_module_paths()
 
 from tuicolors_colors import relative_luminance
 
 
+PACK = ROOT / "theme-packs" / "coolors-trending"
+
+
 class CoolorsThemePackTests(unittest.TestCase):
+    # @proves s-tc0084
+    # {#it-q8vy3c}
+    def test_bundled_palette_roles_are_separate_from_stock_and_coolors_themes(self):
+        roots = (ROOT / "modules/default-theme-pack", PACK)
+        for root in roots:
+            sources = sorted(root.glob("*.yml"))
+            self.assertTrue(sources)
+            for source in sources:
+                with self.subTest(theme=source.stem):
+                    settings = yaml.safe_load(source.read_text(encoding="utf-8"))
+                    self.assertIn("lighter", settings["theme"])
+                    self.assertIn("darker", settings["theme"])
+                    self.assertFalse(any(
+                        key.startswith(("status(working", "status(completed"))
+                        for key in settings
+                    ))
+
     # @proves s-q9cx3m
     # @proves s-t6vq2b
     # @proves s-z8kn3p
@@ -23,7 +44,8 @@ class CoolorsThemePackTests(unittest.TestCase):
     def test_coolors_pack_uses_distinct_source_palettes_with_legible_colors(self):
         themes = sorted(PACK.glob("*.yml"))
         self.assertIn(len(themes), range(180, 221))
-        stock_names = {theme.stem for theme in (ROOT / "themes").glob("*.yml")}
+        stock = ROOT / "modules" / "default-theme-pack"
+        stock_names = {theme.stem for theme in stock.glob("*.yml")}
         self.assertTrue(stock_names.isdisjoint(theme.stem for theme in themes))
         palettes = set()
         layouts = set()

@@ -1,0 +1,150 @@
+# CLI and Integrations
+
+Statement ids: complete
+
+## Starting the terminal monitor
+
+* {#s-g4pb2t <arch,m-m7nj2b} The CLI selects a registered adapter for the current terminal when starting a monitor.
+* {#s-tc0132 <arch} `tuicolors` and `tuicolors run` start the monitor and return.
+
+## Theme picker
+
+* {#s-k3qy6f <m-r4h8zk} `tuicolors pick theme` opens an interactive list of installed themes.
+* {#s-y5rc8m <m-r4h8zk} The picker lists previously used themes in descending order of last use, followed by unused themes.
+* {#s-w2gv9n <m-r4h8zk} The picker orders unused themes and themes tied for last use alphabetically.
+* {#s-j9cw3m <m-rw7g2h} `tuicolors pick theme [PATTERN]` filters installed theme names by a case-sensitive shell glob when a pattern is supplied.
+* {#s-u8pb2h <arch,m-rw7g2h} The picker uses all installed themes when the optional pattern is omitted.
+* {#s-n5zx7f <arch,m-rw7g2h} The picker lists matching themes in the normal recent-use and alphabetical order.
+* {#s-v9cn5r <arch,m-rw7g2h} A picker pattern with no matches reports a no-match error before opening the picker.
+* {#s-q8b2dx <arch,m-rw7g2h} A picker pattern with no matches leaves configuration and theme history unchanged.
+* {#s-p8kc5r <m-r4h8zk} The up and down arrow keys move the highlight to the adjacent theme when one exists.
+* {#s-c4tb8w <m-r4h8zk} The right column has separate lighter and darker previews showing the highlighted theme's foreground and background colors.
+* {#s-b6xq7m <arch,m-r4h8zk} When the terminal is too narrow for both columns, the picker places the previews below the list.
+* {#s-f3mn5p <m-r4h8zk} Enter applies the highlighted theme using the same configuration edit as `tuicolors set theme`.
+* {#s-j9br3v <m-r4h8zk} The picker accepts the same `--app`, `--dir`, and `in DIRECTORY` scope controls as `tuicolors set theme`.
+* {#s-d7zh4n <m-r4h8zk} Escape exits the picker with configuration and theme history unchanged.
+* {#s-x8tw4k <arch,m-r4h8zk} The picker restores the terminal display and input mode on exit.
+* {#s-m8b5yr <arch,m-r4h8zk} If standard input or standard output is not connected to a terminal, the picker reports that a terminal is required and leaves the display unchanged.
+* {#s-n6mp2v <arch,m-r4h8zk} A successful named or random `tuicolors set theme` records the applied theme's last-use time.
+* {#s-g5kd7x <arch,m-r4h8zk} A successful picker selection records the applied theme's last-use time.
+
+## Configuration inspection
+
+* {#s-tc0103 <arch} `tuicolors describe themes` lists installed themes and the bundled default by name and description.
+* {#s-tc0104 <arch} A theme with no description displays `No description provided.`
+* {#s-tc0105 <arch} `tuicolors describe theme` displays the effective palette for the current context.
+* {#s-tc0106 <arch} The effective palette name comes from the latest applicable palette include and is retained by inline overrides.
+* {#s-tc0107 <arch} `tuicolors describe theme NAME` displays the named installed theme's description and YAML settings.
+* {#s-tc0108 <arch} A theme description may be supplied at the top level or under `theme`.
+* {#s-tc0109 <arch} `tuicolors describe` prints the combined configuration for the current directory as YAML.
+* {#s-tc0110 <arch} Describing the combined configuration merges compatible settings and preserves rule order where selectors overlap.
+* {#s-tc0111 <arch} `tuicolors describe FIELD [FIELD ...]` prints the requested fields with optional dot-separated `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` prefixes.
+* {#s-tc0112 <arch} A field description uses the current directory, app, and session status for omitted selectors.
+* {#s-tc0113 <arch} App and status globs in field descriptions select known apps and configured status entries.
+* {#s-tc0114 <arch} Describing color fields resolves the effective expressions and preserves frame durations.
+* {#s-tc0115 <arch} Inspecting configuration leaves terminal and app state unchanged.
+
+## Configuration commands
+
+* {#s-v9pr6b <arch,m-m7cs8w} `set`, `color`, `statefile`, `allow-in-git`, and `reset` accept a trailing `in DIRECTORY` to select an existing directory's configuration.
+* {#s-tc0129 <arch} A directory edit target expands `~` to the user's home and resolves relative paths from the command's working directory.
+* {#s-tc0131 <arch} Where supported, `--app` and `--dir` may appear anywhere before the `--` option terminator.
+* {#s-tc0141 <arch} `tuicolor set color bg|font COLOR` applies the selected app's preset for that channel.
+* {#s-tc0142 <arch} `tuicolor set color bg|font STATE COLOR` sets the selected state's rule for that channel.
+* {#s-p7mj3v <arch,m-y4dt5c} `tuicolors set STATE COLOR` sets the background rule for a built-in state name, a shell command state, or a state glob.
+* {#s-p7t2wj <arch,m-v4r7xz} The `set` color commands use an explicit `--app`, the detected supported app or shell, or zsh as the fallback.
+* {#s-w9fz4d <m-s8zp4q} `tuicolors set colors` accepts every form supported by `tuicolors set color` and produces the same configuration.
+* {#s-tc0147 <arch} `tuicolors reset [DIRECTORY]` and `tuicolors reset in DIRECTORY` reset the selected configuration, defaulting to the current directory when omitted.
+* {#s-tc0148 <arch} A reset targeting the user's home restores the bundled home configuration and the defaults for installed app integrations.
+* {#s-tc0149 <arch} A reset targeting any other existing directory writes an empty `.tuicolors`.
+* {#s-tc0150 <arch} Reset replaces the configuration atomically.
+* {#s-tc0151 <arch} Reset preserves hooks, themes, and state files.
+* {#s-tc0152 <arch} `tuicolors allow-in-git [true|false]` sets the selected configuration's Git policy, with an omitted argument opting in.
+* {#s-ht8p5r <m-m7cs8w} The CLI rejects the top-level commands `setcolor` and `setcolors`.
+
+## Session command defaults
+
+* {#s-tc0157 <arch} The state command defaults the app to the parent process's command name.
+* {#s-tc0158 <arch} The state command defaults the session ID to the parent process's PID.
+
+## Installation
+
+* {#s-tc0160 <arch} `tuicolors install APP` and `tuicolors uninstall APP` manage only the selected app's integration.
+* {#s-q6k3rv <arch} The CLI discovers application integrations by module name in the installed application package, including independently supplied modules, and dispatches each app command to its matching module.
+* {#s-k9r4dw <arch,m-v4r7xz} The checkout installer and `tuicolors setup` create the bundled home configuration when `~/.tuicolors` is absent.
+* {#s-tc0162 <arch} The bundled home configuration includes the default palette and assigns its darker variant to completed and lighter variant to working.
+* {#s-tc0163 <arch} The bundled home configuration uses 80% red for the error background.
+* {#s-tc0164 <arch} The bundled home configuration uses the directory-local `.tuicolors-state` file.
+
+## Integration setup
+
+* {#s-e8r4nk <m-v4r7xz} `tuicolors setup` offers app support for `[A]ll / [s]elected / [n]one` when it detects at least one supported app.
+* {#s-a9f3dp <m-v4r7xz} Setup detects Codex, Claude Code, zsh, tcsh, Bash, and fish using their normal user configuration locations or available executables.
+* {#s-o6j8wr <m-v4r7xz} The `all` choice installs each detected integration.
+* {#s-b9p6dv <m-v4r7xz} The `selected` choice asks `[Y]es/[n]o` individually for each detected integration and installs only those accepted.
+* {#s-f5x9rv <arch,m-v4r7xz} Setup accepts menu shortcuts case-insensitively and defaults to yes at an individual prompt.
+* {#s-k8v2zr <arch,m-v4r7xz} Setup leaves app startup files and hooks untouched when all integrations are declined, no supported apps are detected, or a terminal is unavailable.
+* {#s-h3f6wb <arch,m-v4r7xz} Each integration's install and uninstall commands preserve unrelated shell startup statements and application hooks.
+* {#s-w5g7zm <arch,m-v4r7xz} Setup registers missing bundled themes and preserves existing home configuration and installed themes.
+
+## Additional shell integrations
+
+* {#s-d9v4ny <arch,m-v4r7xz} Bash, fish, and tcsh integrations start the monitor at interactive startup in a supported terminal and publish their working directory.
+* {#s-w7r2vn <arch,m-v4r7xz} Bash, fish, and tcsh integrations report working when a command starts and completed or error according to its exit status.
+
+## Claude Code integration
+
+* {#s-x8c6jm <arch,m-v4r7xz} The Claude Code integration uses the hook's session ID and working directory to report working on prompt submission, completed on stop, and clear the session on session end.
+* {#s-x4y9cw <arch,m-v4r7xz} The Claude Code integration reports blocked on a permission request and working when a tool completes or fails.
+* {#s-v7q3fp <arch,m-v4r7xz} Claude Code hook commands write no instructions or decisions to the agent.
+
+## Command documentation
+
+* {#s-p3fx9a <m-h2r9kv} `tuicolors --help` lists the public commands with short descriptions.
+* {#s-z4th8n <m-h2r9kv} The top-level help synopsis and command list exclude private entry points.
+* {#s-vx7d4m <m-h2r9kv} Each public command and nested subcommand accepts `--help` and displays its supported invocation forms and options.
+* {#s-k8q3zn <arch,m-h2r9kv} A valid help request exits successfully without executing the selected command.
+* {#s-j6w2pb <m-h2r9kv} Help for a command that accepts a configuration edit target describes the `in DIRECTORY` form.
+* {#s-c7m4rg <arch,m-h2r9kv} Top-level help identifies the `tuicolor` alias and the installed manual pages.
+* {#s-yr5j82 <m-h2r9kv} The section 1 `tuicolors` manual page documents the public command syntax, option defaults, and examples.
+* {#s-w3kt8n <m-h2r9kv} The section 5 `tuicolors` manual page documents configuration locations, precedence, rule syntax, color expressions, and the state file format.
+* {#s-a9dp4w <arch,m-h2r9kv} Each manual page cross-references the other by name and section.
+
+## zsh integration
+
+* {#s-tc0165 <arch} The zsh integration starts the monitor during interactive shell startup.
+* {#s-a6gn8x <arch,m-m7nj2b} The zsh integration uses the CLI's registered terminal support to decide whether to start a monitor.
+* {#s-tc0166 <arch} The zsh integration publishes working directory changes to the monitor.
+* {#s-tc0167 <m-u3h7a5} Before executing a command, the zsh integration reports `working-<command>` with the name from zsh's execution event.
+* {#s-tc0168 <arch} A command that exits zero reports `completed-<command>`.
+* {#s-tc0169 <arch} A command that exits nonzero reports `error-<command>`.
+* {#s-tc0171 <arch} The zsh background preset uses 25% of the base color while working.
+* {#s-tc0172 <arch} The zsh background preset uses 50% of the base color when completed.
+* {#s-tc0173 <arch} The zsh background preset alternates completed and 50% red when blocked.
+* {#s-tc0174 <arch} The zsh foreground preset uses the supplied color while working.
+* {#s-tc0175 <arch} The zsh foreground preset uses 80% of the supplied color when completed.
+* {#s-tc0176 <arch} The zsh foreground preset uses soft red on errors.
+* {#s-tc0177 <arch} The zsh foreground preset alternates the supplied color and soft red when blocked.
+
+## Codex integration
+
+* {#s-tc0178 <arch} The Codex integration reads the session ID and working directory from hook event JSON.
+* {#s-tc0179 <arch} The SessionStart hook supplies the command for explicitly setting blocked state.
+* {#s-tc0180 <arch} The UserPromptSubmit hook writes working state.
+* {#s-tc0181 <arch} The Stop and Interrupt hooks write completed while preserving explicit blocked state.
+* {#s-tc0182 <arch} The SessionEnd hook removes the session entry.
+* {#s-n7wq4m <m-ks9hj2} Installing the Codex integration adds a default blocked sequence of completed followed by working to `~/.tuicolors`.
+* {#s-tc0184 <arch} Installing the Codex integration migrates a previous generated blocked rule pair in place.
+* {#s-zp8fx3 <arch,m-ks9hj2} Installing the Codex integration replaces the exact former generated blocked sequence `[$status(working), $status(completed)]` in place with completed followed by working.
+* {#s-tc0185 <arch} Installing the Codex integration preserves custom blocked colors.
+* {#s-tc0186 <arch} The Codex background preset uses 10% of the supplied color while working.
+* {#s-tc0187 <arch} The Codex background preset uses 20% of the supplied color when completed.
+* {#s-g6m4xz <m-ks9hj2} The Codex background preset alternates completed followed by working when blocked.
+* {#s-tc0189 <arch} The Codex foreground preset uses the supplied color while working.
+* {#s-tc0190 <arch} The Codex foreground preset uses 80% of the supplied color when completed.
+* {#s-s8v5kp <m-ks9hj2} The Codex foreground preset alternates completed followed by working when blocked.
+
+* {#s-tc0098 <arch} Setting a theme to `random` selects from installed themes, saves the selected name, and prints it.
+
+* {#s-d7wq4m <arch,m-y4dt5c} A variable assignment parses its value as YAML.
+* {#s-f4sy8x <arch,m-y4dt5c} A variable assignment reads a leading hexadecimal color such as `#123456` as a color expression.

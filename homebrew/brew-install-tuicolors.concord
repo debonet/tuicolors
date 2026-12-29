@@ -1,0 +1,6 @@
+--- a/homebrew/brew-install-tuicolors
++++ b/homebrew/brew-install-tuicolors
+@@ -15,0 +16,3 @@
++@implements s-u9x7rk
++@tested-by #ut-s2m6xr
++#im-b50cf7f2

@@ -18,25 +18,30 @@
   "files": [
     "bin/tuicolors",
     "bin/tuicolors-npm",
-    "bin/*.py",
-    "bin/*.yml",
-    "bin/tuicolors_apps/*.py",
-    "bin/tuicolors_apps/*.zsh",
-    "bin/tuicolors_platforms/*.py",
+    "bin/tuicolors_bootstrap.py",
+    "bin/tuicolors_apps/zsh.zsh",
+    "modules/*/src/**/*.py",
+    "modules/*/src/**/*.yml",
+    "modules/*/src/**/*.zsh",
+    "modules/*/src/**/*.bash",
+    "modules/*/src/**/*.fish",
+    "modules/*/src/**/*.tcsh",
     "install.sh",
     "man/man1/tuicolors.1",
     "man/man5/tuicolors.5",
     "requirements.txt",
     "theme-packs/coolors-trending/*.yml",
     "theme-packs/coolors-trending/README.md",
-    "themes/*.yml",
-    "themes/LICENSE",
-    "themes/README.md"
+    "modules/default-theme-pack/*.yml",
+    "modules/default-theme-pack/LICENSE",
+    "modules/default-theme-pack/README.md"
   ],
   "scripts": {
-    "test": "python3 -B -m unittest discover -s test",
+    "test": "concord test",
+    "test:full": "concord test --full",
+    "test:unittest": "python3 -B -m unittest discover -s test",
     "validate": "concord validate",
-    "spec-coverage": "concord spec-coverage"
+    "spec-coverage": "(cd modules/default-theme-pack && concord spec-coverage) && concord spec-coverage"
   },
   "devDependencies": {
     "@debonet/idd": "^0.1.62"

@@ -1,15 +1,50 @@
 {
   "name": "tuicolors",
+  "project_id": "project-2003ae3ca0cd48ea",
+  "child_projects": [
+    {
+      "project_id": "project-46a055a37c0e4402",
+      "path": "modules/default-theme-pack",
+      "kind": "subtree",
+      "required": true,
+      "module_id": "module-de4590b3b2364b22"
+    }
+  ],
+  "spec_directories": [
+    "specs",
+    "modules"
+  ],
   "suites": [
     {
       "name": "root",
       "directories": [
         "test"
       ]
+    },
+    {
+      "name": "configuration-and-color-rules",
+      "directories": ["modules/configuration-and-color-rules/test"]
+    },
+    {
+      "name": "session-state",
+      "directories": ["modules/session-state/test"]
+    },
+    {
+      "name": "terminal-monitor",
+      "directories": ["modules/terminal-monitor/test"]
+    },
+    {
+      "name": "ghostty-support",
+      "directories": ["modules/ghostty-support/test"]
+    },
+    {
+      "name": "cli-and-integrations",
+      "directories": ["modules/cli-and-integrations/test"]
+    },
+    {
+      "name": "bash-integration",
+      "directories": ["modules/cli-and-integrations/test-bash"]
     }
-  ],
-  "test_directories": [
-    "test"
   ],
   "intent_directories": [
     "intent"
@@ -35,7 +70,12 @@
   "coverage": {
     "commands_before": [],
     "source_directories": [
-      "bin"
+      "bin",
+      "modules/configuration-and-color-rules/src",
+      "modules/session-state/src",
+      "modules/terminal-monitor/src",
+      "modules/ghostty-support/src",
+      "modules/cli-and-integrations/src"
     ],
     "review_file": "test/coverage-review.md",
     "runs": [
@@ -43,6 +83,36 @@
         "name": "root",
         "directory": "test",
         "runner": "pytest"
+      },
+      {
+        "name": "configuration-and-color-rules",
+        "directory": "modules/configuration-and-color-rules/test",
+        "runner": "pytest"
+      },
+      {
+        "name": "session-state",
+        "directory": "modules/session-state/test",
+        "runner": "pytest"
+      },
+      {
+        "name": "terminal-monitor",
+        "directory": "modules/terminal-monitor/test",
+        "runner": "pytest"
+      },
+      {
+        "name": "ghostty-support",
+        "directory": "modules/ghostty-support/test",
+        "runner": "pytest"
+      },
+      {
+        "name": "cli-and-integrations",
+        "directory": "modules/cli-and-integrations/test",
+        "runner": "pytest"
+      },
+      {
+        "name": "bash-integration",
+        "directory": "modules/cli-and-integrations/test-bash",
+        "runner": "bash"
       }
     ]
   }

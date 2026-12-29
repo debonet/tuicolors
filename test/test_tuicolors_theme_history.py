@@ -1,7 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
-import importlib.machinery
-import importlib.util
 import io
 import os
 from pathlib import Path
@@ -14,10 +12,13 @@ from unittest.mock import Mock, patch
 import yaml
 
 
-ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin" / "tuicolors"
-sys.path.insert(0, str(CLI.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 
+from tuicolors_bootstrap import ROOT, add_module_paths
+
+add_module_paths()
+
+import tuicolors_cli
 from tuicolors_config import config_sources, set_theme
 
 
@@ -49,10 +50,6 @@ class ThemeHistoryTests(unittest.TestCase):
         sources.start()
         self.addCleanup(sources.stop)
 
-        loader = importlib.machinery.SourceFileLoader("theme_history_cli", str(CLI))
-        self.cli = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-        loader.exec_module(self.cli)
-
     def sources(self, directory, user_config=None):
         return [path for path in config_sources(directory, user_config)
                 if path.is_relative_to(self.directory)]
@@ -63,7 +60,7 @@ class ThemeHistoryTests(unittest.TestCase):
     def invoke(self, *args):
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
-            status = self.cli.main(list(args))
+            status = tuicolors_cli.main(list(args))
         return status, stdout.getvalue(), stderr.getvalue()
 
     # @proves s-n6mp2v

@@ -6,7 +6,21 @@ those apps. Ghostty on macOS is the supported terminal.
 
 ## Install and start
 
-### From an npm tarball
+### Homebrew
+
+Install Tuicolors and choose which detected apps to configure.
+
+```sh
+brew tap debonet/tap
+brew trust --command debonet/tap/install-tuicolors
+brew install-tuicolors
+```
+
+Use `brew install debonet/tap/tuicolors` for a package-only install. Run
+`tuicolors setup` afterward to register the bundled themes, initialize a missing
+home configuration, and choose app support. Upgrade with `brew upgrade tuicolors`.
+
+### From an existing npm checkout workflow
 
 Build and install the package from a checkout with npm and Python 3.10 or newer.
 
@@ -38,17 +52,33 @@ Add the PATH line to your shell startup file if needed. The installer adds
 `tuicolors` and its `tuicolor` alias to `~/.local/bin`, creates a private
 Python environment, installs any missing themes from the bundled stock
 and Coolors packs, and seeds `~/.tuicolors` if absent. Run the same script to upgrade.
+When run in a terminal, the installer also offers app setup.
 Run `tuicolors restart` afterward
 to load the updated code in all running Ghostty monitors.
 
 ### App integrations
 
-Enable whichever of the built-in integrations you use.
+Run `tuicolors setup` to check for Codex, Claude Code, zsh, tcsh, Bash, and
+fish. It uses the installed commands, your login shell, and configuration
+locations such as `~/.codex`, `~/.claude`, `~/.zshrc`, and `~/.tcshrc`.
+
+```text
+Install app support for [A]ll / [s]elected / [n]one
+```
+
+Choose **A** to enable every detected integration, **S** to answer
+**Y** or **n** for each one, or **N** to leave app settings alone.
+Unattended setup skips app support. You can also enable an integration
+directly.
 
 ```sh
 tuicolors install zsh
 tuicolors install codex
 ```
+
+The `bash`, `fish`, and `tcsh` integrations also start the monitor in new
+interactive Ghostty shells and report command starts and outcomes. Open a
+new shell after installation.
 
 The zsh integration adds an entry to `$ZDOTDIR/.zshrc` or `~/.zshrc`. It starts
 the monitor in each new interactive Ghostty shell and follows directory changes.
@@ -66,13 +96,17 @@ The Codex integration adds lifecycle hooks to `$CODEX_HOME/hooks.json` or
 Interrupt set it to `completed` and preserve an explicit `blocked` state.
 The next prompt clears the block. SessionEnd removes the state entry.
 
-Use `tuicolors uninstall zsh` or `tuicolors uninstall codex` to remove that
-integration. Open a new shell after uninstalling the zsh startup entry.
+The `claude` integration registers user hooks in `~/.claude/settings.json`
+or under `$CLAUDE_CONFIG_DIR`. Claude Code reports work, permission waiting,
+completion, and session exit through those hooks.
+
+Use `tuicolors uninstall APP` to remove one integration. Open a new shell
+after changing shell integrations.
 
 ## Command reference
 
 Run `tuicolors --help` to list commands, `tuicolors set --help` for syntax,
-or `tuicolors theme install --help` for nested commands. Both installers
+or `tuicolors theme install --help` for nested commands. The installers
 provide `man 1 tuicolors` for the CLI and `man 5 tuicolors` for configuration.
 If your manual search path omits `~/.local/share/man` after a checkout
 install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
@@ -89,6 +123,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors color [--dir GLOB] [--app GLOB] [--state GLOB] COLOR` | Sets a background rule. All selectors default to `*`. |
 | `tuicolors statefile [--dir GLOB] [--app GLOB] PATH` | Sets the relative state file for matching apps and directories. Both selectors default to `*`. |
 | `tuicolors state [--app APP] [--session ID] STATE` | Reports a state for one session. Replace `STATE` with `--clear` to remove it. |
+| `tuicolors setup` | Prepares bundled themes and home defaults, and offers to enable detected app integrations. |
 | `tuicolors install APP` / `tuicolors uninstall APP` | Adds or removes an app integration. |
 | `tuicolors theme list` | Lists installed themes. |
 | `tuicolors theme install [--replace] FILE` | Registers one YAML theme under its filename stem. |
@@ -242,7 +277,7 @@ For fonts, both apps use the base color while working and 80% of it after
 completion. Codex alternates its working and completed colors when blocked. zsh uses
 soft red for errors and alternates the base color with soft red when blocked.
 
-You can use [color names](bin/tuicolors_named_colors.yml), hex, and decimal
+You can use [color names](modules/configuration-and-color-rules/src/tuicolors_named_colors.yml), hex, and decimal
 RGB tuples. Names ignore case and separators. For example, `Long Distance`,
 `long-distance`, `long_distance`, `long.distance`, and `longdistance` all
 resolve to `#6f456e`. Exact names take priority over modifiers, so
@@ -304,7 +339,7 @@ shell leaves them intact.
 
 Both installers register the default palette, 20 iTerm2-derived themes, and
 192 themes from Coolors Trending. The Coolors pack can also be installed
-separately. [Stock theme catalog](themes/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md)
+separately. [Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md)
 
 Open the picker to compare the lighter and darker colors side by side with
 the list. Recent choices from `pick theme` and `set theme` appear first, and
@@ -554,7 +589,7 @@ command-specific states. Add rules such as `status(working-telnet)` under
 
 ### Add an installable integration
 
-1. Add an importable Python module such as `bin/tuicolors_apps/builder.py`.
+1. Add an importable Python module such as `modules/cli-and-integrations/src/tuicolors_apps/builder.py`.
    The CLI discovers modules in that package by filename.
 2. Implement `configure(executable, *, install)`. When `install` is true,
    register the lifecycle actions the app needs. Otherwise remove the entries
@@ -567,24 +602,26 @@ command-specific states. Add rules such as `status(working-telnet)` under
    app's hook input through standard input. A Python hook can use
    `set_state(directory, app, session, state)` from `tuicolors_state`.
    Pass `None` for the state on session exit to clear it.
-4. Optionally define `color_preset(color, *, channel="bg")` to return a mapping
+4. Define `detected(home, environ)` to suggest the integration during setup.
+   Return true when the app has an installation or a user configuration.
+5. Optionally define `color_preset(color, *, channel="bg")` to return a mapping
    from state patterns to color expressions for the requested channel.
    Define `in_session()` if the CLI should select your integration for
    `tuicolors set` when `--app` is omitted.
-5. Define `restore_defaults(document)` if the integration adds home config
+6. Define `restore_defaults(document)` if the integration adds home config
    rules. Return the document with the plugin defaults when its hooks are
    installed. This function only reads hook settings and returns a document.
 
-Use the [zsh module](bin/tuicolors_apps/zsh.py) as an example of managing
-a startup entry and the [Codex module](bin/tuicolors_apps/codex.py) as an
+Use the [zsh module](modules/cli-and-integrations/src/tuicolors_apps/zsh.py) as an example of managing
+a startup entry and the [Codex module](modules/cli-and-integrations/src/tuicolors_apps/codex.py) as an
 example of installing app hooks, reading their input, and defining a preset.
 Run the installer again to copy the new module. Then use `tuicolors install
 builder` to enable it and `tuicolors uninstall builder` to remove its hooks.
 
 ## Extend terminal support
 
-Add a Python module in `bin/tuicolors_platforms/` and register it under a stable
-name in `TERMINAL_ADAPTERS` in `bin/tuicolors`. Startup selects the first
+Add a Python module in `modules/ghostty-support/src/tuicolors_platforms/` and register it under a stable
+name in `TERMINAL_ADAPTERS` in [the CLI](modules/cli-and-integrations/src/tuicolors_cli.py). Startup selects the first
 adapter that recognizes the platform and environment. The monitor records the
 name so `tuicolors restart` can select the same adapter from another terminal.
 
@@ -603,7 +640,7 @@ name so `tuicolors restart` can select the same adapter from another terminal.
   to the foreground application. It can provide `close()` to release any
   resources it holds.
 
-The [Ghostty adapter](bin/tuicolors_platforms/macos_ghostty.py) shows the full
+The [Ghostty adapter](modules/ghostty-support/src/tuicolors_platforms/macos_ghostty.py) shows the full
 interface. The monitor owns the directory and state watches, color timing,
 and repaint delay.
 
@@ -616,10 +653,32 @@ python3 -m venv ./tmp/tuicolors-test
 ```
 
 For Concord coverage, install the development dependencies in the same
-environment and put its Python on `PATH`. Concord runs the existing suite
-through pytest to collect per-test coverage.
+environment and put its Python on `PATH`. The coverage command checks the
+Default Theme Pack before running the Tuicolors Python and Bash suites.
+Put Bash 5.1 or newer on `PATH` to measure the modern Bash prompt path.
+The Bash suite also exercises the macOS system Bash when it is available.
 
 ```sh
 ./tmp/tuicolors-test/bin/python -m pip install -r requirements-dev.txt
+PATH="$PWD/tmp/tuicolors-test/bin:$PATH" npm test
 PATH="$PWD/tmp/tuicolors-test/bin:$PATH" npm run spec-coverage
+PATH="$PWD/tmp/tuicolors-test/bin:$PATH" npm run validate
 ```
+
+Use `npm run test:full` for a fresh Concord test run, or
+`npm run test:unittest` to run the Python suites directly.
+
+### Prepare the Homebrew tap
+
+After publishing a tagged GitHub release, refresh the formula and installer
+command in the tap checkout. The preparation command downloads the tag's
+source archive and records its SHA-256 in the formula.
+
+```sh
+homebrew/prepare-tap v3.1.0 path/to/homebrew-tap
+```
+
+The Default Theme Pack has its own Git repository and Concord contract. The
+Tuicolors checkout carries a snapshot at `modules/default-theme-pack`. Make
+palette changes in the pack repository, validate them there, and import the
+pack's committed files to update the snapshot. [Theme pack contract](modules/default-theme-pack/contract/specs/default-theme-pack.md)

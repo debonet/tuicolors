@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "motives": {
+    "m-c8q3pr": {
+      "hash": "afde5467b8ed086d6502b70871b491e76d2020bb107289bf57e1a751150b1267",
+      "status": "retired"
+    },
+    "m-p4qx7d": {
+      "hash": "486be8c4e7d4d899903926e7a91b023bce834ebee76d67476bc7f7e700e933ec",
+      "status": "active"
+    },
+    "m-y6d4k2": {
+      "hash": "cf9712d367a5509e0ad8b3a37399c91a4856fdb2761db61222c90f4223c0f621",
+      "status": "active"
+    }
+  }
+}

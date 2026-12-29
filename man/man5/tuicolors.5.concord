@@ -1,0 +1,10 @@
+--- a/man/man5/tuicolors.5
++++ b/man/man5/tuicolors.5
+@@ -1,0 +2,3 @@
++@implements s-w3kt8n
++@tested-by #ut-j4rm8c
++#im-ac337f62
+@@ -188,0 +192,3 @@
++@implements s-a9dp4w
++@tested-by #ut-f9q3cj
++#im-cacb028e

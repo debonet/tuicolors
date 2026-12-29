@@ -1,0 +1,373 @@
+import errno
+import json
+import os
+from pathlib import Path
+import select
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[3]
+CLI = (sys.executable, "-B", str(ROOT / "bin" / "tuicolors"))
+sys.path.insert(0, str(ROOT / "bin"))
+
+from tuicolors_bootstrap import add_module_paths
+
+add_module_paths()
+
+import tuicolors_cli
+import tuicolors_setup
+from tuicolors_apps import claude
+
+
+class SetupUnitTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(dir=ROOT / "tmp")
+        self.addCleanup(scratch.cleanup)
+        self.home = Path(scratch.name)
+
+    # @proves s-p7t2wj
+    # {#ut-m8r4cj}
+    def test_app_inference_respects_an_explicit_app_and_preserves_zsh_fallback(self):
+        with patch.dict(os.environ, {"CLAUDECODE": "1", "SHELL": "/bin/fish"},
+                        clear=True), patch.object(tuicolors_cli, "process_app") as parent:
+            self.assertEqual(tuicolors_cli.current_app("bash"), "bash")
+            self.assertEqual(tuicolors_cli.current_app(), "claude")
+            os.environ.pop("CLAUDECODE")
+            parent.return_value = "tcsh"
+            self.assertEqual(tuicolors_cli.current_app(), "tcsh")
+            parent.side_effect = OSError
+            self.assertEqual(tuicolors_cli.current_app(), "fish")
+            os.environ.pop("SHELL")
+            self.assertEqual(tuicolors_cli.current_app(), "zsh")
+
+    # @proves s-a9f3dp
+    # {#ut-k8k6ty}
+    def test_detection_uses_config_and_executables_in_the_selected_home(self):
+        paths = (".codex", ".claude", ".zshrc", ".tcshrc", ".bashrc",
+                 "config/fish")
+        for relative in paths:
+            path = self.home / relative
+            if relative.endswith("rc"):
+                path.touch()
+            else:
+                path.mkdir(parents=True)
+        apps = ("bash", "claude", "codex", "fish", "tcsh", "zsh")
+        env = {"XDG_CONFIG_HOME": str(self.home / "config"), "PATH": ""}
+        found = list(tuicolors_setup.detected_apps(apps, self.home, env))
+        self.assertEqual([module.__name__.split(".")[-1] for _, module in found],
+                         list(apps))
+
+    # @proves s-k9r4dw
+    # @proves s-w5g7zm
+    # {#ut-p6s9xd}
+    def test_initialization_creates_home_defaults_and_installs_only_missing_themes(self):
+        registry = self.home / "config"
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(registry)}):
+            tuicolors_setup.initialize_profile(self.home)
+            config = self.home / ".tuicolors"
+            self.assertIn("include: default", config.read_text())
+            installed = registry / "tuicolors" / "themes" / "one_half_dark.yml"
+            self.assertTrue(installed.is_file())
+            installed.write_text("# customized\n")
+            config.write_text("# customized\n")
+            tuicolors_setup.initialize_profile(self.home)
+            self.assertEqual(installed.read_text(), "# customized\n")
+            self.assertEqual(config.read_text(), "# customized\n")
+
+    # @proves s-e8r4nk
+    # @proves s-o6j8wr
+    # @proves s-b9p6dv
+    # @proves s-f5x9rv
+    # @proves s-k8v2zr
+    # {#ut-n2v5mc}
+    def test_menu_resolves_choices_and_never_prompts_without_an_interactive_terminal(self):
+        detected = [("Claude Code", claude), ("Codex", object())]
+        with patch.object(sys.stdin, "isatty", return_value=False), patch(
+            "builtins.input", return_value="n"
+        ) as ask:
+            self.assertEqual(tuicolors_setup.select_integrations(detected), [])
+            ask.assert_not_called()
+        with patch.object(sys.stdin, "isatty", return_value=True), patch.object(
+            sys.stdout, "isatty", return_value=True
+        ):
+            for answers, expected in ((["A"], detected), (["s", "", "N"], detected[:1]),
+                                      (["n"], []), (["s", "y", EOFError()], [])):
+                with self.subTest(answers=answers), patch("builtins.input", side_effect=answers) as ask:
+                    self.assertEqual(tuicolors_setup.select_integrations(detected), expected)
+                    self.assertIn("[A]ll / [s]elected / [n]one", ask.call_args_list[0].args[0])
+                    if answers[0] == "s":
+                        self.assertTrue(all("[Y]es / [n]o" in call.args[0]
+                                            for call in ask.call_args_list[1:]))
+            with patch("builtins.input", return_value="n") as ask:
+                self.assertEqual(tuicolors_setup.select_integrations([]), [])
+                ask.assert_not_called()
+
+    # @proves s-h3f6wb
+    # {#ut-k2m8tx}
+    def test_configure_replaces_only_owned_command_entries(self):
+        settings = self.home / "settings.json"
+        original = {"hooks": {
+            "Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "date"}]}],
+        }}
+        settings.write_text(json.dumps(original))
+        executable = self.home / "tuicolors"
+        with patch.dict(os.environ, clear=True):
+            claude.configure(executable, install=True, home=self.home)
+            installed = json.loads(settings.read_text())
+            self.assertEqual(installed["hooks"]["Stop"][0], original["hooks"]["Stop"][0])
+            self.assertEqual(installed["hooks"]["Stop"][1]["hooks"][0]["command"],
+                             f"{executable} hook claude")
+            claude.configure(executable, install=False, home=self.home)
+        self.assertEqual(json.loads(settings.read_text()), original)
+
+    # @proves s-x8c6jm
+    # @proves s-x4y9cw
+    # @proves s-v7q3fp
+    # {#ut-r8n5qb}
+    def test_hook_state_changes_are_keyed_by_cwd_and_session_without_output(self):
+        expectations = (
+            ("UserPromptSubmit", "working"), ("PermissionRequest", "blocked"),
+            ("PostToolUse", "working"), ("PostToolUseFailure", "working"),
+            ("Stop", "completed"), ("SessionEnd", None),
+        )
+        for event, expected in expectations:
+            payload = {"hook_event_name": event, "session_id": "id", "cwd": str(self.home)}
+            with self.subTest(event=event), patch.object(claude.json, "load", return_value=payload), patch.object(
+                claude, "set_state"
+            ) as report, patch("builtins.print") as output:
+                claude.hook()
+                report.assert_called_once_with(self.home.resolve(), "claude", "id", expected)
+                output.assert_not_called()
+
+
+class SetupTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(dir=ROOT / "tmp")
+        self.addCleanup(scratch.cleanup)
+        self.home = Path(scratch.name)
+        (self.home / ".git").mkdir()
+        (self.home / "sitecustomize.py").write_text(
+            "from pathlib import Path\n"
+            "from tuicolors_bootstrap import add_module_paths\n"
+            "add_module_paths()\n"
+            "import tuicolors_config\n"
+            "sources = tuicolors_config.config_sources\n"
+            "def fixture_sources(*args, **kwargs):\n"
+            "    return [path for path in sources(*args, **kwargs)"
+            " if path.is_relative_to(Path.home())]\n"
+            "tuicolors_config.config_sources = fixture_sources\n"
+        )
+        self.bin = self.home / "path"
+        self.bin.mkdir()
+        self.project = self.home / "project"
+        self.project.mkdir()
+        self.codex_home = self.home / "codex-config"
+        self.claude_home = self.home / "claude-config"
+        self.env = {
+            "PATH": str(self.bin),
+            "HOME": str(self.home),
+            "PYTHONPATH": os.pathsep.join((str(self.home), str(ROOT / "bin"))),
+            "XDG_CONFIG_HOME": str(self.home / "config"),
+            "XDG_STATE_HOME": str(self.home / "state"),
+            "CODEX_HOME": str(self.codex_home),
+            "CLAUDE_CONFIG_DIR": str(self.claude_home),
+        }
+
+    def cli(self, *args, input=None):
+        result = subprocess.run(
+            (*CLI, *args), input=input, capture_output=True, text=True,
+            cwd=self.project, env=self.env, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def wizard(self, *answers):
+        peer, terminal = os.openpty()
+        try:
+            with subprocess.Popen(
+                (*CLI, "setup"), cwd=self.project, env=self.env,
+                stdin=terminal, stdout=terminal, stderr=terminal,
+            ) as child:
+                os.close(terminal)
+                terminal = None
+                try:
+                    for answer in answers:
+                        os.write(peer, answer)
+                    output = bytearray()
+                    deadline = time.monotonic() + 15
+                    while select.select([peer], [], [], max(0, deadline - time.monotonic()))[0]:
+                        try:
+                            chunk = os.read(peer, 65536)
+                        except OSError as exc:
+                            if exc.errno != errno.EIO:
+                                raise
+                            break
+                        if not chunk:
+                            break
+                        output.extend(chunk)
+                    self.assertEqual(child.wait(timeout=2), 0, output.decode())
+                    return output.decode()
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+        finally:
+            if terminal is not None:
+                os.close(terminal)
+            os.close(peer)
+
+    def agent_configs(self):
+        self.codex_home.mkdir()
+        self.claude_home.mkdir()
+
+    # @proves s-e8r4nk
+    # @proves s-a9f3dp
+    # @proves s-b9p6dv
+    # @proves s-f5x9rv
+    # {#it-gz8n4t}
+    def test_selected_offers_detected_apps_and_default_yes(self):
+        self.agent_configs()
+        prompts = self.wizard(b"S\n\nn\n")
+        self.assertIn("[A]ll / [s]elected / [n]one", prompts)
+        self.assertIn("Claude Code", prompts)
+        self.assertIn("Codex", prompts)
+        self.assertEqual(prompts.count("[Y]es / [n]o"), 2)
+        claude_first = prompts.index("Install app support for Claude Code") < prompts.index(
+            "Install app support for Codex"
+        )
+        self.assertEqual((self.claude_home / "settings.json").is_file(), claude_first)
+        self.assertEqual((self.codex_home / "hooks.json").is_file(), not claude_first)
+        for name in (".zshrc", ".bashrc", ".tcshrc"):
+            self.assertFalse((self.home / name).exists(), name)
+
+    # @proves s-a9f3dp
+    # @proves s-o6j8wr
+    # {#it-z9m4xb}
+    def test_all_installs_app_settings_and_detected_shell(self):
+        self.agent_configs()
+        runtime = self.home / "zsh-config"
+        runtime.mkdir()
+        self.env["ZDOTDIR"] = str(runtime)
+        dotfile = runtime / ".zshrc"
+        dotfile.write_text("alias sample=ls\n")
+        prompts = self.wizard(b"A\n")
+        self.assertNotIn("[Y]es / [n]o", prompts)
+        self.assertTrue((self.claude_home / "settings.json").exists())
+        self.assertTrue((self.codex_home / "hooks.json").exists())
+        self.assertIn("tuicolors zsh integration", dotfile.read_text())
+        self.assertIn("alias sample=ls", dotfile.read_text())
+
+    # @proves s-a9f3dp
+    # {#it-d2n9hc}
+    def test_startup_files_and_executables_suggest_shells_and_apps(self):
+        (self.home / ".bashrc").touch()
+        (self.home / ".tcshrc").touch()
+        (self.home / "config" / "fish").mkdir(parents=True)
+        program = self.bin / "claude"
+        program.touch(mode=0o700)
+        prompts = self.wizard(b"n\n")
+        for app in ("bash", "tcsh", "fish", "Claude Code"):
+            self.assertIn(app, prompts)
+        self.assertNotIn("Codex", prompts)
+
+    # @proves s-k8v2zr
+    # @proves s-k9r4dw
+    # @proves s-w5g7zm
+    # {#it-f5g2jk}
+    def test_noninteractive_and_none_seed_base_without_installing_hooks(self):
+        self.agent_configs()
+        result = self.cli("setup", input="A\n")
+        self.assertNotIn("[A]ll", result.stdout)
+        config = self.home / ".tuicolors"
+        self.assertIn("include: default", config.read_text())
+        themes = self.home / "config" / "tuicolors" / "themes"
+        self.assertTrue((themes / "one_half_dark.yml").is_file())
+        custom_config = "# local settings\n"
+        custom_theme = "theme:\n  description: Custom\n"
+        config.write_text(custom_config)
+        (themes / "one_half_dark.yml").write_text(custom_theme)
+        self.wizard(b"n\n")
+        self.assertEqual(config.read_text(), custom_config)
+        self.assertEqual((themes / "one_half_dark.yml").read_text(), custom_theme)
+        self.assertFalse((self.claude_home / "settings.json").exists())
+        self.assertFalse((self.codex_home / "hooks.json").exists())
+
+    # @proves s-k8v2zr
+    # {#it-r7m5px}
+    def test_undetected_and_eof_honor_no_changes(self):
+        self.assertNotIn("[A]ll", self.wizard())
+        self.agent_configs()
+        self.wizard(b"s\ny\n\x04")
+        self.assertFalse((self.claude_home / "settings.json").exists())
+        self.assertFalse((self.codex_home / "hooks.json").exists())
+
+    # @proves s-p7t2wj
+    # {#it-k6br2k}
+    def test_color_targets_current_agent_or_shell(self):
+        self.env["SHELL"] = "/usr/local/bin/fish"
+        self.cli("set", "color", "blue")
+        config = self.project / ".tuicolors"
+        self.assertIn("app(fish)", config.read_text())
+        self.env["CLAUDECODE"] = "1"
+        self.cli("set", "color", "green")
+        self.assertIn("app(claude)", config.read_text())
+        self.cli("set", "--app", "tcsh", "color", "red")
+        self.assertIn("app(tcsh)", config.read_text())
+
+    # @proves s-h3f6wb
+    # @proves s-tc0160
+    # {#it-d7sw9w}
+    def test_claude_hook_install_and_remove_preserve_other_settings(self):
+        self.claude_home.mkdir()
+        settings = self.claude_home / "settings.json"
+        mine = {"type": "command", "command": "printf unrelated"}
+        original = {
+            "permissions": {"allow": ["Read"]},
+            "hooks": {"PostToolUse": [{"matcher": "Read", "hooks": [mine]}]},
+        }
+        settings.write_text(json.dumps(original))
+        binary = self.home / "stable bin" / "tuicolors"
+        self.env["TUICOLORS_EXECUTABLE"] = str(binary)
+        self.cli("install", "claude")
+        installed = json.loads(settings.read_text())
+        self.cli("install", "claude")
+        self.assertEqual(json.loads(settings.read_text()), installed)
+        self.assertIn(original["hooks"]["PostToolUse"][0], installed["hooks"]["PostToolUse"])
+        self.assertEqual(
+            installed["hooks"]["Stop"][0]["hooks"][0]["command"],
+            f"'{binary}' hook claude",
+        )
+        self.cli("uninstall", "claude")
+        self.assertEqual(json.loads(settings.read_text()), original)
+
+    # @proves s-x8c6jm
+    # @proves s-x4y9cw
+    # @proves s-v7q3fp
+    # {#it-e9p4vj}
+    def test_claude_hook_reports_lifecycle_without_agent_output(self):
+        for event, state in (
+            ("UserPromptSubmit", "working"),
+            ("PermissionRequest", "blocked"),
+            ("PostToolUse", "working"),
+            ("PermissionRequest", "blocked"),
+            ("PostToolUseFailure", "working"),
+            ("Stop", "completed"),
+            ("SessionEnd", None),
+        ):
+            with self.subTest(event=event):
+                response = self.cli("hook", "claude", input=json.dumps({
+                    "hook_event_name": event,
+                    "session_id": "conversation",
+                    "cwd": str(self.home),
+                }))
+                self.assertEqual(response.stdout, "")
+                status = (self.home / ".tuicolors-state").read_text()
+                self.assertFalse((self.project / ".tuicolors-state").exists())
+                if state is None:
+                    self.assertNotIn("conversation", status)
+                else:
+                    self.assertIn(f"conversation: {state}", status)

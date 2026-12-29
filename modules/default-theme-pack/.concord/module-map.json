@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "modules": [
+    {
+      "id": "module-de4590b3b2364b22",
+      "name": "Default Theme Pack",
+      "purpose": "Supply the default palette and stock preset themes as an independently versioned pack.",
+      "directory": "contract",
+      "source_files": ["default.yml"],
+      "dependencies": []
+    }
+  ],
+  "retired_modules": []
+}

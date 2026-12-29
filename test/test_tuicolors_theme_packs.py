@@ -1,4 +1,3 @@
-# @spec specs/v3-shell-colors.md
 import os
 from pathlib import Path
 import subprocess
@@ -7,11 +6,16 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin" / "tuicolors"
-sys.path.insert(0, str(CLI.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 
-from tuicolors_themes import ThemeResolver, install_theme, write_text
+from tuicolors_bootstrap import ROOT, add_module_paths
+
+add_module_paths()
+
+from tuicolors_themes import ThemeResolver
+
+
+CLI = ROOT / "bin" / "tuicolors"
 
 
 def palette(color):
@@ -113,39 +117,3 @@ class ThemePackTests(unittest.TestCase):
         error = self.cli("theme", "install", str(self.pack), ok=False).stderr
         self.assertIn("no .yml or .yaml theme files", error)
         self.assertEqual(self.listed(), [])
-
-    # @proves s-h5xy9z
-    # {#ut-z4a6r1}
-    def test_pack_write_failure_restores_previous_installation(self):
-        installed_coral = self.installed / "coral.yml"
-        write_text(installed_coral, palette("teal"))
-        self.put_theme("coral.yml", palette("orange"))
-        self.put_theme("ocean.yml", "include: coral\n")
-        self.put_theme("surf.yml", palette("blue"))
-
-        def fail_on_surf(target, content):
-            if target.name == "surf.yml":
-                raise OSError("simulated write failure")
-            write_text(target, content)
-
-        with patch.dict(os.environ, self.env):
-            with patch("tuicolors_themes.write_text", side_effect=fail_on_surf):
-                with self.assertRaisesRegex(OSError, "simulated write failure"):
-                    install_theme(self.pack, replace=True, normalize=lambda value: value)
-        self.assertEqual(sorted(self.installed.glob("*.yml")), [installed_coral])
-        self.assertEqual(installed_coral.read_text(), palette("teal"))
-
-    # @proves s-h5xy9z
-    # {#ut-a2w6k8}
-    def test_pack_install_can_keep_existing_themes(self):
-        write_text(self.installed / "coral.yml", palette("teal"))
-        self.put_theme("coral.yml", palette("orange"))
-        self.put_theme("ocean.yaml", palette("blue"))
-
-        with patch.dict(os.environ, self.env):
-            install_theme(
-                self.pack, replace=False, normalize=lambda value: value, skip_existing=True
-            )
-
-        self.assertEqual((self.installed / "coral.yml").read_text(), palette("teal"))
-        self.assertEqual((self.installed / "ocean.yml").read_text(), palette("blue"))
