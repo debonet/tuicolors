@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/390099-9e0059-ff0054-ff5400-ffbd00
+theme:
+  description: Bright and warm, with plum and scarlet backgrounds and tangerine text.
+  lighter:
+    colors:
+      bg: '#9e0059'
+      font: '#ffbd00'
+  darker:
+    colors:
+      bg: '#390099'
+      font: '#ffbd00'

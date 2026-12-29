@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ffd270-2c0f57-fd87be-519872-b8003a-70c6ff-c34832
+theme:
+  description: Bright and warm, with midnight and scarlet backgrounds and lemon text.
+  lighter:
+    colors:
+      bg: '#b8003a'
+      font: '#ffd270'
+  darker:
+    colors:
+      bg: '#2c0f57'
+      font: '#ffd270'

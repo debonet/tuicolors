@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/eae0cc-c9ada1-a0a083-798478-4d6a6d
+theme:
+  description: Quiet and understated, with denim and ash backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#798478'
+      font: '#171614'
+  darker:
+    colors:
+      bg: '#4d6a6d'
+      font: '#ebe2cf'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/cb997e-ddbea9-ffe8d6-b7b7a4-a5a58d-6b705c
+theme:
+  description: Soft and warm, with moss and sage backgrounds and cream or charcoal text.
+  lighter:
+    colors:
+      bg: '#a5a58d'
+      font: '#332e2b'
+  darker:
+    colors:
+      bg: '#6b705c'
+      font: '#ffeee0'

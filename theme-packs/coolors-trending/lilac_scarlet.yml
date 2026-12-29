@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ffbe0b-fb5607-ff006e-8338ec-3a86ff
+theme:
+  description: Bright and warm, with lilac and scarlet backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#ff006e'
+      font: '#191301'
+  darker:
+    colors:
+      bg: '#8338ec'
+      font: '#ffe59d'

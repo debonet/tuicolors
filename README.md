@@ -19,7 +19,7 @@ tuicolors theme list
 
 npm provides both `tuicolors` and `tuicolor` on its global executable path.
 The first run sets up a private Python environment and installs any missing
-themes from the bundled stock pack. Use the integration commands below to
+themes from the bundled theme packs. Use the integration commands below to
 register hooks for this installation.
 To remove the npm installation, uninstall the integrations you enabled and
 run `npm uninstall --global tuicolors`.
@@ -37,7 +37,7 @@ tuicolors theme list
 Add the PATH line to your shell startup file if needed. The installer adds
 `tuicolors` and its `tuicolor` alias to `~/.local/bin`, creates a private
 Python environment, installs any missing themes from the bundled stock
-pack, and seeds `~/.tuicolors` if absent. Run the same script to upgrade.
+and Coolors packs, and seeds `~/.tuicolors` if absent. Run the same script to upgrade.
 Run `tuicolors restart` afterward
 to load the updated code in all running Ghostty monitors.
 
@@ -95,6 +95,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors theme install [--replace] DIRECTORY` | Registers the YAML themes in a local theme pack. |
 | `tuicolors theme uninstall NAME` | Removes an installed theme. |
 | `tuicolors set theme [--dir GLOB] [--app GLOB] NAME` | Replaces the theme for the selected scope and places the new include at the bottom of the file. `random` selects an installed name. |
+| `tuicolors pick theme [PATTERN] [--dir GLOB] [--app GLOB]` | Opens an interactive list of matching installed themes with lighter and darker previews. |
 | `tuicolors describe [FIELD ...]` | Shows the combined configuration or selected effective values. |
 | `tuicolors describe themes` | Lists theme names and descriptions, including the bundled default. |
 | `tuicolors describe theme NAME` | Shows an installed theme's description and YAML settings. |
@@ -102,7 +103,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors allow-in-git [true\|false]` | Sets whether Git can track the selected config. The default argument is `true`. |
 
 Config edits default to the current directory. Append `in DIRECTORY` to
-`set`, `color`, `statefile`, `reset`, or `allow-in-git` to edit that
+`set`, `pick theme`, `color`, `statefile`, `reset`, or `allow-in-git` to edit that
 directory's `.tuicolors`. Quote paths with spaces. A `--dir` pattern
 matches relative to the configuration file you're editing.
 Place `--app` and `--dir` anywhere before the `--` option terminator
@@ -301,8 +302,29 @@ shell leaves them intact.
 
 ## Themes
 
-The [theme catalog](themes/README.md) includes 20 installable themes derived
-from iTerm2 palettes. Choose a bundled theme by name or let tuicolors pick one.
+Both installers register the default palette, 20 iTerm2-derived themes, and
+192 themes from Coolors Trending. The Coolors pack can also be installed
+separately. [Stock theme catalog](themes/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md)
+
+Open the picker to compare the lighter and darker colors side by side with
+the list. Recent choices from `pick theme` and `set theme` appear first, and
+the rest are alphabetical. Use the up and down arrows to move, Enter to apply
+the highlighted theme, and Escape to leave the current settings in place.
+Pass a quoted shell glob to filter the list by theme name. The pattern is
+case-sensitive.
+
+```sh
+tuicolors pick theme
+tuicolors pick theme '*denim' --app codex
+tuicolors pick theme --app codex --dir .
+tuicolors pick theme in ~/ --app zsh --dir 'projects/*'
+```
+
+Theme history is shared across directories. It lives in
+`$XDG_STATE_HOME/tuicolors/theme-history.yml` or
+`~/.local/state/tuicolors/theme-history.yml`.
+
+To apply a theme directly, specify its name or use `random`.
 
 ```sh
 tuicolors set theme --app codex one_half_dark

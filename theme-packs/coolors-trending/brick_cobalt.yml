@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/007aff-8b572a-8e8e93
+theme:
+  description: Crisp and cool, with brick and cobalt backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#007aff'
+      font: '#1c1108'
+  darker:
+    colors:
+      bg: '#8b572a'
+      font: '#e3e3e4'

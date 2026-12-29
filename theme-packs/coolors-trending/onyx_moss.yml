@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ffffff-000000-d6d6d6-dedede-68b028-75c82d-e8c088-ebc998
+theme:
+  description: Fresh and earthy, with onyx and moss backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#68b028'
+      font: '#000000'
+  darker:
+    colors:
+      bg: '#000000'
+      font: '#ffffff'

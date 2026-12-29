@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/e5ded3-b8afa6-a9a9a6-f5f3ef-2b2b2b
+theme:
+  description: Quiet and understated, with charcoal and sage backgrounds and pearl or charcoal text.
+  lighter:
+    colors:
+      bg: '#a9a9a6'
+      font: '#2b2b2b'
+  darker:
+    colors:
+      bg: '#2b2b2b'
+      font: '#f5f3ef'

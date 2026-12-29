@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/b42318-519d48-ddb028-2e6f9e
+theme:
+  description: Bright and warm, with scarlet and fern backgrounds and peach or onyx text.
+  lighter:
+    colors:
+      bg: '#519d48'
+      font: '#480e0a'
+  darker:
+    colors:
+      bg: '#b42318'
+      font: '#eed893'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/d9f002-000104-707e83-1acbe3-a5a4a3
+theme:
+  description: Bright and warm, with onyx and ash backgrounds and gold or onyx text.
+  lighter:
+    colors:
+      bg: '#707e83'
+      font: '#000104'
+  darker:
+    colors:
+      bg: '#000104'
+      font: '#d9f002'

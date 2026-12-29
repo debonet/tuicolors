@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/384931-98ae87-4c2348-8e7c8b-daa520-838487-e2ccc1-fdf5e6
+theme:
+  description: Bright and warm, with mulberry and ash backgrounds and cream or onyx text.
+  lighter:
+    colors:
+      bg: '#8e7c8b'
+      font: '#191817'
+  darker:
+    colors:
+      bg: '#4c2348'
+      font: '#fdf5e6'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ad001a-ffb31a-ffbe1a-ffc91a-88067e-600b37-10365b-165155
+theme:
+  description: Bright and warm, with mulberry and scarlet backgrounds and tangerine text.
+  lighter:
+    colors:
+      bg: '#ad001a'
+      font: '#ffc91a'
+  darker:
+    colors:
+      bg: '#600b37'
+      font: '#ffc91a'

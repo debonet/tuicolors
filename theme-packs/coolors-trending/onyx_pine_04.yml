@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/969f79-315c2b-5b687e-f49390-b0d7ff-dc9596-f7b3aa-830a48-020122-17301c
+theme:
+  description: Bright and warm, with onyx and pine backgrounds and ice text.
+  lighter:
+    colors:
+      bg: '#315c2b'
+      font: '#b0d7ff'
+  darker:
+    colors:
+      bg: '#020122'
+      font: '#b0d7ff'

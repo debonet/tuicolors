@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/a3a357-927310-c9ba68-c5ac3e-b49f19-f3eb90-7aa22f
+theme:
+  description: Bright and warm, with ochre and moss backgrounds and onyx or charcoal text.
+  lighter:
+    colors:
+      bg: '#7aa22f'
+      font: '#312f1d'
+  darker:
+    colors:
+      bg: '#927310'
+      font: '#000000'

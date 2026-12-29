@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/9c99b8-9fe4dd-dff1fb-ff7e74-fafffb
+theme:
+  description: Soft and warm, with lilac and salmon backgrounds and charcoal text.
+  lighter:
+    colors:
+      bg: '#ff7e74'
+      font: '#323332'
+  darker:
+    colors:
+      bg: '#9c99b8'
+      font: '#323332'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f8f9fa-e9ecef-dee2e6-ced4da-adb5bd-6c757d-495057-343a40-212529
+theme:
+  description: Quiet and understated, with midnight and lagoon backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#495057'
+      font: '#f8f9fa'
+  darker:
+    colors:
+      bg: '#212529'
+      font: '#f8f9fa'

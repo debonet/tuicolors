@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/dad7cd-a3b18a-588157-3a5a40-344e41
+theme:
+  description: Soft and earthy, with charcoal and fern backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#588157'
+      font: '#000000'
+  darker:
+    colors:
+      bg: '#344e41'
+      font: '#dad7cd'

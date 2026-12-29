@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/192bc2-f34213-bc5d2e-de9151-e5d4ce
+theme:
+  description: Bright and warm, with cobalt and terracotta backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#bc5d2e'
+      font: '#000000'
+  darker:
+    colors:
+      bg: '#192bc2'
+      font: '#e5d4ce'

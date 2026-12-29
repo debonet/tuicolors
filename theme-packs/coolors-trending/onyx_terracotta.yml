@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/4f000b-720026-ce4257-ff7f51-ff9b54
+theme:
+  description: Bright and warm, with onyx and terracotta backgrounds and tangerine or pearl text.
+  lighter:
+    colors:
+      bg: '#ce4257'
+      font: '#ffffff'
+  darker:
+    colors:
+      bg: '#4f000b'
+      font: '#ff9b54'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/7bdff2-b2f7ef-eff7f6-f7d6e0-f2b5d4
+theme:
+  description: Calm and cool, with blush and pearl backgrounds and cocoa or wine text.
+  lighter:
+    colors:
+      bg: '#f7d6e0'
+      font: '#6d515f'
+  darker:
+    colors:
+      bg: '#f2b5d4'
+      font: '#484a4a'

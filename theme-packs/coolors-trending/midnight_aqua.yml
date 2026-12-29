@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/8ecae6-219ebc-023047-ffb703-fb8500
+theme:
+  description: Bright and warm, with midnight and aqua backgrounds and tangerine or midnight text.
+  lighter:
+    colors:
+      bg: '#219ebc'
+      font: '#022e43'
+  darker:
+    colors:
+      bg: '#023047'
+      font: '#ffb703'

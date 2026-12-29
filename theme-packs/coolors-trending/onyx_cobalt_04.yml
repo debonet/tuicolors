@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/000000-94ef62-d6d3d3-2352db-ff8002-0e0d0e
+theme:
+  description: Bright and warm, with onyx and cobalt backgrounds and sage text.
+  lighter:
+    colors:
+      bg: '#2352db'
+      font: '#99f06a'
+  darker:
+    colors:
+      bg: '#000000'
+      font: '#94ef62'

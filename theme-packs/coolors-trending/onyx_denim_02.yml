@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/0d1b2a-1b263b-415a77-778da9-e0e1dd
+theme:
+  description: Calm and cool, with onyx and denim backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#415a77'
+      font: '#e0e1dd'
+  darker:
+    colors:
+      bg: '#0d1b2a'
+      font: '#e0e1dd'

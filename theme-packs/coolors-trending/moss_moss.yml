@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/667c52-6c6258-9e5334-f3e8dd
+theme:
+  description: Bright and warm, with two shades of moss and pearl text.
+  lighter:
+    colors:
+      bg: '#667c52'
+      font: '#fefdfc'
+  darker:
+    colors:
+      bg: '#6c6258'
+      font: '#f3e8dd'

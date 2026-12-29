@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ffffb7-fff8a5-fff599-fff185-ffee70-ffec5c-ffe747-ffe433-ffdd1f-ffda0a
+theme:
+  description: Bright and warm, with tangerine and lemon backgrounds and cocoa or moss text.
+  lighter:
+    colors:
+      bg: '#fff185'
+      font: '#736204'
+  darker:
+    colors:
+      bg: '#ffda0a'
+      font: '#595940'

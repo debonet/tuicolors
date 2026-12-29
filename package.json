@@ -27,6 +27,8 @@
     "man/man1/tuicolors.1",
     "man/man5/tuicolors.5",
     "requirements.txt",
+    "theme-packs/coolors-trending/*.yml",
+    "theme-packs/coolors-trending/README.md",
     "themes/*.yml",
     "themes/LICENSE",
     "themes/README.md"

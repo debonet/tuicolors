@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/0466c8-0353a4-023e7d-002855-001845-001233-33415c-5c677d-7d8597-979dac
+theme:
+  description: Crisp and cool, with onyx and cobalt backgrounds and lilac or lavender text.
+  lighter:
+    colors:
+      bg: '#0353a4'
+      font: '#c6c9d1'
+  darker:
+    colors:
+      bg: '#001233'
+      font: '#979dac'

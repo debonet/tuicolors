@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f4f1de-bd644b-3d405b-85a286-f2cc8f
+theme:
+  description: Soft and warm, with lagoon and terracotta backgrounds and cream or onyx text.
+  lighter:
+    colors:
+      bg: '#bd644b'
+      font: '#0c0c0b'
+  darker:
+    colors:
+      bg: '#3d405b'
+      font: '#f4f1de'

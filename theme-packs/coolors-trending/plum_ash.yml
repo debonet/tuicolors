@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/0087bd-b3cbb9-84a9c0-6a66a3-542e71
+theme:
+  description: Crisp and cool, with plum and ash backgrounds and mint or pearl text.
+  lighter:
+    colors:
+      bg: '#6a66a3'
+      font: '#ecf2ee'
+  darker:
+    colors:
+      bg: '#542e71'
+      font: '#b3cbb9'

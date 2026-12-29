@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/006d77-83c5be-edf6f9-ffddd2-e29578
+theme:
+  description: Crisp and cool, with teal and salmon backgrounds and pearl or pine text.
+  lighter:
+    colors:
+      bg: '#e29578'
+      font: '#004147'
+  darker:
+    colors:
+      bg: '#006d77'
+      font: '#edf6f9'

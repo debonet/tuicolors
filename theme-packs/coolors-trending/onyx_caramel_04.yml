@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ecc4ba-cd8883-e7b884-855356-d3bbb7-141011
+theme:
+  description: Soft and warm, with onyx and caramel backgrounds and blush or linen text.
+  lighter:
+    colors:
+      bg: '#855356'
+      font: '#f2d6cf'
+  darker:
+    colors:
+      bg: '#141011'
+      font: '#ecc4ba'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/267988-eb9c75-beef69-ffefe5-fffbf8
+theme:
+  description: Fresh and earthy, with teal and salmon backgrounds and pearl or lagoon text.
+  lighter:
+    colors:
+      bg: '#eb9c75'
+      font: '#174952'
+  darker:
+    colors:
+      bg: '#267988'
+      font: '#fffbf8'

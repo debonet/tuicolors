@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/c295c4-af9164-33658a-6f1a07-b02e0c
+theme:
+  description: Bright and warm, with wine and denim backgrounds and lilac or pearl text.
+  lighter:
+    colors:
+      bg: '#33658a'
+      font: '#eadaea'
+  darker:
+    colors:
+      bg: '#6f1a07'
+      font: '#c295c4'

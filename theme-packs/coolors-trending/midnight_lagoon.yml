@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/03045e-023e8a-0077b6-0096c7-00b4d8-48cae4-90e0ef-ade8f4-caf0f8
+theme:
+  description: Crisp and cool, with midnight and lagoon backgrounds and ice text.
+  lighter:
+    colors:
+      bg: '#023e8a'
+      font: '#caf0f8'
+  darker:
+    colors:
+      bg: '#03045e'
+      font: '#caf0f8'

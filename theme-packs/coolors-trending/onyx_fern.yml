@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/090a09-339942-e2ac8d
+theme:
+  description: Fresh and earthy, with onyx and fern backgrounds and peach or onyx text.
+  lighter:
+    colors:
+      bg: '#339942'
+      font: '#090a09'
+  darker:
+    colors:
+      bg: '#090a09'
+      font: '#e2ac8d'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ccd5ae-e9edc9-fefae0-faedcd-d4a373
+theme:
+  description: Soft and warm, with sandstone and mint backgrounds and charcoal or cocoa text.
+  lighter:
+    colors:
+      bg: '#ccd5ae'
+      font: '#6a523a'
+  darker:
+    colors:
+      bg: '#d4a373'
+      font: '#403f38'

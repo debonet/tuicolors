@@ -44,16 +44,21 @@ EOF
     ln -sf "$bin_dir/tuicolors" "$bin_dir/tuicolor"
 fi
 
-"$venv_dir/bin/python" - "$app_dir/bin" "$project_dir/themes" <<'PY'
+"$venv_dir/bin/python" - "$app_dir/bin" "$project_dir/themes" \
+    "$project_dir/theme-packs/coolors-trending" <<'PY'
 from pathlib import Path
 import sys
 
 sys.path.insert(0, sys.argv[1])
 
 from tuicolors_config import normalize_rules
-from tuicolors_themes import install_theme
+from tuicolors_theme_history import merge_theme_history
+from tuicolors_themes import install_theme, migrate_coolors_themes
 
-install_theme(Path(sys.argv[2]), replace=False, normalize=normalize_rules, skip_existing=True)
+stock, coolors = map(Path, sys.argv[2:])
+install_theme(stock, replace=False, normalize=normalize_rules, skip_existing=True)
+merge_theme_history(migrate_coolors_themes())
+install_theme(coolors, replace=False, normalize=normalize_rules, skip_existing=True)
 PY
 
 if [ ! -e "$HOME/.tuicolors" ] && [ ! -L "$HOME/.tuicolors" ]; then

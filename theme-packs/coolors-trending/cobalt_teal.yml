@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/0066cc-fadb0f-1d8a99-fc6c00-06d6a0-f9e6c6
+theme:
+  description: Bright and warm, with cobalt and teal backgrounds and cream or onyx text.
+  lighter:
+    colors:
+      bg: '#1d8a99'
+      font: '#0c0c0a'
+  darker:
+    colors:
+      bg: '#0066cc'
+      font: '#f9e6c6'

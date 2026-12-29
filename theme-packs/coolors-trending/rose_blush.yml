@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ffe5ec-ffc2d1-ffb3c6-ff8fab-fb6f92
+theme:
+  description: Soft and warm, with rose and blush backgrounds and charcoal text.
+  lighter:
+    colors:
+      bg: '#ff8fab'
+      font: '#40393b'
+  darker:
+    colors:
+      bg: '#fb6f92'
+      font: '#332e2f'

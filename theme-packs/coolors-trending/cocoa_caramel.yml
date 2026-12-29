@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/eed1b3-886640-744b1b-d0973e-b8926d-515463
+theme:
+  description: Bright and warm, with cocoa and caramel backgrounds and linen or cream text.
+  lighter:
+    colors:
+      bg: '#886640'
+      font: '#f8ede1'
+  darker:
+    colors:
+      bg: '#744b1b'
+      font: '#eed1b3'

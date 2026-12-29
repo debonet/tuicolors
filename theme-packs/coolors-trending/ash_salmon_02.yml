@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/8e9164-5dcedc-b78e4e-f3d64c-fb8057
+theme:
+  description: Bright and warm, with ash and salmon backgrounds and onyx or charcoal text.
+  lighter:
+    colors:
+      bg: '#fb8057'
+      font: '#3d3613'
+  darker:
+    colors:
+      bg: '#8e9164'
+      font: '#24200b'

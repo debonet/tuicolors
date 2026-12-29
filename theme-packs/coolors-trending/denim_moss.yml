@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/33658a-86bbd8-758e4f-f6ae2d-f26419
+theme:
+  description: Bright and warm, with denim and moss backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#758e4f'
+      font: '#251a07'
+  darker:
+    colors:
+      bg: '#33658a'
+      font: '#fbdba0'

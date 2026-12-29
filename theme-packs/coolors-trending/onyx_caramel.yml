@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/8b575c-c98986-d2d8b3-adbdff-0b0033
+theme:
+  description: Calm and cool, with onyx and caramel backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#8b575c'
+      font: '#e2e6ce'
+  darker:
+    colors:
+      bg: '#0b0033'
+      font: '#d2d8b3'

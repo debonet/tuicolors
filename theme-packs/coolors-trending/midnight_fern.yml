@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/edc42d-9082cf-f2798d-0d2066-549437
+theme:
+  description: Bright and warm, with midnight and fern backgrounds and gold or midnight text.
+  lighter:
+    colors:
+      bg: '#549437'
+      font: '#0a184d'
+  darker:
+    colors:
+      bg: '#0d2066'
+      font: '#edc42d'

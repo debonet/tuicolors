@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ecdcb5-a55e23-3b332f-5b8c5a-6a6c6c
+theme:
+  description: Bright and warm, with charcoal and ash backgrounds and linen or cream text.
+  lighter:
+    colors:
+      bg: '#6a6c6c'
+      font: '#f6eeda'
+  darker:
+    colors:
+      bg: '#3b332f'
+      font: '#ecdcb5'

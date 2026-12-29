@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/99621e-d38b5d-f3ffb6-739e82-2c5530
+theme:
+  description: Bright and warm, with pine and brick backgrounds and cream text.
+  lighter:
+    colors:
+      bg: '#99621e'
+      font: '#f3ffb6'
+  darker:
+    colors:
+      bg: '#2c5530'
+      font: '#f3ffb6'

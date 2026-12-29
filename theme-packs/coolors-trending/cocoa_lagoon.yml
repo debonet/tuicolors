@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/335c67-fff3b0-e09f3e-9e2a2b-540b0e
+theme:
+  description: Bright and warm, with cocoa and lagoon backgrounds and cream text.
+  lighter:
+    colors:
+      bg: '#335c67'
+      font: '#fff3b0'
+  darker:
+    colors:
+      bg: '#540b0e'
+      font: '#fff3b0'

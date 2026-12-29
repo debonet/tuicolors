@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/7e592c-ac6934-bd8634-938177-be7e5b-e3b180
+theme:
+  description: Bright and warm, with moss and terracotta backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#ac6934'
+      font: '#0b0906'
+  darker:
+    colors:
+      bg: '#7e592c'
+      font: '#f1d8c0'

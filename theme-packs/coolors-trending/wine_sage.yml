@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/315c48-773e32-e4b3a3-a7ba94-f7e5d0
+theme:
+  description: Soft and warm, with wine and sage backgrounds and cream or wine text.
+  lighter:
+    colors:
+      bg: '#a7ba94'
+      font: '#6b382d'
+  darker:
+    colors:
+      bg: '#773e32'
+      font: '#f7e5d0'

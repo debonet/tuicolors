@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f1e0c5-c9b79c-71816d-342a21-da667b
+theme:
+  description: Soft and warm, with charcoal and ash backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#71816d'
+      font: '#15110d'
+  darker:
+    colors:
+      bg: '#342a21'
+      font: '#f1e0c5'

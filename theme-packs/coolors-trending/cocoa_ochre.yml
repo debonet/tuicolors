@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/d29135-fcbc40-5e4f52-ac9897-774e18-b58249
+theme:
+  description: Bright and warm, with cocoa and ochre backgrounds and gold or charcoal text.
+  lighter:
+    colors:
+      bg: '#b58249'
+      font: '#2a2425'
+  darker:
+    colors:
+      bg: '#5e4f52'
+      font: '#fcbc40'

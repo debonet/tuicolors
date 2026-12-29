@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f72585-7209b7-3a0ca3-4361ee-4cc9f0
+theme:
+  description: Bright and warm, with plum and cobalt backgrounds and sky or pearl text.
+  lighter:
+    colors:
+      bg: '#4361ee'
+      font: '#e4f7fd'
+  darker:
+    colors:
+      bg: '#3a0ca3'
+      font: '#4cc9f0'

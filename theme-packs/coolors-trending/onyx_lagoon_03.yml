@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/267fff-d4af37-13505b-040404-cf5c36
+theme:
+  description: Crisp and cool, with onyx and lagoon backgrounds and gold text.
+  lighter:
+    colors:
+      bg: '#13505b'
+      font: '#d8b74b'
+  darker:
+    colors:
+      bg: '#040404'
+      font: '#d4af37'

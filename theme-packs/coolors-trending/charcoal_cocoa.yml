@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ac5a2d-af907e-92869d-fbf8f2-2f2a22-5e5551-98bccf-becdac-fcd33c-ff6b6b
+theme:
+  description: Bright and warm, with charcoal and cocoa backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#5e5551'
+      font: '#fbf8f2'
+  darker:
+    colors:
+      bg: '#2f2a22'
+      font: '#fbf8f2'

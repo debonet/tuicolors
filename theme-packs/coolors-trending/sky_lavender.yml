@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/9381ff-b8b8ff-f8f7ff-ffeedd-ffd8be
+theme:
+  description: Calm and cool, with sky and lavender backgrounds and midnight or cocoa text.
+  lighter:
+    colors:
+      bg: '#b8b8ff'
+      font: '#4a4a4d'
+  darker:
+    colors:
+      bg: '#9381ff'
+      font: '#252526'

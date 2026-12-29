@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f0ead2-dde5b6-adc178-a98467-6c584c
+theme:
+  description: Soft and earthy, with moss and sandstone backgrounds and cream or onyx text.
+  lighter:
+    colors:
+      bg: '#a98467'
+      font: '#242320'
+  darker:
+    colors:
+      bg: '#6c584c'
+      font: '#f0ead2'

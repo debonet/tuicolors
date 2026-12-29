@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/d3dfdd-dee7e6-e9efee-f4f7f7-ffffff
+theme:
+  description: Quiet and understated, with two shades of pearl and moss text.
+  lighter:
+    colors:
+      bg: '#e9efee'
+      font: '#5f6463'
+  darker:
+    colors:
+      bg: '#d3dfdd'
+      font: '#595959'

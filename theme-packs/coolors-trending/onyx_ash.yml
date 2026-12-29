@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/252323-70798c-f5f1ed-dad2bc-a99985
+theme:
+  description: Quiet and understated, with onyx and ash backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#70798c'
+      font: '#000000'
+  darker:
+    colors:
+      bg: '#252323'
+      font: '#f5f1ed'

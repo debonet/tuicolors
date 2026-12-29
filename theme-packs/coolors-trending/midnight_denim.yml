@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/22223b-4a4e69-9a8c98-c9ada7-f2e9e4
+theme:
+  description: Quiet and understated, with midnight and denim backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#4a4e69'
+      font: '#f2e9e4'
+  darker:
+    colors:
+      bg: '#22223b'
+      font: '#f2e9e4'

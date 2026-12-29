@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/a4243b-d8c99b-d8973c-bd632f-273e47
+theme:
+  description: Bright and warm, with charcoal and brick backgrounds and peach text.
+  lighter:
+    colors:
+      bg: '#a4243b'
+      font: '#dacca0'
+  darker:
+    colors:
+      bg: '#273e47'
+      font: '#d8c99b'

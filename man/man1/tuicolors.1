@@ -83,6 +83,21 @@ The value
 .Cm random
 chooses an installed theme and prints the name it saved.
 .It Xo
+.Cm pick theme
+.Op Ar pattern
+.Op Fl Fl dir Ar glob
+.Op Fl Fl app Ar glob
+.Op Cm in Ar directory
+.Xc
+Browse the installed themes with the most recently used at the top.
+Themes with no history appear in alphabetical order.
+Quote an optional case-sensitive shell glob to filter the list by name.
+Use the up and down arrows to move through the list and preview the lighter
+and darker color pairs.
+Press Enter to apply the selected theme or Escape to leave the settings in place.
+The directory and app selectors work the same way as for
+.Cm set theme .
+.It Xo
 .Cm set
 .Op Fl Fl dir Ar glob
 .Op Fl Fl app Ar glob
@@ -180,6 +195,7 @@ Configuration edits use the current directory unless the command ends in
 .Cm in Ar directory .
 This form is available for
 .Cm set ,
+.Cm pick theme ,
 .Cm color ,
 .Cm statefile ,
 .Cm reset ,

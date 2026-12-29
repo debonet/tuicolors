@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/570000-850000-ffffff-8ccfff-428ac6
+theme:
+  description: Bright and warm, with onyx and aqua backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#428ac6'
+      font: '#460000'
+  darker:
+    colors:
+      bg: '#570000'
+      font: '#ffffff'

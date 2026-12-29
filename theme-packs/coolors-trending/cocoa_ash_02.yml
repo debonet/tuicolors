@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/4a3428-6b7d6d-e8dccb-f5efe6-3f4a3c
+theme:
+  description: Soft and warm, with cocoa and ash backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#6b7d6d'
+      font: '#000000'
+  darker:
+    colors:
+      bg: '#4a3428'
+      font: '#f5efe6'

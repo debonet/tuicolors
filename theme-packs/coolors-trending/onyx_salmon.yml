@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/1a1b26-15161e-f7768e-9ece6a-e0af68-7aa2f7-bb9af7-7dcfff-a9b1d6
+theme:
+  description: Calm and cool, with onyx and salmon backgrounds and sky or onyx text.
+  lighter:
+    colors:
+      bg: '#f7768e'
+      font: '#15161e'
+  darker:
+    colors:
+      bg: '#15161e'
+      font: '#7dcfff'

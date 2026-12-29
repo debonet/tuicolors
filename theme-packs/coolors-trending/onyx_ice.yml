@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/aed3e5-cbefed-000000-fdfcf6
+theme:
+  description: Quiet and understated, with onyx and ice backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#aed3e5'
+      font: '#000000'
+  darker:
+    colors:
+      bg: '#000000'
+      font: '#fdfcf6'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/b3aac9-b3aac9-b3aac9-b3aac9-b2aac9
+theme:
+  description: Quiet and understated, with two shades of lavender and charcoal or cocoa text.
+  lighter:
+    colors:
+      bg: '#bbb2ce'
+      font: '#474450'
+  darker:
+    colors:
+      bg: '#b2aac9'
+      font: '#3f3b46'

@@ -2,6 +2,8 @@
 
 from contextlib import ExitStack
 from dataclasses import dataclass
+from functools import cache
+from itertools import count
 import os
 from pathlib import Path
 import re
@@ -10,10 +12,13 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from tuicolors_colors import structured_color_rule
-from tuicolors_files import file_lock, file_stamp, parse_yaml, write_text
+from tuicolors_files import file_lock, file_stamp, parse_yaml, read_yaml, write_text
 
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 PACKAGED_DEFAULT = Path(__file__).resolve().parents[1] / "themes/default.yml"
+COOLORS_ALIASES = ".coolors-renames.yml"
+COOLORS_LEGACY_PREFIX = "coolors_"
+COOLORS_NAMES = Path(__file__).with_name("tuicolors_coolors_renames.yml")
 
 
 def theme_name(value):
@@ -24,6 +29,35 @@ def theme_name(value):
 
 def theme_directory():
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "tuicolors" / "themes"
+
+
+@cache
+def historical_coolors_names():
+    return frozenset(read_yaml(COOLORS_NAMES, allow_sequence=True))
+
+
+def unprefixed_coolors_name(name):
+    if isinstance(name, str) and name.startswith(COOLORS_LEGACY_PREFIX):
+        candidate = name.removeprefix(COOLORS_LEGACY_PREFIX)
+        if candidate in historical_coolors_names():
+            return candidate
+    return None
+
+
+def migrated_coolors_target(directory, original, canonical):
+    aliases = read_yaml(directory / COOLORS_ALIASES)
+    name = theme_name(aliases.get(original, canonical))
+    return directory / f"{name}.yml"
+
+
+def registry_theme_name(name):
+    if canonical := unprefixed_coolors_name(name):
+        directory = theme_directory()
+        if not (directory / f"{name}.yml").exists():
+            target = migrated_coolors_target(directory, name, canonical)
+            if target.is_file():
+                return target.stem
+    return name
 
 
 def rule_error(source, node, chain, message):
@@ -187,7 +221,14 @@ class ThemeResolver:
         if NAME.fullmatch(name):
             path = self.directory / f"{name}.yml"
             missing = f"theme {name!r} is not installed"
-            if self.watch(path) or name != "default":
+            if self.watch(path):
+                return path, missing
+            if canonical := unprefixed_coolors_name(name):
+                self.watch(self.directory / COOLORS_ALIASES)
+                target = migrated_coolors_target(self.directory, name, canonical)
+                if self.watch(target):
+                    return target, missing
+            if name != "default":
                 return path, missing
             if self.watch(PACKAGED_DEFAULT):
                 return PACKAGED_DEFAULT, missing
@@ -274,3 +315,74 @@ def write_theme_pack(destination, updates):
                 else:
                     rollback.callback(target.unlink, missing_ok=True)
             rollback.pop_all()
+
+
+# @implements s-w6mv4z
+# @implements s-b5nj3p
+# @implements s-v4kq8d
+# @implements s-g3tp6n
+# @tested-by #ut-x3j9q7
+# @tested-by #ut-c2f6h8
+# @tested-by #ut-k8j5q2
+def migrate_coolors_themes():
+    directory = theme_directory()
+    alias_path = directory / COOLORS_ALIASES
+    sources = [
+        (source, canonical)
+        for source in sorted(directory.glob(f"{COOLORS_LEGACY_PREFIX}*.yml"))
+        if (canonical := unprefixed_coolors_name(source.stem)) and source.is_file()
+    ]
+    if not sources and not alias_path.is_file():
+        return {}
+    with file_lock(alias_path):
+        aliases = read_yaml(alias_path)
+        for source, canonical in sources:
+            migrate_coolors_entry(source, canonical, alias_path, aliases)
+        return {
+            old: new for old, new in aliases.items()
+            if unprefixed_coolors_name(old) is not None
+            and not (directory / f"{old}.yml").exists()
+            and (directory / f"{theme_name(new)}.yml").is_file()
+        }
+
+
+def migrate_coolors_entry(source, canonical, alias_path, aliases):
+    for index in count():
+        name = canonical
+        if index:
+            suffix = f"_{index}" if index > 1 else ""
+            name = f"{canonical}_legacy{suffix}"
+            if name in historical_coolors_names():
+                continue
+        target = source.with_name(f"{name}.yml")
+        with ExitStack() as locks:
+            for path in sorted((source, target)):
+                locks.enter_context(file_lock(path))
+            if not source.is_file():
+                return
+            present = target.exists() or target.is_symlink()
+            if present and not same_theme_definition(source, target):
+                continue
+            if aliases.get(source.stem) != name:
+                aliases[source.stem] = name
+                write_text(alias_path, yaml.safe_dump(aliases, sort_keys=True))
+            if present and not (target.is_symlink() and target.resolve() == source.resolve()):
+                source.unlink()
+            else:
+                source.replace(target)
+            return
+
+
+def same_theme_definition(first, second):
+    try:
+        first_text = first.read_text(encoding="utf-8")
+        second_text = second.read_text(encoding="utf-8")
+        if first_text == second_text:
+            return True
+        first_value, _ = parse_yaml(first_text)
+        second_value, _ = parse_yaml(second_text)
+        return yaml.safe_dump(first_value, sort_keys=False) == yaml.safe_dump(
+            second_value, sort_keys=False
+        )
+    except (ValueError, OSError, UnicodeError, yaml.YAMLError):
+        return False

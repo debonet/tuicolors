@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/8d4a55-e8bfc2-f5ebdd-35483f-c99b55
+theme:
+  description: Soft and warm, with charcoal and terracotta backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#8d4a55'
+      font: '#f5ebdd'
+  darker:
+    colors:
+      bg: '#35483f'
+      font: '#f5ebdd'

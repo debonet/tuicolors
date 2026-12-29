@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/001524-15616d-ffecd1-ff7d00-78290f
+theme:
+  description: Bright and warm, with onyx and lagoon backgrounds and cream text.
+  lighter:
+    colors:
+      bg: '#15616d'
+      font: '#ffecd1'
+  darker:
+    colors:
+      bg: '#001524'
+      font: '#ffecd1'

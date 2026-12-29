@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/1b4720-48752e-e0d0ad-ba5026-922821
+theme:
+  description: Bright and warm, with pine and moss backgrounds and linen or pearl text.
+  lighter:
+    colors:
+      bg: '#48752e'
+      font: '#f1eada'
+  darker:
+    colors:
+      bg: '#1b4720'
+      font: '#e0d0ad'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/142341-b29852-595a4a-8ac6d0-ff579f
+theme:
+  description: Soft and warm, with midnight and moss backgrounds and sky or ice text.
+  lighter:
+    colors:
+      bg: '#595a4a'
+      font: '#add7de'
+  darker:
+    colors:
+      bg: '#142341'
+      font: '#8ac6d0'

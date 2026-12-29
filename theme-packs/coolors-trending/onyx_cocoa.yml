@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/170d0c-9a887c-e3b993-6f524c-c69b92-a56f65
+theme:
+  description: Soft and warm, with onyx and cocoa backgrounds and peach or linen text.
+  lighter:
+    colors:
+      bg: '#6f524c'
+      font: '#eacaae'
+  darker:
+    colors:
+      bg: '#170d0c'
+      font: '#e3b993'

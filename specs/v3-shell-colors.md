@@ -147,6 +147,39 @@ Statement ids: complete
 * {#s-f8nd6q <m-y6d4k2} Theme packs can be installed and updated independently of the tuicolors application.
 * {#s-d3vp9w <m-y6d4k2} The Default Theme Pack uses the same installation operation as other theme packs.
 * {#s-c9qy2h <arch,m-y6d4k2} A theme installed from a pack resolves by the same name as the matching YAML theme installed individually.
+* {#s-q9cx3m <arch,m-r4h8zk} The separately installable Coolors Trending Theme Pack contains between 180 and 220 distinct palettes from `https://coolors.co/palettes/trending`.
+* {#s-t6vq2b <arch,m-r4h8zk} Each Coolors theme assigns palette colors to the `colors.bg` and `colors.font` fields of its `lighter` and `darker` variants.
+* {#s-z8kn3p <arch,m-r4h8zk} Each Coolors theme's lighter background has higher luminance than its darker background.
+* {#s-h7dm4w <arch,m-r4h8zk} Each Coolors theme uses foreground and background colors chosen for legible contrast in each variant.
+* {#s-mx9t6c <m-rw7g2h} The Coolors Trending Theme Pack publishes its themes under names that omit the `coolors_` prefix.
+* {#s-w6mv4z <arch,m-rw7g2h} Registering the Coolors Trending Theme Pack in an existing installation migrates each corresponding `coolors_NAME` entry to `NAME` when the destination is available.
+* {#s-b5nj3p <arch,m-rw7g2h} The Coolors name migration preserves the installed definition, including any customization.
+* {#s-v4kq8d <arch,m-rw7g2h} The Coolors name migration reconciles identical definitions at the old and new names into one installed entry.
+* {#s-g3tp6n <arch,m-rw7g2h} When different definitions share a Coolors migration destination, both definitions remain available under distinct unprefixed installed names.
+* {#s-x7dp2x <arch,m-rw7g2h} A named include that uses a migrated Coolors theme's former name resolves to that theme's migrated definition.
+* {#s-f8qs4k <arch,m-rw7g2h} The Coolors name migration preserves a theme's last-use time under its resulting installed name.
+* {#s-a6hr7c <arch,m-rw7g2h} The Coolors name migration keeps the most recent last-use timestamp when it reconciles two entries that share the same definition.
+
+## Theme picker
+
+* {#s-k3qy6f <m-r4h8zk} `tuicolors pick theme` opens an interactive list of installed themes.
+* {#s-y5rc8m <m-r4h8zk} The picker lists previously used themes in descending order of last use, followed by unused themes.
+* {#s-w2gv9n <m-r4h8zk} The picker orders unused themes and themes tied for last use alphabetically.
+* {#s-j9cw3m <m-rw7g2h} `tuicolors pick theme [PATTERN]` filters installed theme names by a case-sensitive shell glob when a pattern is supplied.
+* {#s-u8pb2h <arch,m-rw7g2h} The picker uses all installed themes when the optional pattern is omitted.
+* {#s-n5zx7f <arch,m-rw7g2h} The picker lists matching themes in the normal recent-use and alphabetical order.
+* {#s-v9cn5r <arch,m-rw7g2h} A picker pattern with no matches reports a no-match error before opening the picker.
+* {#s-q8b2dx <arch,m-rw7g2h} A picker pattern with no matches leaves configuration and theme history unchanged.
+* {#s-p8kc5r <m-r4h8zk} The up and down arrow keys move the highlight to the adjacent theme when one exists.
+* {#s-c4tb8w <m-r4h8zk} The right column has separate lighter and darker previews showing the highlighted theme's foreground and background colors.
+* {#s-b6xq7m <arch,m-r4h8zk} When the terminal is too narrow for both columns, the picker places the previews below the list.
+* {#s-f3mn5p <m-r4h8zk} Enter applies the highlighted theme using the same configuration edit as `tuicolors set theme`.
+* {#s-j9br3v <m-r4h8zk} The picker accepts the same `--app`, `--dir`, and `in DIRECTORY` scope controls as `tuicolors set theme`.
+* {#s-d7zh4n <m-r4h8zk} Escape exits the picker with configuration and theme history unchanged.
+* {#s-x8tw4k <arch,m-r4h8zk} The picker restores the terminal display and input mode on exit.
+* {#s-n6mp2v <arch,m-r4h8zk} A successful named or random `tuicolors set theme` records the applied theme's last-use time.
+* {#s-g5kd7x <arch,m-r4h8zk} A successful picker selection records the applied theme's last-use time.
+* {#s-a8wn4m <arch,m-r4h8zk} Theme history is stored separately from `.tuicolors`, under `$XDG_STATE_HOME/tuicolors` or `~/.local/state/tuicolors` if `XDG_STATE_HOME` is unset.
 
 ## Configuration inspection
 

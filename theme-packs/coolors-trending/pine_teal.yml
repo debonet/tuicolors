@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ef476f-ffd166-06d6a0-118ab2-073b4c
+theme:
+  description: Fresh and earthy, with pine and teal backgrounds and lemon or onyx text.
+  lighter:
+    colors:
+      bg: '#118ab2'
+      font: '#03181e'
+  darker:
+    colors:
+      bg: '#073b4c'
+      font: '#ffd166'

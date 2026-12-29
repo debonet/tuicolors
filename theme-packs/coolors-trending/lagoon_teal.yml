@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/264653-2a9d8f-e9c46a-f4a261-e76f51
+theme:
+  description: Soft and warm, with lagoon and teal backgrounds and lemon or midnight text.
+  lighter:
+    colors:
+      bg: '#2a9d8f'
+      font: '#15272e'
+  darker:
+    colors:
+      bg: '#264653'
+      font: '#e9c46a'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/e4c9c2-ad8f87-907f78-faf7f2-362c2a-c3a8a1
+theme:
+  description: Quiet and understated, with charcoal and ash backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#907f78'
+      font: '#191918'
+  darker:
+    colors:
+      bg: '#362c2a'
+      font: '#faf7f2'

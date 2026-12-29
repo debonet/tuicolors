@@ -45,7 +45,8 @@ class TuicolorsTests(unittest.TestCase):
         self.states = self.directory / ".tuicolors-state"
         self.env = os.environ | {
             "TERM_PROGRAM": "ghostty", "XDG_RUNTIME_DIR": str(self.root / "runtime"),
-            "XDG_CONFIG_HOME": str(self.root / "config"), "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.root / "config"),
+            "XDG_STATE_HOME": str(self.root / "state"), "HOME": str(self.home),
         }
         home = patch.dict(os.environ, {"HOME": self.env["HOME"]})
         home.start()
@@ -1687,7 +1688,7 @@ class TuicolorsTests(unittest.TestCase):
         output = self.cli("--help").stdout
         for command in (
             "run", "restart", "color", "statefile", "state",
-            "set", "theme", "describe", "reset", "allow-in-git", "install",
+            "set", "pick", "theme", "describe", "reset", "allow-in-git", "install",
             "uninstall",
         ):
             with self.subTest(command=command):
@@ -1714,6 +1715,7 @@ class TuicolorsTests(unittest.TestCase):
                 "STATE COLOR", "theme NAME", "in DIRECTORY", "directory scope",
                 "VAR VALUE", "set colors", "theme.lighter.colors.bg '#123456'",
             ),
+            ("pick",): ("theme", "--app", "--dir", "in DIRECTORY"),
             ("theme",): ("install", "list", "uninstall"),
             ("theme", "install"): ("--replace", "FILE"),
             ("theme", "list"): ("installed themes",),

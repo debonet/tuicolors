@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ff6700-ebebeb-c0c0c0-3a6ea5-004e98
+theme:
+  description: Bright and warm, with cobalt and denim backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#3a6ea5'
+      font: '#ededed'
+  darker:
+    colors:
+      bg: '#004e98'
+      font: '#ebebeb'

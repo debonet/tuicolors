@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/7400b8-6930c3-5e60ce-5390d9-4ea8de-48bfe3-56cfe1-64dfdf-72efdd-80ffdb
+theme:
+  description: Crisp and cool, with plum and cobalt backgrounds and mint or ice text.
+  lighter:
+    colors:
+      bg: '#5e60ce'
+      font: '#acffe8'
+  darker:
+    colors:
+      bg: '#7400b8'
+      font: '#80ffdb'

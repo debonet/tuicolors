@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/1134a7-0d256e-e5a664-08bb31-8b5742
+theme:
+  description: Fresh and earthy, with midnight and caramel backgrounds and gold or linen text.
+  lighter:
+    colors:
+      bg: '#8b5742'
+      font: '#f6e0c9'
+  darker:
+    colors:
+      bg: '#0d256e'
+      font: '#e5a664'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/70aa5c-ff8ca3-91b1fa-1b112a-2f4d33-deeafe
+theme:
+  description: Soft and warm, with onyx and pine backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#2f4d33'
+      font: '#deeafe'
+  darker:
+    colors:
+      bg: '#1b112a'
+      font: '#deeafe'

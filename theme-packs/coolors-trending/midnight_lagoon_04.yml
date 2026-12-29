@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/004e9e-4dffe6-425b63-001b6b-ffffff
+theme:
+  description: Crisp and cool, with midnight and lagoon backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#425b63'
+      font: '#ffffff'
+  darker:
+    colors:
+      bg: '#001b6b'
+      font: '#ffffff'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/c1aca4-c7ed5b-b19ed4-0e256c-2a979c-a01a7d-1b4016-1d1528-420a20
+theme:
+  description: Fresh and earthy, with onyx and plum backgrounds and lemon text.
+  lighter:
+    colors:
+      bg: '#a01a7d'
+      font: '#c7ed5b'
+  darker:
+    colors:
+      bg: '#1d1528'
+      font: '#c7ed5b'

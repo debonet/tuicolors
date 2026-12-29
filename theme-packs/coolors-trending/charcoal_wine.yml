@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/c9cba3-ffe1a8-e26d5c-723d46-472d30
+theme:
+  description: Soft and warm, with charcoal and wine backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#723d46'
+      font: '#ffe1a8'
+  darker:
+    colors:
+      bg: '#472d30'
+      font: '#ffe1a8'

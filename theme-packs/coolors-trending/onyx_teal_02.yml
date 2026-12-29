@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/160f29-246a73-368f8b-f3dfc1-ddbea8
+theme:
+  description: Crisp and cool, with onyx and teal backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#246a73'
+      font: '#f3dfc1'
+  darker:
+    colors:
+      bg: '#160f29'
+      font: '#f3dfc1'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f08080-f4978e-f8ad9d-fbc4ab-ffdab9
+theme:
+  description: Soft and warm, with salmon and peach backgrounds and charcoal or wine text.
+  lighter:
+    colors:
+      bg: '#f8ad9d'
+      font: '#6c3a3a'
+  darker:
+    colors:
+      bg: '#f08080'
+      font: '#332c25'

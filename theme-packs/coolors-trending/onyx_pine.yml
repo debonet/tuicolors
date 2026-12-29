@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/132a13-31572c-4f772d-90a955-ecf39e
+theme:
+  description: Soft and warm, with onyx and pine backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#31572c'
+      font: '#ecf39e'
+  darker:
+    colors:
+      bg: '#132a13'
+      font: '#ecf39e'

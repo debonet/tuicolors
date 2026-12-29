@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/aaabbc-8b8982-373f47-6c91c2-c3c9e9
+theme:
+  description: Calm and cool, with charcoal and ash backgrounds and lavender or onyx text.
+  lighter:
+    colors:
+      bg: '#8b8982'
+      font: '#1e2327'
+  darker:
+    colors:
+      bg: '#373f47'
+      font: '#c3c9e9'

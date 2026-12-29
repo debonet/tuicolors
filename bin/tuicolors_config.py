@@ -12,6 +12,7 @@ from tuicolors_colors import (
     add_color_modifiers, legacy_color, parse_pattern, status_color_key, structured_color_rule,
 )
 from tuicolors_files import DEFAULT_STATE_FILE, ignore_project_config, read_yaml, update_yaml
+from tuicolors_theme_history import record_theme_use
 from tuicolors_themes import ThemeResolver, installed_themes, rules, theme_name
 
 GLOB_TOKENS = re.compile(r"\[[^\]]+\]|[*?]")
@@ -460,8 +461,8 @@ def set_variable(directory, directory_glob, app_glob, field, value):
     ))
 
 
-def set_theme(directory, directory_glob, app_glob, name):
-    if name == "random":
+def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True):
+    if resolve_random and name == "random":
         candidates = installed_themes()
         if not candidates:
             raise ValueError("no themes are installed")
@@ -490,7 +491,8 @@ def set_theme(directory, directory_glob, app_glob, name):
         ] or None)
         return edit_tail_section(updated, key, lambda body: [*ordered_rows(body), {app_key: [reference]}])
 
-    update_config(directory, edit)
+    with record_theme_use(name):
+        update_config(directory, edit)
     return name
 
 

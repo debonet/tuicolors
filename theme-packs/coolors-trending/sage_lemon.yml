@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f6bd60-f7ede2-f5cac3-84a59d-f28482
+theme:
+  description: Soft and warm, with sage and lemon backgrounds and charcoal or lagoon text.
+  lighter:
+    colors:
+      bg: '#f6bd60'
+      font: '#42524e'
+  darker:
+    colors:
+      bg: '#84a59d'
+      font: '#312f2d'

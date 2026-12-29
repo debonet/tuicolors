@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/6f1d1b-bb9457-432818-99582a-ffe6a7
+theme:
+  description: Bright and warm, with charcoal and brick backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#99582a'
+      font: '#ffe6a7'
+  darker:
+    colors:
+      bg: '#432818'
+      font: '#ffe6a7'

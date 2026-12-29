@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/880d1e-dd2d4a-f26a8d-f49cbb-cbeef3
+theme:
+  description: Bright and warm, with wine and scarlet backgrounds and ice or pearl text.
+  lighter:
+    colors:
+      bg: '#dd2d4a'
+      font: '#fafdfe'
+  darker:
+    colors:
+      bg: '#880d1e'
+      font: '#cbeef3'

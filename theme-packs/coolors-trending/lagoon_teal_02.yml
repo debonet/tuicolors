@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/d9ed92-b5e48c-99d98c-76c893-52b69a-34a0a4-168aad-1a759f-1e6091-184e77
+theme:
+  description: Crisp and cool, with lagoon and teal backgrounds and lemon or cream text.
+  lighter:
+    colors:
+      bg: '#1a759f'
+      font: '#ecf6c8'
+  darker:
+    colors:
+      bg: '#184e77'
+      font: '#d9ed92'

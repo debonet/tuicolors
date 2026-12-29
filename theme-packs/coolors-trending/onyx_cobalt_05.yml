@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/0000ff-004f2d-ff0000-ff9e9e-ffffff-cccccc-828886-001d10-001f2b-002798
+theme:
+  description: Crisp and cool, with onyx and cobalt backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#0000ff'
+      font: '#ffffff'
+  darker:
+    colors:
+      bg: '#001d10'
+      font: '#ffffff'

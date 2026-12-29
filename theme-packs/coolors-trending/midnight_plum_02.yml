@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/5924c6-cdff65-ffbf00-1a2833-adbff0
+theme:
+  description: Bright and warm, with midnight and plum backgrounds and lemon text.
+  lighter:
+    colors:
+      bg: '#5924c6'
+      font: '#cdff65'
+  darker:
+    colors:
+      bg: '#1a2833'
+      font: '#cdff65'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f6bdaa-ec8c8d-74858c-395c6b-ca77a1-b07297-9f5e96
+theme:
+  description: Soft and warm, with denim and lilac backgrounds and blush or pearl text.
+  lighter:
+    colors:
+      bg: '#9f5e96'
+      font: '#fffcfb'
+  darker:
+    colors:
+      bg: '#395c6b'
+      font: '#f7c4b2'

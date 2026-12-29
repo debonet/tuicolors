@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/cc7722-e35336-5a3a22-d4af37-6d071a
+theme:
+  description: Bright and warm, with wine and scarlet backgrounds and gold or onyx text.
+  lighter:
+    colors:
+      bg: '#e35336'
+      font: '#3c040e'
+  darker:
+    colors:
+      bg: '#6d071a'
+      font: '#d4af37'

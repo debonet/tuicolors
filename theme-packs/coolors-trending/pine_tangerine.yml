@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/34cffe-fa5c00-146803-e3c29a
+theme:
+  description: Bright and warm, with pine and tangerine backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#fa5c00'
+      font: '#092f01'
+  darker:
+    colors:
+      bg: '#146803'
+      font: '#e9ceae'

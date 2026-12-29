@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/03045e-0077b6-00b4d8-90e0ef-caf0f8
+theme:
+  description: Crisp and cool, with midnight and cobalt backgrounds and ice or pearl text.
+  lighter:
+    colors:
+      bg: '#0077b6'
+      font: '#eaf9fc'
+  darker:
+    colors:
+      bg: '#03045e'
+      font: '#caf0f8'

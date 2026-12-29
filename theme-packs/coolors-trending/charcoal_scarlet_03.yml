@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/442f38-b41717-a733ff-e7f9a9
+theme:
+  description: Crisp and cool, with charcoal and scarlet backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#b41717'
+      font: '#e7f9a9'
+  darker:
+    colors:
+      bg: '#442f38'
+      font: '#e7f9a9'

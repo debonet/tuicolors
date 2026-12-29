@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/780000-c1121f-fdf0d5-003049-669bbc
+theme:
+  description: Bright and warm, with midnight and scarlet backgrounds and cream text.
+  lighter:
+    colors:
+      bg: '#c1121f'
+      font: '#fdf0d5'
+  darker:
+    colors:
+      bg: '#003049'
+      font: '#fdf0d5'

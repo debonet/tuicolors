@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/706925-bdad34-847c2a-7d4698-45313d
+theme:
+  description: Bright and warm, with charcoal and moss backgrounds and gold or cream text.
+  lighter:
+    colors:
+      bg: '#706925'
+      font: '#eeebcc'
+  darker:
+    colors:
+      bg: '#45313d'
+      font: '#bdad34'

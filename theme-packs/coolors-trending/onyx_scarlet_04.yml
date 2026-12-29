@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/b3b3b3-f1d302-14080e-c1450b-ffffff
+theme:
+  description: Bright and warm, with onyx and scarlet backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#c1450b'
+      font: '#ffffff'
+  darker:
+    colors:
+      bg: '#14080e'
+      font: '#ffffff'

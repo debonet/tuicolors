@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/b04b10-ccad10-baafab-fad5be-9e9585
+theme:
+  description: Bright and warm, with brick and sage backgrounds and cream or charcoal text.
+  lighter:
+    colors:
+      bg: '#9e9585'
+      font: '#322b26'
+  darker:
+    colors:
+      bg: '#b04b10'
+      font: '#fce6d8'

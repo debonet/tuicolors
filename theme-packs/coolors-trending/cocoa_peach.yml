@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/dedfdc-d0b595-d9d1bf-573c26-48453e
+theme:
+  description: Soft and warm, with cocoa and peach backgrounds and pearl or cocoa text.
+  lighter:
+    colors:
+      bg: '#d0b595'
+      font: '#573c26'
+  darker:
+    colors:
+      bg: '#573c26'
+      font: '#dedfdc'

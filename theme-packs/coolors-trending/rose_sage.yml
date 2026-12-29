@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/83a2af-b37680
+theme:
+  description: Soft and warm, with rose and sage backgrounds and onyx or charcoal text.
+  lighter:
+    colors:
+      bg: '#83a2af'
+      font: '#3f292d'
+  darker:
+    colors:
+      bg: '#b37680'
+      font: '#1a2023'

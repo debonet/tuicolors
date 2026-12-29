@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/aeb4a9-e0c1b3-d89a9e-c37d92-846267
+theme:
+  description: Soft and warm, with caramel and rose backgrounds and pearl or charcoal text.
+  lighter:
+    colors:
+      bg: '#c37d92'
+      font: '#2d2724'
+  darker:
+    colors:
+      bg: '#846267'
+      font: '#f6ece8'

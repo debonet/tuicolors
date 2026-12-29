@@ -2,6 +2,7 @@
 """Set and display application session states using terminal colors."""
 
 import argparse
+from fnmatch import fnmatchcase
 import importlib
 import os
 from pathlib import Path
@@ -21,12 +22,13 @@ from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
 from tuicolors_platforms import macos_ghostty
 from tuicolors_state import process_app, set_state
+from tuicolors_theme_history import recently_used_first
 from tuicolors_themes import install_theme, installed_themes, uninstall_theme
 
 APPS = tuple(sorted(item.name for item in iter_modules(tuicolors_apps.__path__)))
 TERMINAL_ADAPTERS = {"ghostty": macos_ghostty}
 LEGACY_TERMINAL_ADAPTER = "ghostty"
-CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "reset", "set", "statefile"}
+CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "pick", "reset", "set", "statefile"}
 COLOR_SETTINGS = {"color", "colors"}
 BUILTIN_STATES = {"active", "blocked", "completed", "error", "working"}
 CONFIG_TARGET_HELP = (
@@ -132,6 +134,24 @@ def parse_args(argv):
     )
     setting.add_argument("setting", help=argparse.SUPPRESS)
     setting.add_argument("parts", nargs="+", help=argparse.SUPPRESS)
+
+    picking = add_command(
+        sub, "pick", "Pick an installed theme interactively.",
+        epilog="Press Enter to apply the highlighted theme or Escape to cancel. "
+        + CONFIG_TARGET_HELP,
+    )
+    picking.add_argument(
+        "--app", metavar="GLOB",
+        help="application name or glob (default: directory scope)",
+    )
+    picking.add_argument(
+        "--dir", default="*", metavar="GLOB", help=DIRECTORY_PATTERN_HELP
+    )
+    picking.add_argument("item", choices=("theme",), help="settings to pick")
+    picking.add_argument(
+        "pattern", nargs="?", metavar="PATTERN",
+        help="case-sensitive shell glob (default: all installed themes)",
+    )
 
     themes = add_command(sub, "theme", "Manage installed themes.").add_subparsers(
         dest="action", required=True
@@ -370,6 +390,18 @@ def main(argv=None):
         elif args.command == "set":
             set_variable(directory, args.dir, args.app, args.setting,
                          parse_variable_value(args.parts))
+        elif args.command == "pick":
+            names = installed_themes()
+            if args.pattern is not None:
+                names = [name for name in names if fnmatchcase(name, args.pattern)]
+                if not names:
+                    raise ValueError(f"no installed themes match {args.pattern!r}")
+            if not names:
+                raise ValueError("no themes are installed")
+            from tuicolors_picker import pick_theme
+            name = pick_theme(recently_used_first(names), directory)
+            if name is not None:
+                set_theme(directory, args.dir, args.app, name, resolve_random=False)
         elif args.command == "theme":
             if args.action == "install":
                 install_theme(args.file, replace=args.replace, normalize=normalize_rules)

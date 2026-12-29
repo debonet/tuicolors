@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/faff7f-ffffff-3581b8-554348-d76a03
+theme:
+  description: Bright and warm, with cocoa and cobalt backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#3581b8'
+      font: '#0d0d0d'
+  darker:
+    colors:
+      bg: '#554348'
+      font: '#ffffff'

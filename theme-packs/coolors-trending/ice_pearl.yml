@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/eae4e9-fff1e6-fde2e4-fad2e1-e2ece9-bee1e6-f0efeb-dfe7fd-cddafd
+theme:
+  description: Quiet and understated, with ice and pearl backgrounds and cocoa or ash text.
+  lighter:
+    colors:
+      bg: '#f0efeb'
+      font: '#666d7e'
+  darker:
+    colors:
+      bg: '#cddafd'
+      font: '#595450'

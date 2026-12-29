@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/edf2fb-e2eafc-d7e3fc-ccdbfd-c1d3fe-b6ccfe-abc4ff
+theme:
+  description: Calm and cool, with two shades of ice and cocoa or denim text.
+  lighter:
+    colors:
+      bg: '#ccdbfd'
+      font: '#4d5873'
+  darker:
+    colors:
+      bg: '#abc4ff'
+      font: '#47494b'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/f9dbbd-ffa5ab-da627d-a53860-450920
+theme:
+  description: Soft and warm, with onyx and brick backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#a53860'
+      font: '#f9dbbd'
+  darker:
+    colors:
+      bg: '#450920'
+      font: '#f9dbbd'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/3c493f-7e8d85-b3bfb8-f0f7f4-a2e3c4
+theme:
+  description: Soft and earthy, with charcoal and ash backgrounds and pearl or onyx text.
+  lighter:
+    colors:
+      bg: '#7e8d85'
+      font: '#181918'
+  darker:
+    colors:
+      bg: '#3c493f'
+      font: '#f0f7f4'

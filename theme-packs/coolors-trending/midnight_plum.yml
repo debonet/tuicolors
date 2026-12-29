@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ffc7c7-9fdfdf-808080-273043-dd0426-390040-f0a202-5e239d
+theme:
+  description: Bright and warm, with midnight and plum backgrounds and linen text.
+  lighter:
+    colors:
+      bg: '#5e239d'
+      font: '#ffc7c7'
+  darker:
+    colors:
+      bg: '#390040'
+      font: '#ffc7c7'

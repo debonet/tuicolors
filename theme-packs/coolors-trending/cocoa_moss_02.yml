@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/4e5340-697268-95a3a4-b7d1da-e2e8dd
+theme:
+  description: Quiet and understated, with cocoa and moss backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#697268'
+      font: '#f2f5f0'
+  darker:
+    colors:
+      bg: '#4e5340'
+      font: '#e2e8dd'

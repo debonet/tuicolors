@@ -9,6 +9,9 @@ import subprocess
 import sys
 
 
+SETUP_REVISION = 3
+
+
 def setup(package):
     home = Path.home()
     runtime = home / ".local/share/tuicolors/npm"
@@ -16,11 +19,12 @@ def setup(package):
     python = runtime / "venv/bin/python"
     stamp = config / "npm-setup"
     version = json.loads((package / "package.json").read_text(encoding="utf-8"))["version"]
+    setup_version = f"{version}:{SETUP_REVISION}"
 
     runtime.mkdir(parents=True, exist_ok=True)
     with (runtime / "setup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not (python.is_file() and stamp.is_file() and stamp.read_text(encoding="utf-8") == version):
+        if not (python.is_file() and stamp.is_file() and stamp.read_text(encoding="utf-8") == setup_version):
             subprocess.run(
                 ["/bin/sh", str(package / "install.sh"), "--npm"],
                 env={**os.environ, "HOME": str(home)},
@@ -28,7 +32,7 @@ def setup(package):
                 check=True,
             )
             config.mkdir(parents=True, exist_ok=True)
-            stamp.write_text(version, encoding="utf-8")
+            stamp.write_text(setup_version, encoding="utf-8")
     return python
 
 

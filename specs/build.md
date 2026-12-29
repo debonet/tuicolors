@@ -10,3 +10,6 @@ Statement ids: complete
 * {#s-f6k3zp <arch,m-n7r3pz} Concord runs the Python test suite through pytest when measuring specification coverage.
 * {#s-gv7k4a <m-h2r9kv} The npm distribution registers the section 1 and section 5 `tuicolors` manual pages for global installation.
 * {#s-k2b6dx <m-h2r9kv} The checkout installer places both `tuicolors` manual pages in their section directories under `~/.local/share/man`.
+* {#s-u4qh8p <arch,m-r4h8zk} The checkout installer registers the Coolors Trending Theme Pack alongside the Default Theme Pack.
+* {#s-v3rf9k <arch,m-r4h8zk} The npm launcher setup registers the Coolors Trending Theme Pack alongside the Default Theme Pack.
+* {#s-e7tp5v <arch,m-r4h8zk} Automatic installation of the Coolors Trending Theme Pack preserves already installed themes.

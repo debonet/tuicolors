@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/233d4d-fe7f2d-fcca46-a1c181-619b8a
+theme:
+  description: Bright and warm, with lagoon and ash backgrounds and lemon or midnight text.
+  lighter:
+    colors:
+      bg: '#619b8a'
+      font: '#192b36'
+  darker:
+    colors:
+      bg: '#233d4d'
+      font: '#fcca46'

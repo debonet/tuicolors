@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/0e1c30-445e91-6b9adb-f3ede0-dea62d-e2c97e-91db6b-113c7d
+theme:
+  description: Bright and warm, with midnight and denim backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#445e91'
+      font: '#f3ede0'
+  darker:
+    colors:
+      bg: '#0e1c30'
+      font: '#f3ede0'

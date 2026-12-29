@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/1a535c-4ecdc4-f7fff7-ff6b6b-ffe66d
+theme:
+  description: Soft and warm, with lagoon and salmon backgrounds and pearl or pine text.
+  lighter:
+    colors:
+      bg: '#ff6b6b'
+      font: '#11363c'
+  darker:
+    colors:
+      bg: '#1a535c'
+      font: '#f7fff7'

@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/26619c-eeeeee-715e5b-c3e7c4-3d3d3d
+theme:
+  description: Crisp and cool, with charcoal and moss backgrounds and pearl text.
+  lighter:
+    colors:
+      bg: '#715e5b'
+      font: '#eeeeee'
+  darker:
+    colors:
+      bg: '#3d3d3d'
+      font: '#eeeeee'

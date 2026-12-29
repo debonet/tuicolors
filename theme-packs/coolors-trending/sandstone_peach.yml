@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/a3a380-d6ce93-efebce-d8a48f-bb8588
+theme:
+  description: Soft and warm, with sandstone and peach backgrounds and onyx or charcoal text.
+  lighter:
+    colors:
+      bg: '#d8a48f'
+      font: '#3c3b33'
+  darker:
+    colors:
+      bg: '#bb8588'
+      font: '#24231f'

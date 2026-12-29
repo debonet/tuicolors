@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/7cad88-83aca8-fafafa-8f6aae-409714
+theme:
+  description: Fresh and earthy, with lilac and moss backgrounds and onyx text.
+  lighter:
+    colors:
+      bg: '#409714'
+      font: '#191919'
+  darker:
+    colors:
+      bg: '#8f6aae'
+      font: '#000000'

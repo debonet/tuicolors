@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/3d348b-7678ed-f7b801-f18701-f35b04
+theme:
+  description: Bright and warm, with plum and sky backgrounds and tangerine or midnight text.
+  lighter:
+    colors:
+      bg: '#7678ed'
+      font: '#1b173f'
+  darker:
+    colors:
+      bg: '#3d348b'
+      font: '#f7b801'

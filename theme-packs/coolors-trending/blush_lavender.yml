@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/d3f8e2-e4c1f9-f694c1-ede7b1-a9def9
+theme:
+  description: Soft and warm, with blush and lavender backgrounds and charcoal or cocoa text.
+  lighter:
+    colors:
+      bg: '#e4c1f9'
+      font: '#4a574f'
+  darker:
+    colors:
+      bg: '#f694c1'
+      font: '#353e38'

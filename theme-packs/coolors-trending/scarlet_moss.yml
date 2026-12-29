@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/808000-ae2a19-7e8eb4
+theme:
+  description: Bright and warm, with scarlet and moss backgrounds and ice or onyx text.
+  lighter:
+    colors:
+      bg: '#808000'
+      font: '#230805'
+  darker:
+    colors:
+      bg: '#ae2a19'
+      font: '#d2d7e5'

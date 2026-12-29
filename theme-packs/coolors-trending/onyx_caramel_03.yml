@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/c3a698-34220a-53360e-9f6327-c37e30-ed8700
+theme:
+  description: Bright and warm, with onyx and caramel backgrounds and sandstone or pearl text.
+  lighter:
+    colors:
+      bg: '#9f6327'
+      font: '#ffffff'
+  darker:
+    colors:
+      bg: '#34220a'
+      font: '#c3a698'

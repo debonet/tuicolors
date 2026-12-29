@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/cdb4db-ffc8dd-ffafcc-bde0fe-a2d2ff
+theme:
+  description: Calm and cool, with lavender and linen backgrounds and lagoon or plum text.
+  lighter:
+    colors:
+      bg: '#ffc8dd'
+      font: '#5c5163'
+  darker:
+    colors:
+      bg: '#cdb4db'
+      font: '#424e59'

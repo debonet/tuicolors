@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/ba727e-77747b-48718f-63c8da-548e5e-d7d600-d66732-d2882f
+theme:
+  description: Bright and warm, with denim and tangerine backgrounds and linen or onyx text.
+  lighter:
+    colors:
+      bg: '#d66732'
+      font: '#202000'
+  darker:
+    colors:
+      bg: '#48718f'
+      font: '#f3f3b2'

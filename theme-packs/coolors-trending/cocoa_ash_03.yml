@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/514b23-4fb286-637081-f7c548-a09cb0
+theme:
+  description: Bright and warm, with cocoa and ash backgrounds and lemon or cream text.
+  lighter:
+    colors:
+      bg: '#637081'
+      font: '#fdf3da'
+  darker:
+    colors:
+      bg: '#514b23'
+      font: '#f7c548'

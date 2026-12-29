@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/b7534d-c87463-c48b4d-d9b742-eae076
+theme:
+  description: Bright and warm, with terracotta and salmon backgrounds and cream or onyx text.
+  lighter:
+    colors:
+      bg: '#c87463'
+      font: '#232212'
+  darker:
+    colors:
+      bg: '#b7534d'
+      font: '#fbf9e4'

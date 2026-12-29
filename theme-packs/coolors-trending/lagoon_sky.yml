@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/bee9e8-62b6cb-1b4965-cae9ff-5fa8d3
+theme:
+  description: Calm and cool, with lagoon and sky backgrounds and ice or lagoon text.
+  lighter:
+    colors:
+      bg: '#5fa8d3'
+      font: '#163a51'
+  darker:
+    colors:
+      bg: '#1b4965'
+      font: '#cae9ff'

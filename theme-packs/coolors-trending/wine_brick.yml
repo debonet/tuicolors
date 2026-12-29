@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/770833-00cdc6-563f04-a45d1b-e9ac12-cc9344-ffe5a4
+theme:
+  description: Bright and warm, with wine and brick backgrounds and linen or cream text.
+  lighter:
+    colors:
+      bg: '#a45d1b'
+      font: '#fff2d2'
+  darker:
+    colors:
+      bg: '#770833'
+      font: '#ffe5a4'

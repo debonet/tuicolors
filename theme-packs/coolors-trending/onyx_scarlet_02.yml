@@ -1,0 +1,11 @@
+# Palette from Coolors Trending: https://coolors.co/03071e-370617-6a040f-9d0208-d00000-dc2f02-e85d04-f48c06-faa307-ffba08
+theme:
+  description: Bright and warm, with onyx and scarlet backgrounds and tangerine text.
+  lighter:
+    colors:
+      bg: '#9d0208'
+      font: '#ffba08'
+  darker:
+    colors:
+      bg: '#03071e'
+      font: '#ffba08'
