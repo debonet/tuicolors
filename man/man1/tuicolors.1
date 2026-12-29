@@ -18,6 +18,10 @@
 uses the background and foreground of Ghostty on macOS to show the
 state of the shell and applications.
 It runs one detached monitor per terminal.
+Typing in the monitored terminal holds each animated color at its first value
+until the active directory, application, or state changes.
+A working state must stay active for 200 milliseconds before its colors appear.
+Completed and error colors apply as soon as selected.
 The
 .Nm tuicolor
 command is an alias.
@@ -134,12 +138,13 @@ Remove the selected app integration.
 .It Xo
 .Cm theme install
 .Op Fl Fl replace
-.Ar file
+.Ar file Ns | Ns Ar directory
 .Xc
-Install a YAML theme under the name derived from the file's stem.
+Install a YAML theme from a file or the themes in a local pack directory.
+Each installed name comes from the corresponding filename stem.
 Use
 .Fl Fl replace
-to replace an existing theme.
+to replace existing themes with the same names.
 .It Cm theme list
 List installed theme names.
 .It Cm theme uninstall Ar name

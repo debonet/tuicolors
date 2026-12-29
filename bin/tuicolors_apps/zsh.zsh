@@ -1,10 +1,13 @@
 # Loaded by an interactive zsh startup file.
-[[ -o interactive && $OSTYPE == darwin* && ${${TERM_PROGRAM-}:l} == ghostty && -n $TTY ]] || return 0
+[[ -o interactive && -n $TTY ]] || return 0
 [[ -z ${_tuicolors_bin-} ]] || return 0
 
-autoload -Uz add-zsh-hook
 typeset -g _tuicolors_bin=${1:-${commands[tuicolors]-}}
-[[ -n $_tuicolors_bin ]] || return 0
+if [[ -z $_tuicolors_bin ]] || ! "$_tuicolors_bin" _supports_terminal >/dev/null 2>&1; then
+  unset _tuicolors_bin
+  return 0
+fi
+autoload -Uz add-zsh-hook
 typeset -g _tuicolors_runtime=${XDG_RUNTIME_DIR:-$HOME/.cache}/tuicolors
 command mkdir -p -m 700 -- "$_tuicolors_runtime" || return 0
 typeset -g _tuicolors_context="$_tuicolors_runtime/${TTY:t}.context"

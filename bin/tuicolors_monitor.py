@@ -19,14 +19,8 @@ from tuicolors_state import selected_state
 
 POLL = 0.05
 REPAINT_GRACE = 0.5
+WORKING_DELAY = 0.2
 NO_COLOR_WRITE = object()
-
-
-def adapter():
-    if sys.platform != "darwin" or os.environ.get("TERM_PROGRAM", "").lower() != "ghostty":
-        raise RuntimeError("only Ghostty on macOS is currently supported")
-    from tuicolors_platforms import macos_ghostty
-    return macos_ghostty
 
 
 def runtime_dir():
@@ -55,10 +49,21 @@ def log_error(message):
 
 
 class ColorTrack:
-    def __init__(self, frames, paint):
-        self.frames = cycle(frames or [(None, None)])
+    def __init__(self, frames, paint, *, paused=False):
+        frames = frames or [(None, None)]
+        self.first = frames[0][0]
+        self.animated = len(frames) > 1 or frames[0][1] is not None
+        self.frames = cycle(frames)
         self.paint = paint
         self.next_frame = self.next_paint = 0.0
+        if paused:
+            self.freeze()
+
+    def freeze(self):
+        if self.animated:
+            self.frames = cycle([(self.first, None)])
+            self.next_frame = 0.0
+            self.animated = False
 
     def update(self, fd, now, directory, title):
         written = NO_COLOR_WRITE
@@ -76,6 +81,29 @@ class ColorTrack:
                 written = color
                 self.next_paint = now + 0.75 if color is not None else math.inf
         return min(self.next_frame, self.next_paint), written
+
+
+class InputWatch:
+    def __init__(self, terminal, fd):
+        self.factory = getattr(terminal, "watch_input", None)
+        self.fd = fd
+        self.watcher = None
+        self.armed = False
+
+    def start(self):
+        if not self.armed and self.factory is not None:
+            self.armed = True
+            self.watcher = self.factory(self.fd)
+
+    def observed(self):
+        return self.watcher is not None and self.watcher()
+
+    def close(self):
+        close = getattr(self.watcher, "close", None)
+        self.watcher = None
+        self.armed = False
+        if close is not None:
+            close()
 
 
 class Repaint:
@@ -104,7 +132,7 @@ class Repaint:
             _, error = self.job.communicate()
             self.job = None
             if status:
-                log_error(f"Ghostty repaint failed: {error.strip() or f'exit status {status}'}")
+                log_error(f"terminal repaint failed: {error.strip() or f'exit status {status}'}")
                 self.start = None
                 return
         if self.deadline is not None and now >= self.deadline:
@@ -112,21 +140,31 @@ class Repaint:
             try:
                 self.job = self.start()
             except OSError as exc:
-                log_error(f"Ghostty repaint failed: {exc}")
+                log_error(f"terminal repaint failed: {exc}")
                 self.start = None
 
 
-def monitor(fd, lock, original_directory, context):
-    terminal = adapter()
+def monitor(fd, lock, original_directory, context, terminal):
     if not os.isatty(fd):
         raise RuntimeError("monitor requires an open TTY")
     hangup = select.poll()
     hangup.register(fd, select.POLLHUP | select.POLLERR)
+    input_watch = InputWatch(terminal, fd)
+    try:
+        paint_terminal(fd, lock, original_directory, context, terminal, hangup, input_watch)
+    finally:
+        input_watch.close()
+
+
+def paint_terminal(fd, lock, original_directory, context, terminal, hangup, input_watch):
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
     repaint = Repaint(lambda: terminal.start_repaint(fd, lock), lambda: os.fstat(fd).st_mtime_ns)
     last_foreground = NO_COLOR_WRITE
     tracks = {}
     config = config_stamp = previous_inputs = plan = previous_error = None
+    selection = None
+    working_deadline = 0.0
+    paused = False
     previous_command = observed_app = None
     next_title = 0.0
     title = None
@@ -156,26 +194,50 @@ def monitor(fd, lock, original_directory, context):
                 frames = {channel: definitions.color(state, channel=channel) or
                           definitions.color("completed", channel=channel) for channel in COLOR_CHANNELS}
                 current = (directory, app, state, frames)
-                if plan != current:
-                    previous_frames = plan[3] if plan else {}
-                    same_state = plan is not None and plan[:3] == current[:3]
-                    for channel, sequence in frames.items():
-                        if same_state and sequence == previous_frames[channel]:
-                            continue
-                        if sequence is not None or previous_frames.get(channel) is not None:
-                            tracks[channel] = ColorTrack(sequence, painters[channel])
-                    plan = current
-                    uses_title = any(TITLE.search(expression) for sequence in frames.values()
-                                     for expression, _ in sequence or [] if expression is not None)
-                    next_title = 0.0
+                if selection is None or selection[:3] != current[:3]:
+                    working = state == "working" or state.startswith("working-")
+                    working_deadline = time.monotonic() + WORKING_DELAY if working else 0.0
+                selection = current
                 previous_inputs = current_inputs
             previous_error = None
         except (OSError, ValueError, OverflowError) as exc:
+            if selection != plan:
+                selection = plan
+                previous_inputs = None
             if str(exc) != previous_error:
                 log_error(str(exc))
                 previous_error = str(exc)
 
         now = time.monotonic()
+        if input_watch.observed():
+            input_watch.close()
+            paused = True
+            for track in tracks.values():
+                track.freeze()
+
+        if selection is not None and selection != plan:
+            same_context = plan is not None and selection[:3] == plan[:3]
+            if same_context or now >= working_deadline:
+                if not same_context:
+                    input_watch.close()
+                    paused = False
+                previous_frames = plan[3] if plan is not None else {}
+                frames = selection[3]
+                for channel, sequence in frames.items():
+                    if same_context and sequence == previous_frames[channel]:
+                        continue
+                    if sequence is not None or previous_frames.get(channel) is not None:
+                        tracks[channel] = ColorTrack(sequence, painters[channel], paused=paused)
+                if any(track.animated for track in tracks.values()):
+                    input_watch.start()
+                else:
+                    input_watch.close()
+                plan = selection
+                uses_title = any(TITLE.search(expression) for sequence in frames.values()
+                                 for expression, _ in sequence or [] if expression is not None)
+                next_title = 0.0
+
+        pending_deadline = working_deadline if selection != plan else math.inf
         if plan is not None:
             repaint.observe_output()
             wrote = False
@@ -193,7 +255,7 @@ def monitor(fd, lock, original_directory, context):
                         track.next_paint = 0.0
                 next_title = now + 2
                 now = time.monotonic()
-            next_update = now + POLL
+            next_update = min(now + POLL, pending_deadline)
             foreground_changed = False
             for channel, track in tracks.items():
                 next_track, written = track.update(fd, now, plan[0], title)
@@ -206,11 +268,11 @@ def monitor(fd, lock, original_directory, context):
             repaint.update(now, changed=foreground_changed, wrote=wrote)
             time.sleep(max(0, next_update - now))
         else:
-            time.sleep(POLL)
+            time.sleep(max(0, min(POLL, pending_deadline - now)))
 
 
-def start_monitor(executable, directory):
-    fd = adapter().open_current_terminal()
+def start_monitor(executable, directory, adapter_name, terminal):
+    fd = terminal.open_current_terminal()
     try:
         runtime = runtime_dir()
         runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -223,17 +285,20 @@ def start_monitor(executable, directory):
             except BlockingIOError:
                 print("tuicolors monitor already running in this terminal")
                 return
-            launch_monitor(executable, fd, lock_fd, directory, context)
+            launch_monitor(executable, fd, lock_fd, directory, context, adapter_name)
         print("Started tuicolors monitor in this terminal")
     finally:
         os.close(fd)
 
 
-def launch_monitor(executable, fd, lock_fd, directory, context):
-    command = [sys.executable, str(executable), "_monitor", str(fd), str(lock_fd), str(directory), str(context)]
+def launch_monitor(executable, fd, lock_fd, directory, context, adapter_name):
+    command = [
+        sys.executable, str(executable), "_monitor", f"--adapter={adapter_name}",
+        str(fd), str(lock_fd), str(directory), str(context),
+    ]
     return subprocess.Popen(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=fd,
-        pass_fds=(fd, lock_fd), start_new_session=True, env={**os.environ, "TERM_PROGRAM": "ghostty"},
+        pass_fds=(fd, lock_fd), start_new_session=True,
     )
 
 
@@ -241,8 +306,8 @@ def running_monitors(runtime):
     if not runtime.is_dir():
         return
     pattern = re.compile(
-        rf"^\s*(\d+)\s+.+?/bin/tuicolors _monitor (\d+) (\d+) (/.*) "
-        rf"({re.escape(str(runtime))}/tty[A-Za-z0-9]+\.context)$"
+        rf"^\s*(\d+)\s+.+?/bin/tuicolors _monitor(?: --adapter=(\S+))? "
+        rf"(\d+) (\d+) (/.*) ({re.escape(str(runtime))}/[^/]+\.context)$"
     )
     try:
         processes = subprocess.check_output(
@@ -252,8 +317,8 @@ def running_monitors(runtime):
         raise RuntimeError("could not list running monitors") from exc
     for line in processes.splitlines():
         if match := pattern.fullmatch(line):
-            pid, tty_fd, lock_fd, directory, context = match.groups()
-            yield int(pid), tty_fd, lock_fd, Path(directory), Path(context)
+            pid, adapter_name, tty_fd, lock_fd, directory, context = match.groups()
+            yield int(pid), tty_fd, lock_fd, Path(directory), Path(context), adapter_name
 
 
 def monitor_has_files(pid, tty_fd, lock_fd, tty, lock):
@@ -287,8 +352,9 @@ def stop_monitor(pid, lock_fd):
             time.sleep(POLL)
 
 
-def restart_monitor(executable, pid, old_tty_fd, old_lock_fd, directory, context):
-    tty = Path("/dev") / context.stem
+def restart_monitor(executable, pid, old_tty_fd, old_lock_fd, directory, context,
+                    adapter_name, terminal):
+    tty = terminal.terminal_path(context.stem)
     lock_path = context.with_suffix(".lock")
     with lock_path.open("rb") as lock:
         try:
@@ -299,24 +365,23 @@ def restart_monitor(executable, pid, old_tty_fd, old_lock_fd, directory, context
             return None
         if not monitor_has_files(pid, old_tty_fd, old_lock_fd, tty, lock_path):
             raise RuntimeError("the monitor no longer has the expected terminal and lock open")
-        fd = os.open(tty, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        fd = terminal.open_terminal(tty)
         try:
             if not os.isatty(fd):
                 raise RuntimeError("the terminal is no longer available")
             stop_monitor(pid, lock.fileno())
-            return launch_monitor(executable, fd, lock.fileno(), directory, context)
+            return launch_monitor(executable, fd, lock.fileno(), directory, context, adapter_name)
         finally:
             os.close(fd)
 
 
-def restart_monitors(executable):
-    if sys.platform != "darwin":
-        raise RuntimeError("monitor restart is only supported on macOS")
+def restart_monitors(executable, resolve_adapter):
     failures = []
     started = {}
-    for pid, tty_fd, lock_fd, directory, context in list(running_monitors(runtime_dir())):
+    for pid, tty_fd, lock_fd, directory, context, name in list(running_monitors(runtime_dir())):
         try:
-            child = restart_monitor(executable, pid, tty_fd, lock_fd, directory, context)
+            adapter = resolve_adapter(name)
+            child = restart_monitor(executable, pid, tty_fd, lock_fd, directory, context, *adapter)
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             failures.append(f"{context.stem}: {exc}")
             continue
@@ -335,9 +400,9 @@ def restart_monitors(executable):
         print("No tuicolors monitors running")
 
 
-def run_monitor(fd, lock, directory, context):
+def run_monitor(fd, lock, directory, context, terminal):
     try:
-        monitor(fd, lock, directory, context)
+        monitor(fd, lock, directory, context, terminal)
     except (OSError, RuntimeError, ValueError) as exc:
         log_error(str(exc))
         return 1

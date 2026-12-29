@@ -19,10 +19,13 @@ from tuicolors_config import (
 from tuicolors_describe import describe
 from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
+from tuicolors_platforms import macos_ghostty
 from tuicolors_state import process_app, set_state
 from tuicolors_themes import install_theme, installed_themes, uninstall_theme
 
 APPS = tuple(sorted(item.name for item in iter_modules(tuicolors_apps.__path__)))
+TERMINAL_ADAPTERS = {"ghostty": macos_ghostty}
+LEGACY_TERMINAL_ADAPTER = "ghostty"
 CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "reset", "set", "statefile"}
 COLOR_SETTINGS = {"color", "colors"}
 BUILTIN_STATES = {"active", "blocked", "completed", "error", "working"}
@@ -133,13 +136,13 @@ def parse_args(argv):
     themes = add_command(sub, "theme", "Manage installed themes.").add_subparsers(
         dest="action", required=True
     )
-    install = add_command(themes, "install", "Install a theme from a YAML file.")
+    install = add_command(themes, "install", "Install a YAML theme or a theme pack.")
     install.add_argument(
         "--replace", action="store_true", help="replace a theme of the same name"
     )
     install.add_argument(
-        "file", type=Path, metavar="FILE",
-        help="theme file whose stem supplies the name",
+        "file", type=Path, metavar="FILE|DIRECTORY",
+        help="one YAML theme file or a directory containing a theme pack",
     )
     add_command(themes, "list", "List installed themes.")
     uninstall = add_command(themes, "uninstall", "Remove an installed theme.")
@@ -202,10 +205,13 @@ def parse_args(argv):
         hook.add_argument("app", nargs="?", default="codex", choices=APPS)
     elif arguments[:1] == ["_monitor"]:
         monitor = sub.add_parser("_monitor")
+        monitor.add_argument("--adapter")
         monitor.add_argument("fd", type=int)
         monitor.add_argument("lock", type=int)
         monitor.add_argument("directory", type=Path)
         monitor.add_argument("context", type=Path)
+    elif arguments[:1] == ["_supports_terminal"]:
+        sub.add_parser("_supports_terminal")
     target = None
     if len(arguments) >= 3 and arguments[0] in CONFIG_EDIT_COMMANDS and arguments[-2] == "in":
         preceding = arguments[-3]
@@ -232,6 +238,21 @@ def current_app():
         if detect and detect():
             return app
     return "zsh"
+
+
+def current_terminal_adapter():
+    for name, adapter in TERMINAL_ADAPTERS.items():
+        if adapter.supports_current_terminal(sys.platform, os.environ):
+            return name, adapter
+    return None
+
+
+def registered_terminal_adapter(name):
+    name = name if name is not None else LEGACY_TERMINAL_ADAPTER
+    adapter = TERMINAL_ADAPTERS.get(name)
+    if adapter is None or not adapter.supports_platform(sys.platform):
+        raise RuntimeError(f"terminal adapter {name!r} is unavailable on this platform")
+    return name, adapter
 
 
 def parse_color_setting(parts):
@@ -312,13 +333,20 @@ def reset_config(directory, executable):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.command == "_supports_terminal":
+        return int(current_terminal_adapter() is None)
     executable = Path(__file__).resolve()
     try:
         directory = existing_directory(args.config_directory) if args.config_directory is not None else Path.cwd().resolve()
         if args.command in (None, "run"):
-            start_monitor(executable, directory)
+            adapter = current_terminal_adapter()
+            if adapter is None:
+                raise RuntimeError("no registered adapter supports the current terminal")
+            start_monitor(executable, directory, *adapter)
         elif args.command == "restart":
-            restart_monitors(executable)
+            if not any(adapter.supports_platform(sys.platform) for adapter in TERMINAL_ADAPTERS.values()):
+                raise RuntimeError("monitor restart is unavailable on this platform")
+            restart_monitors(executable, registered_terminal_adapter)
         elif args.command == "color":
             set_colors(directory, args.dir, args.app, "bg", {args.state: " ".join(args.color)})
         elif args.command == "set" and args.setting == "theme":
@@ -366,7 +394,8 @@ def main(argv=None):
             session = args.session if args.session is not None else str(pid)
             set_state(directory, app, session, args.state)
         elif args.command == "_monitor":
-            return run_monitor(args.fd, args.lock, args.directory, args.context)
+            _, terminal = registered_terminal_adapter(args.adapter)
+            return run_monitor(args.fd, args.lock, args.directory, args.context, terminal)
         else:
             module = importlib.import_module(f"tuicolors_apps.{args.app}")
             if args.command == "hook":

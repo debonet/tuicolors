@@ -18,7 +18,8 @@
     "guidance"
   ],
   "languages": [
-    "bash"
+    "bash",
+    "python"
   ],
   "read_directories": [
     "."
@@ -30,5 +31,19 @@
     "dist",
     "coverage"
   ],
-  "record_file": "test/interactive-passes.jsonl"
+  "record_file": "test/interactive-passes.jsonl",
+  "coverage": {
+    "commands_before": [],
+    "source_directories": [
+      "bin"
+    ],
+    "review_file": "test/coverage-review.md",
+    "runs": [
+      {
+        "name": "root",
+        "directory": "test",
+        "runner": "pytest"
+      }
+    ]
+  }
 }

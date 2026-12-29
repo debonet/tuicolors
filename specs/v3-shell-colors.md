@@ -7,12 +7,33 @@ Statement ids: complete
 * {#s-tc0001 <arch} Each supported terminal can run one detached monitor bound to that terminal.
 * {#s-tc0002 <arch} The monitor selects background and foreground colors from the effective configuration and application state.
 * {#s-tc0003 <arch} The monitor follows working directory changes published by an integrated shell.
+* {#s-tc0009 <arch} When the active configuration stops supplying a foreground color, the monitor restores the terminal default foreground.
+* {#s-v5hc8q <m-m7nj2b} The monitor uses the same terminal adapter interface for each supported terminal type.
+* {#s-g4pb2t <arch,m-m7nj2b} The CLI selects a registered adapter for the current terminal when starting a monitor.
+* {#s-r9zc5f <arch,m-m7nj2b} Restart selects the adapter associated with each running monitor.
+* {#s-w6vg8m <arch,m-m7nj2b} Restart treats a running v3 monitor with no recorded adapter identity as a Ghostty monitor.
+
+### Animation and working transitions
+
+* {#s-b9s6gf <m-f7r2hp} User input in the monitored terminal stops color animation and displays each channel's first value.
+* {#s-n3z8wd <arch,m-f7r2hp} The current colors stay at their first values until the monitor applies a different directory, application, or state.
+* {#s-c5x2vn <arch,m-f7r2hp} Input detection preserves delivery of every keystroke to its normal recipient.
+* {#s-w6pd4m <arch,m-f7r2hp} Input detection uses a signal that exposes no keystroke content to the monitor.
+* {#s-m8f5qj <arch,m-f7r2hp} Terminal output leaves color animations running.
+* {#s-g5v7rn <arch,m-t8q3kz} A transition to `working` or `working-*` applies after the same directory, application, and working state have been continuously selected for 200 ms.
+* {#s-k7tc9x <arch,m-t8q3kz} While a working transition is pending, the monitor continues displaying the previously applied colors.
+* {#s-h2q6wp <arch,m-t8q3kz} A new selection cancels any pending working transition for the superseded selection.
+* {#s-v4z8dt <arch,m-t8q3kz} When a completed or error state supersedes a pending working transition, the monitor applies that state's normal color rules without the working delay.
+
+## Ghostty support
+
+* {#s-q3kd7n <m-m7nj2b} The Ghostty adapter implements terminal access and foreground and background color control for Ghostty on macOS.
+* {#s-x5sb4p <arch,m-m7nj2b} The Ghostty adapter carries out the repaint behavior for a Ghostty terminal.
 * {#s-tc0004 <arch} A foreground color change sends the terminal color sequences immediately and waits 500 ms for terminal output before forcing a repaint.
 * {#s-tc0005 <arch} Output from an app during the repaint wait cancels the forced repaint.
 * {#s-tc0006 <arch} Color changes sent by the monitor do not count as app output.
 * {#s-tc0007 <arch} Reapplying identical colors does not start a new repaint timer.
 * {#s-tc0008 <arch} When a repaint is still due, the monitor briefly increases and restores the terminal font size through macOS Automation.
-* {#s-tc0009 <arch} When the active configuration stops supplying a foreground color, the monitor restores the terminal default foreground.
 
 ## Configuration
 
@@ -119,6 +140,14 @@ Statement ids: complete
 * {#s-tc0101 <arch} The monitor reloads changes to referenced themes, including nested themes.
 * {#s-tc0102 <arch} The monitor reports invalid updates and continues to display the last valid colors.
 
+## Theme packs
+
+* {#s-j4mt7k <m-y6d4k2,m-p4qx7d} The Default Theme Pack is an independent Git subproject that contains all 21 stock themes, including `default`.
+* {#s-h5xy9z <m-y6d4k2} `tuicolors theme install [--replace] PACK` installs the named YAML themes supplied by a theme pack.
+* {#s-f8nd6q <m-y6d4k2} Theme packs can be installed and updated independently of the tuicolors application.
+* {#s-d3vp9w <m-y6d4k2} The Default Theme Pack uses the same installation operation as other theme packs.
+* {#s-c9qy2h <arch,m-y6d4k2} A theme installed from a pack resolves by the same name as the matching YAML theme installed individually.
+
 ## Configuration inspection
 
 * {#s-tc0103 <arch} `tuicolors describe themes` lists installed themes and the bundled default by name and description.
@@ -221,6 +250,7 @@ states:
 ## zsh integration
 
 * {#s-tc0165 <arch} The zsh integration starts the monitor during interactive shell startup.
+* {#s-a6gn8x <arch,m-m7nj2b} The zsh integration uses the CLI's registered terminal support to decide whether to start a monitor.
 * {#s-tc0166 <arch} The zsh integration publishes working directory changes to the monitor.
 * {#s-tc0167 <m-u3h7a5} Before executing a command, the zsh integration reports `working-<command>` with the name from zsh's execution event.
 * {#s-tc0168 <arch} A command that exits zero reports `completed-<command>`.
@@ -241,15 +271,16 @@ states:
 * {#s-tc0180 <arch} The UserPromptSubmit hook writes working state.
 * {#s-tc0181 <arch} The Stop and Interrupt hooks write completed while preserving explicit blocked state.
 * {#s-tc0182 <arch} The SessionEnd hook removes the session entry.
-* {#s-tc0183 <arch} Installing the Codex integration adds the working-and-completed blocked sequence to `~/.tuicolors`.
+* {#s-n7wq4m <m-ks9hj2} Installing the Codex integration adds a default blocked sequence of completed followed by working to `~/.tuicolors`.
 * {#s-tc0184 <arch} Installing the Codex integration migrates a previous generated blocked rule pair in place.
+* {#s-zp8fx3 <arch,m-ks9hj2} Installing the Codex integration replaces the exact former generated blocked sequence `[$status(working), $status(completed)]` in place with completed followed by working.
 * {#s-tc0185 <arch} Installing the Codex integration preserves custom blocked colors.
 * {#s-tc0186 <arch} The Codex background preset uses 10% of the supplied color while working.
 * {#s-tc0187 <arch} The Codex background preset uses 20% of the supplied color when completed.
-* {#s-tc0188 <arch} The Codex background preset alternates working and completed when blocked.
+* {#s-g6m4xz <m-ks9hj2} The Codex background preset alternates completed followed by working when blocked.
 * {#s-tc0189 <arch} The Codex foreground preset uses the supplied color while working.
 * {#s-tc0190 <arch} The Codex foreground preset uses 80% of the supplied color when completed.
-* {#s-tc0191 <arch} The Codex foreground preset alternates working and completed when blocked.
+* {#s-s8v5kp <m-ks9hj2} The Codex foreground preset alternates completed followed by working when blocked.
 
 ## Legacy configuration
 

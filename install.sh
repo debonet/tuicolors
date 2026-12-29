@@ -44,19 +44,21 @@ EOF
     ln -sf "$bin_dir/tuicolors" "$bin_dir/tuicolor"
 fi
 
+"$venv_dir/bin/python" - "$app_dir/bin" "$project_dir/themes" <<'PY'
+from pathlib import Path
+import sys
+
+sys.path.insert(0, sys.argv[1])
+
+from tuicolors_config import normalize_rules
+from tuicolors_themes import install_theme
+
+install_theme(Path(sys.argv[2]), replace=False, normalize=normalize_rules, skip_existing=True)
+PY
+
 if [ ! -e "$HOME/.tuicolors" ] && [ ! -L "$HOME/.tuicolors" ]; then
     (set -C; cat "$app_dir/bin/tuicolors_default.yml" > "$HOME/.tuicolors")
 fi
-
-installed_themes=$("$venv_dir/bin/python" "$app_dir/bin/tuicolors" theme list)
-for theme in "$project_dir"/themes/*.yml; do
-    name=${theme##*/}
-    name=${name%.yml}
-    [ "$name" = default ] && continue
-    if ! printf '%s\n' "$installed_themes" | grep -Fxq "$name"; then
-        "$venv_dir/bin/python" "$app_dir/bin/tuicolors" theme install "$theme"
-    fi
-done
 
 if [ -z "$mode" ]; then
     printf 'Installed tuicolors in %s and registered the bundled themes. Integrations are available through tuicolors install zsh and tuicolors install codex.\n' "$bin_dir"

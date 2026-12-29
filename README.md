@@ -18,8 +18,9 @@ tuicolors theme list
 ```
 
 npm provides both `tuicolors` and `tuicolor` on its global executable path.
-The first run sets up a private Python environment and registers the bundled
-themes. Use the integration commands below to register hooks for this installation.
+The first run sets up a private Python environment and installs any missing
+themes from the bundled stock pack. Use the integration commands below to
+register hooks for this installation.
 To remove the npm installation, uninstall the integrations you enabled and
 run `npm uninstall --global tuicolors`.
 
@@ -35,8 +36,9 @@ tuicolors theme list
 
 Add the PATH line to your shell startup file if needed. The installer adds
 `tuicolors` and its `tuicolor` alias to `~/.local/bin`, creates a private
-Python environment, seeds `~/.tuicolors` if absent, and registers the bundled
-themes. Run the same script to upgrade. Run `tuicolors restart` afterward
+Python environment, installs any missing themes from the bundled stock
+pack, and seeds `~/.tuicolors` if absent. Run the same script to upgrade.
+Run `tuicolors restart` afterward
 to load the updated code in all running Ghostty monitors.
 
 ### App integrations
@@ -89,7 +91,8 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors state [--app APP] [--session ID] STATE` | Reports a state for one session. Replace `STATE` with `--clear` to remove it. |
 | `tuicolors install APP` / `tuicolors uninstall APP` | Adds or removes an app integration. |
 | `tuicolors theme list` | Lists installed themes. |
-| `tuicolors theme install [--replace] FILE` | Registers a theme under its filename stem. |
+| `tuicolors theme install [--replace] FILE` | Registers one YAML theme under its filename stem. |
+| `tuicolors theme install [--replace] DIRECTORY` | Registers the YAML themes in a local theme pack. |
 | `tuicolors theme uninstall NAME` | Removes an installed theme. |
 | `tuicolors set theme [--dir GLOB] [--app GLOB] NAME` | Replaces the theme for the selected scope and places the new include at the bottom of the file. `random` selects an installed name. |
 | `tuicolors describe [FIELD ...]` | Shows the combined configuration or selected effective values. |
@@ -143,10 +146,15 @@ directory glob matches a path relative to that configuration file. Use `.` for
 that directory or `*` for it and its descendants. State files are relative to
 the working directory of the app.
 
+Typing in the monitored Ghostty terminal holds each animated color at its first
+value until the active directory, app, or state changes. Working colors appear
+only after `working` or `working-<command>` stays active for 200 ms. Faster
+commands can still show their completed or error colors.
+
 On macOS, tuicolors gives apps half a second to redraw after a foreground change.
 If the terminal stays quiet, tuicolors briefly increases and restores the
 font size to repaint existing text. macOS may ask for permission to control
-Ghostty the first time this runs.
+Ghostty when tuicolors checks terminal focus or forces a repaint.
 
 Use `directory(pattern)` or `dir(pattern)` to scope rules by directory, and
 `app(pattern)` to scope them by app. Either scope can contain directives and
@@ -318,13 +326,14 @@ new include at the end of the file. To layer multiple themes, add their
 includes directly to the config in the order you want them applied.
 
 `tuicolors install codex` adds this default to `~/.tuicolors`. The blocked
-animation uses both colors from the effective working and completed states.
-Each frame defaults to 500 ms. Custom blocked colors can override either
-channel, and an unset foreground uses the terminal's default text color.
+animation uses the effective completed colors first, then the working colors.
+Typing holds the completed view. Each frame defaults to 500 ms. Custom blocked
+colors can override either channel, and an unset foreground uses the terminal's
+default text color.
 
 ```yaml
 app(codex):
-- status(blocked): [$status(working), $status(completed)]
+- status(blocked): [$status(completed), $status(working)]
 ```
 
 ### Choose which state is brighter
@@ -410,7 +419,18 @@ Installed themes live in `$XDG_CONFIG_HOME/tuicolors/themes`, which defaults
 to `~/.config/tuicolors/themes` when `XDG_CONFIG_HOME` is unset.
 Use `tuicolors theme install --replace sea_foam.yml` to replace a theme and
 `tuicolors theme uninstall sea_foam` to remove it. Remove or replace any
-references to a theme you uninstall. A running monitor reloads changes to
+references to a theme you uninstall.
+
+A theme pack is a directory of YAML themes. Each file keeps its own
+name, so the same `include: NAME` works whether the theme came from a pack
+or an individual file.
+
+```sh
+tuicolors theme install ./coastal-themes
+tuicolors theme install --replace ./coastal-themes
+```
+
+A running monitor reloads changes to
 referenced themes, including nested ones. If a reload fails, it keeps its
 last valid colors and logs the error to
 `$XDG_RUNTIME_DIR/tuicolors/errors.log` or `~/.cache/tuicolors/errors.log`.
@@ -539,10 +559,45 @@ example of installing app hooks, reading their input, and defining a preset.
 Run the installer again to copy the new module. Then use `tuicolors install
 builder` to enable it and `tuicolors uninstall builder` to remove its hooks.
 
+## Extend terminal support
+
+Add a Python module in `bin/tuicolors_platforms/` and register it under a stable
+name in `TERMINAL_ADAPTERS` in `bin/tuicolors`. Startup selects the first
+adapter that recognizes the platform and environment. The monitor records the
+name so `tuicolors restart` can select the same adapter from another terminal.
+
+- Implement `supports_platform(platform)` and
+  `supports_current_terminal(platform, env)` to report compatibility.
+- Implement `open_current_terminal()` to return an open TTY descriptor and
+  `terminal_path(name)` and `open_terminal(device)` so restart can reopen the
+  same device from the basename of its TTY path.
+- Implement `set_background(fd, color)` and `set_foreground(fd, color)`.
+  A `None` color restores the terminal default. Implement `get_title(fd)` to
+  read the title when available and `start_repaint(fd, lock)` to start a
+  repaint process when needed. Those methods can return `None` when the
+  adapter does not provide that operation.
+- Optionally implement `watch_input(fd)` to return a callable that reports
+  new input activity on that terminal. The callable must leave input available
+  to the foreground application. It can provide `close()` to release any
+  resources it holds.
+
+The [Ghostty adapter](bin/tuicolors_platforms/macos_ghostty.py) shows the full
+interface. The monitor owns the directory and state watches, color timing,
+and repaint delay.
+
 ## Tests
 
 ```sh
 python3 -m venv ./tmp/tuicolors-test
 ./tmp/tuicolors-test/bin/python -m pip install -r requirements.txt
 ./tmp/tuicolors-test/bin/python -B -m unittest discover -s test -v
+```
+
+For Concord coverage, install the development dependencies in the same
+environment and put its Python on `PATH`. Concord runs the existing suite
+through pytest to collect per-test coverage.
+
+```sh
+./tmp/tuicolors-test/bin/python -m pip install -r requirements-dev.txt
+PATH="$PWD/tmp/tuicolors-test/bin:$PATH" npm run spec-coverage
 ```

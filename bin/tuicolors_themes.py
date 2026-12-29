@@ -1,9 +1,11 @@
-"""Install theme files and expand ordered YAML rules with source locations."""
+"""Install themes and expand ordered YAML rules with source locations."""
 
+from contextlib import ExitStack
 from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -94,9 +96,7 @@ def parse_theme(text, path, chain):
         raise rule_error(path, None, chain, str(exc)) from exc
 
 
-def install_theme(source, *, replace, normalize):
-    name = theme_name(source.stem)
-    target = theme_directory() / f"{name}.yml"
+def theme_content(source, name, normalize):
     chain = (Include(name, source),)
     try:
         content = source.read_text(encoding="utf-8")
@@ -108,9 +108,29 @@ def install_theme(source, *, replace, normalize):
     normalized = normalize(value)
     if value != normalized:
         content = yaml.safe_dump(normalized, sort_keys=False, allow_unicode=True)
+    return content
+
+
+def check_theme_install(target, replace):
+    if target.exists() and not replace:
+        raise ValueError(f"theme {target.stem!r} is already installed; use --replace")
+
+
+def install_theme(source, *, replace, normalize, skip_existing=False):
+    if replace and skip_existing:
+        raise ValueError("cannot replace and skip existing themes together")
+    if source.is_dir():
+        install_theme_pack(
+            source, replace=replace, normalize=normalize, skip_existing=skip_existing
+        )
+        return
+    name = theme_name(source.stem)
+    target = theme_directory() / f"{name}.yml"
+    content = theme_content(source, name, normalize)
     with file_lock(target):
-        if target.exists() and not replace:
-            raise ValueError(f"theme {name!r} is already installed; use --replace")
+        if skip_existing and target.exists():
+            return
+        check_theme_install(target, replace)
         write_text(target, content)
 
 
@@ -187,3 +207,70 @@ class ThemeResolver:
         if path not in self.stamps:
             self.stamps[path] = file_stamp(path)
         return self.stamps[path][1] is not None
+
+
+# @implements s-h5xy9z
+# @implements s-f8nd6q
+# @implements s-c9qy2h
+# @tested-by #ut-z4a6r1
+# @tested-by #ut-a2w6k8
+def install_theme_pack(source, *, replace, normalize, skip_existing):
+    destination = theme_directory()
+    files = theme_pack_files(source)
+    updates = {
+        destination / f"{name}.yml": theme_content(path, name, normalize)
+        for name, path in sorted(files.items())
+    }
+    with ExitStack() as locks:
+        for target in updates:
+            locks.enter_context(file_lock(target))
+        if skip_existing:
+            updates = {target: value for target, value in updates.items()
+                       if not target.exists()}
+        for target in updates:
+            check_theme_install(target, replace)
+            if target.exists() and not target.is_file():
+                raise ValueError(f"{target}: cannot replace a non-file with a theme")
+        if updates:
+            write_theme_pack(destination, updates)
+
+
+def theme_pack_files(source):
+    files = {}
+    for path in sorted(source.iterdir()):
+        if path.suffix not in (".yml", ".yaml") or not path.is_file():
+            continue
+        try:
+            name = theme_name(path.stem)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+        if name in files:
+            raise ValueError(
+                f"{source}: duplicate theme {name!r} in {files[name].name} and {path.name}"
+            )
+        files[name] = path
+    if not files:
+        raise ValueError(f"{source}: no .yml or .yaml theme files")
+    return files
+
+
+def write_theme_pack(destination, updates):
+    with TemporaryDirectory(prefix=".theme-pack-", dir=destination) as backup:
+        originals = {}
+        for target in updates:
+            original = Path(backup) / target.name
+            if target.is_symlink():
+                original.symlink_to(target.readlink())
+            elif target.exists():
+                os.link(target, original)
+            else:
+                continue
+            originals[target] = original
+        with ExitStack() as rollback:
+            for target, content in updates.items():
+                write_text(target, content)
+                if target in originals:
+                    rollback.callback(originals[target].replace, target)
+                else:
+                    rollback.callback(target.unlink, missing_ok=True)
+            rollback.pop_all()

@@ -1,9 +1,14 @@
 """Ghostty control sequences and macOS TTY access."""
 
+import ctypes
+from functools import cache
 import os
+from pathlib import Path
 import select
 import subprocess
+import sys
 import termios
+from threading import Thread
 import time
 
 
@@ -23,6 +28,40 @@ on run arguments
     end timeout
 end run
 """
+
+FOCUS_PROBE_SCRIPT = """
+on run arguments
+    if application "Ghostty" is not running then error number -128
+    set targetTTY to item 1 of arguments
+    with timeout of 1 second
+        tell application "Ghostty"
+            if not frontmost then error number -128
+            set activePane to focused terminal of selected tab of front window
+            if (tty of activePane) is not targetTTY then error number -128
+        end tell
+    end timeout
+end run
+"""
+
+FOCUS_PROBE_TIMEOUT = 0.5
+CG_COMBINED_SESSION_STATE = 0
+CG_KEY_DOWN = 10
+
+
+def supports_platform(platform):
+    return platform == "darwin"
+
+
+def supports_current_terminal(platform, env):
+    return supports_platform(platform) and env.get("TERM_PROGRAM", "").lower() == "ghostty"
+
+
+def terminal_path(name):
+    return Path("/dev") / name
+
+
+def open_terminal(device):
+    return os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
 
 
 def open_current_terminal():
@@ -44,9 +83,9 @@ def open_current_terminal():
         ).strip()
         if not name or name in {"?", "??", "-"}:
             raise RuntimeError("tuicolors run requires an interactive terminal")
-        device = f"/dev/{name}"
+        device = terminal_path(name)
 
-    fd = os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    fd = open_terminal(device)
     try:
         os.tcgetpgrp(fd)
     except OSError:
@@ -125,3 +164,94 @@ def get_title(fd):
     finally:
         if query_mode is not None and termios.tcgetattr(fd) == query_mode:
             termios.tcsetattr(fd, termios.TCSANOW, original)
+
+
+# @implements s-c5x2vn
+# @implements s-w6pd4m
+# @implements s-m8f5qj
+# @tested-by #ut-q7w3j9
+# @tested-by #ut-r5n8v2
+def watch_input(fd):
+    if not supports_platform(sys.platform):
+        return None
+    try:
+        return InputWatch(os.ttyname(fd), key_down_counter())
+    except (AttributeError, OSError):
+        return None
+
+
+@cache
+def key_down_counter():
+    core_graphics = ctypes.CDLL(
+        "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+    )
+    count = core_graphics.CGEventSourceCounterForEventType
+    count.argtypes = (ctypes.c_int32, ctypes.c_uint32)
+    count.restype = ctypes.c_uint32
+    return lambda: count(CG_COMBINED_SESSION_STATE, CG_KEY_DOWN)
+
+
+class InputWatch:
+    def __init__(self, device, count):
+        self.device = device
+        self.count = count
+        self.previous = count()
+        self.job = None
+        self.deadline = 0
+        self.expired = False
+        self.pending = False
+
+    def __call__(self):
+        if self.count is None:
+            return False
+        count = self.count()
+        changed = count != self.previous
+        self.previous = count
+        if self.job is not None:
+            status = self.job.poll()
+            if status is None:
+                self.pending |= changed
+                if not self.expired and time.monotonic() >= self.deadline:
+                    self.expired = True
+                    self.kill_probe()
+                return False
+            self.job = None
+            pending, self.pending = self.pending, False
+            if status == 0 and not self.expired:
+                return True
+            changed |= pending and not self.expired
+        if changed:
+            self.start_probe()
+        return False
+
+    def start_probe(self):
+        try:
+            self.job = subprocess.Popen(
+                ["/usr/bin/osascript", "-e", FOCUS_PROBE_SCRIPT, self.device],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            self.count = None
+            return
+        self.deadline = time.monotonic() + FOCUS_PROBE_TIMEOUT
+        self.expired = False
+
+    def kill_probe(self):
+        try:
+            self.job.kill()
+        except OSError:
+            pass
+
+    def close(self):
+        self.count = None
+        if self.job is not None:
+            if self.job.poll() is None:
+                self.kill_probe()
+                try:
+                    self.job.wait(timeout=0)
+                except subprocess.TimeoutExpired:
+                    Thread(target=self.job.wait, daemon=True).start()
+                except OSError:
+                    pass
+            self.job = None

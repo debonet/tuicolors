@@ -12,7 +12,8 @@ from tuicolors_files import update_file
 from tuicolors_state import set_state
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt", "SessionEnd")
-BLOCKED = ("$status(working)", "$status(completed)")
+BLOCKED = ("$status(completed)", "$status(working)")
+PREVIOUS_BLOCKED = ("$status(working)", "$status(completed)")
 
 
 def in_session():
@@ -29,14 +30,18 @@ def color_preset(color, *, channel="bg"):
 
 
 def migrate_blocked_defaults(rows, default):
-    old = {channel: [f"{status}.colors.{channel}" for status in BLOCKED] for channel in ("bg", "font")}
+    old = {
+        channel: [f"{status}.colors.{channel}" for status in PREVIOUS_BLOCKED]
+        for channel in ("bg", "font")
+    }
+    previous = {"status(blocked)": list(PREVIOUS_BLOCKED)}
     combined = {"status(blocked)": {"colors": old}}
     separate = [{"status(blocked)": {"colors": {channel: frames}}} for channel, frames in old.items()]
     migrated = []
     index = 0
     while index < len(rows):
         pair = rows[index:index + 2]
-        if rows[index] == combined:
+        if rows[index] in (previous, combined):
             migrated.append(default)
         elif pair == separate or pair == separate[::-1]:
             migrated.append(default)
