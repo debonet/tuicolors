@@ -22,7 +22,7 @@ Statement ids: complete
 
 ## Repaint timing
 
-* {#s-tc0004 <arch} A foreground color change sends the terminal color sequences immediately and waits 500 ms for terminal output before forcing a repaint.
+* {#s-v3n8kp <m-k8h3qw,arch} A foreground color change sends the terminal color sequences immediately and waits 500 ms for terminal output before requesting a separate repaint when the adapter provides that operation.
 * {#s-tc0005 <arch} Output from an app during the repaint wait cancels the forced repaint.
 * {#s-tc0006 <arch} Color changes sent by the monitor do not count as app output.
 * {#s-tc0007 <arch} Reapplying identical colors does not start a new repaint timer.

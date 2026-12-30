@@ -31,7 +31,8 @@ class GhosttyOscTests(unittest.TestCase):
             macos_ghostty.set_foreground(write_fd, None)
             expected = (
                 b"\x1b]11;#203050\x1b\\\x1b]111\x1b\\"
-                b"\x1b]10;#abcdef\x1b\\\x1b]110\x1b\\"
+                b"\x1b]10;#abcdef\x1b\\\x1b[?5s\x1b[?5r"
+                b"\x1b]110\x1b\\\x1b[?5s\x1b[?5r"
             )
             self.assertEqual(os.read(read_fd, 128), expected)
         finally:

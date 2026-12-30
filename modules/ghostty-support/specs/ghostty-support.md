@@ -20,4 +20,4 @@ Statement ids: complete
 ## Repaint
 
 * {#s-x5sb4p <arch,m-m7nj2b} The Ghostty adapter carries out the repaint behavior for a Ghostty terminal.
-* {#s-tc0008 <arch} When a repaint is still due, the monitor briefly increases and restores the terminal font size through macOS Automation.
+* {#s-y9c3xm <m-k8h3qw,arch} When setting or restoring the default foreground, the Ghostty adapter writes the color command and a reverse-video mode save and restore to the terminal in a single write, triggering a redraw without changing the terminal's font size or current reverse-video mode.

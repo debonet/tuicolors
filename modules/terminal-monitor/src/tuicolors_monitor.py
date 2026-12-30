@@ -179,7 +179,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
     # @implements s-k7tc9x
     # @implements s-h2q6wp
     # @implements s-v4z8dt
-    # @implements s-tc0004
+    # @implements s-v3n8kp
     # @implements s-tc0012
     # @implements s-tc0053
     # @implements s-tc0101
@@ -193,7 +193,11 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
     # @tested-by #ut-d5r8hq
     # @tested-by #ut-m9x6gr
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
-    repaint = Repaint(lambda: terminal.start_repaint(fd, lock), lambda: os.fstat(fd).st_mtime_ns)
+    start_repaint = getattr(terminal, "start_repaint", None)
+    repaint = Repaint(
+        (lambda: start_repaint(fd, lock)) if start_repaint is not None else None,
+        lambda: os.fstat(fd).st_mtime_ns,
+    )
     last_foreground = NO_COLOR_WRITE
     tracks = {}
     config = config_stamp = previous_inputs = plan = previous_error = None

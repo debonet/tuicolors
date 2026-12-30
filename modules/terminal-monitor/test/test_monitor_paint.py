@@ -32,7 +32,7 @@ class Step:
 
 
 class TerminalPaintTests(unittest.TestCase):
-    def timeline(self, steps, palettes, *, application=None):
+    def timeline(self, steps, palettes, *, application=None, separate_repaint=True):
         directory = ROOT / "tmp"
         context = directory / "terminal.context"
         source = directory / ".tuicolors"
@@ -79,8 +79,9 @@ class TerminalPaintTests(unittest.TestCase):
         terminal = SimpleNamespace(
             set_background=lambda fd, color: writes.append((current.time, "bg", color)),
             set_foreground=lambda fd, color: writes.append((current.time, "font", color)),
-            start_repaint=lambda fd, lock: writes.append((current.time, "repaint", None)),
         )
+        if separate_repaint:
+            terminal.start_repaint = lambda fd, lock: writes.append((current.time, "repaint", None))
         watch = SimpleNamespace(
             observed=lambda: current.input, start=Mock(), close=Mock(),
         )
@@ -105,7 +106,7 @@ class TerminalPaintTests(unittest.TestCase):
     # @proves s-tc0002
     # @proves s-tc0009
     # @proves s-v5hc8q
-    # @proves s-tc0004
+    # @proves s-v3n8kp
     # @proves s-tc0012
     # {#ut-k7w4fn}
     def test_writes_both_colors_immediately_then_repaints_and_restores_font(self):
@@ -117,6 +118,11 @@ class TerminalPaintTests(unittest.TestCase):
         self.assertEqual(writes, [
             (0.1, "bg", "#000000"), (0.1, "font", "#ffffff"),
             (0.6, "repaint", None), (0.7, "bg", "#ff0000"), (0.7, "font", None),
+        ])
+        writes, _, _ = self.timeline(steps, {0: {}, 1: palette, 2: no_font}, separate_repaint=False)
+        self.assertEqual(writes, [
+            (0.1, "bg", "#000000"), (0.1, "font", "#ffffff"),
+            (0.7, "bg", "#ff0000"), (0.7, "font", None),
         ])
 
     # @proves s-b9s6gf

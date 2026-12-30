@@ -27,7 +27,7 @@ Build and install the package from a checkout with npm and Python 3.10 or newer.
 ```sh
 mkdir -p ./tmp
 npm pack --pack-destination ./tmp
-npm install --global ./tmp/tuicolors-3.0.0.tgz
+npm install --global ./tmp/tuicolors-3.0.1.tgz
 tuicolors theme list
 ```
 
@@ -187,10 +187,9 @@ value until the active directory, app, or state changes. Working colors appear
 only after `working` or `working-<command>` stays active for 200 ms. Faster
 commands can still show their completed or error colors.
 
-On macOS, tuicolors gives apps half a second to redraw after a foreground change.
-If the terminal stays quiet, tuicolors briefly increases and restores the
-font size to repaint existing text. macOS may ask for permission to control
-Ghostty when tuicolors checks terminal focus or forces a repaint.
+Ghostty redraws existing text as tuicolors updates its default foreground,
+including when two foreground colors alternate. Font size stays steady.
+macOS may ask for permission to control Ghostty when tuicolors checks terminal focus.
 
 Use `directory(pattern)` or `dir(pattern)` to scope rules by directory, and
 `app(pattern)` to scope them by app. Either scope can contain directives and
@@ -632,9 +631,8 @@ name so `tuicolors restart` can select the same adapter from another terminal.
   same device from the basename of its TTY path.
 - Implement `set_background(fd, color)` and `set_foreground(fd, color)`.
   A `None` color restores the terminal default. Implement `get_title(fd)` to
-  read the title when available and `start_repaint(fd, lock)` to start a
-  repaint process when needed. Those methods can return `None` when the
-  adapter does not provide that operation.
+  read the title when available. Optionally implement `start_repaint(fd, lock)`
+  when the adapter needs a separate repaint after a foreground update.
 - Optionally implement `watch_input(fd)` to return a callable that reports
   new input activity on that terminal. The callable must leave input available
   to the foreground application. It can provide `close()` to release any

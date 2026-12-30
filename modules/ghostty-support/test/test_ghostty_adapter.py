@@ -53,23 +53,15 @@ class GhosttyAdapterTests(unittest.TestCase):
         open_device.assert_called_once_with(Path("/dev/ttys009"))
 
     # @proves s-x5sb4p
-    # @proves s-tc0008
+    # @proves s-y9c3xm
     # {#ut-ppomru}
-    def test_ghostty_starts_its_repaint_for_the_retained_terminal(self):
-        with patch.object(macos_ghostty.os, "ttyname", return_value="/dev/ttys002") as name, \
-             patch.object(macos_ghostty.subprocess, "Popen") as start:
-            self.assertIs(macos_ghostty.start_repaint(9, 10), start.return_value)
-        name.assert_called_once_with(9)
-        command = start.call_args.args[0]
-        self.assertEqual(command[:2], ["/usr/bin/osascript", "-e"])
-        script = command[2]
-        self.assertIn('tell application "Ghostty"', script)
-        self.assertIn("every terminal whose tty is targetTTY", script)
-        zoom = script.index('perform action "increase_font_size:1" on pane')
-        pause = script.index("delay 0.15", zoom)
-        self.assertGreater(
-            script.index('perform action "decrease_font_size:1" on pane', pause),
-            pause,
-        )
-        self.assertEqual(command[-1], "/dev/ttys002")
-        self.assertEqual(start.call_args.kwargs["pass_fds"], (10,))
+    def test_ghostty_repaints_each_foreground_frame_in_the_color_write(self):
+        redraw = b"\x1b[?5s\x1b[?5r"
+        for color, escape in (
+            ("#123456", b"\x1b]10;#123456\x1b\\"),
+            ("#abcdef", b"\x1b]10;#abcdef\x1b\\"),
+            (None, b"\x1b]110\x1b\\"),
+        ):
+            with self.subTest(color=color), patch.object(macos_ghostty.os, "write") as write:
+                macos_ghostty.set_foreground(9, color)
+                write.assert_called_once_with(9, escape + redraw)

@@ -483,7 +483,7 @@
     },
     "s-tc0004": {
       "hash": "4cddaa78cbfcca3fd8c34628a239b55135e75681e332b5870b23e0192460f384",
-      "status": "active",
+      "status": "retired",
       "algorithmVersion": 2
     },
     "s-tc0005": {
@@ -503,7 +503,7 @@
     },
     "s-tc0008": {
       "hash": "ea81ba091ffdbe65da0fb425cc698dfdb6006083fccceceae56ac41353b66f1a",
-      "status": "active",
+      "status": "retired",
       "algorithmVersion": 2
     },
     "s-tc0009": {
@@ -1451,6 +1451,11 @@
       "status": "active",
       "algorithmVersion": 2
     },
+    "s-v3n8kp": {
+      "hash": "347f85bf8d8f869e14c622e74972564ac572e1d8b2f646ed9aacd55d82732109",
+      "status": "active",
+      "algorithmVersion": 2
+    },
     "s-v3rf9k": {
       "hash": "665b900ab0c372dfc7e2d0726025fcec42d7cddfd7c190236e17433868772725",
       "status": "active",
@@ -1593,6 +1598,11 @@
     },
     "s-y5rc8m": {
       "hash": "d9cd81c8f342599175ddcdee8cd81da60e5914c73a6ae9b195a126330cc81390",
+      "status": "active",
+      "algorithmVersion": 2
+    },
+    "s-y9c3xm": {
+      "hash": "162ed13dcca9010b4c80914fa4678774bbb509905749acaea81a6c4e52502732",
       "status": "active",
       "algorithmVersion": 2
     },

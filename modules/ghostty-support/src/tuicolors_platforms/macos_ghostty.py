@@ -12,23 +12,6 @@ from threading import Thread
 import time
 
 
-REPAINT_SCRIPT = """
-on run arguments
-    if application "Ghostty" is not running then return
-    set targetTTY to item 1 of arguments
-    with timeout of 2 seconds
-        tell application "Ghostty"
-            set matches to every terminal whose tty is targetTTY
-            if (count of matches) is 0 then return
-            set pane to item 1 of matches
-            perform action "increase_font_size:1" on pane
-            delay 0.15
-            perform action "decrease_font_size:1" on pane
-        end tell
-    end timeout
-end run
-"""
-
 FOCUS_PROBE_SCRIPT = """
 on run arguments
     if application "Ghostty" is not running then error number -128
@@ -100,17 +83,13 @@ def open_current_terminal():
     return fd
 
 
-def _set_color(fd, code, color):
+def _set_color(fd, code, color, *, suffix=b""):
     sequence = f"\033]{code};{color}\033\\" if color else f"\033]{code + 100}\033\\"
-    os.write(fd, sequence.encode("ascii"))
+    os.write(fd, sequence.encode("ascii") + suffix)
 
 
 def set_background(fd, color):
     _set_color(fd, 11, color)
-
-
-def set_foreground(fd, color):
-    _set_color(fd, 10, color)
 
 
 def title_from_response(response):
@@ -164,16 +143,13 @@ def get_title(fd):
 
 
 # @implements s-x5sb4p
-# @implements s-tc0008
+# @implements s-y9c3xm
 # @tested-by #ut-ppomru
 # #im-492bfd26
-def start_repaint(fd, lock):
-    # Keep terminal ownership through the font-size restore, including during restart.
-    return subprocess.Popen(
-        ["/usr/bin/osascript", "-e", REPAINT_SCRIPT, os.ttyname(fd)],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-        pass_fds=(lock,), text=True,
-    )
+def set_foreground(fd, color):
+    # Ghostty rebuilds its text cells when restoring reverse video, even if
+    # the mode is unchanged. The save takes over the mode's saved value.
+    _set_color(fd, 10, color, suffix=b"\033[?5s\033[?5r")
 
 
 # @implements s-f5nd9t

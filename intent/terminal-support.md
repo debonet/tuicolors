@@ -13,3 +13,6 @@
   ```
 
   in the standard codex app settings so that you're typing into a box that changes to the completed view."
+* {#m-k8h3qw} USER: "The hack to force font to update with a scaling looks terrible when blinking involves changing font.
+
+  Is there an alternative way we can force a repaint?"
