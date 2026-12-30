@@ -35,7 +35,6 @@ CG_KEY_DOWN = 10
 # @tested-by #ut-dbsib8
 # @tested-by #ut-j9w5pm
 # @tested-by #ut-2167eh
-# @tested-by #ut-t7h2vm
 # #im-49ea203f
 def supports_platform(platform):
     return platform == "darwin"
@@ -92,6 +91,39 @@ def set_background(fd, color):
     _set_color(fd, 11, color)
 
 
+# @implements s-e7yn9b
+# @implements s-k5z4jc
+# @tested-by #ut-n7k4ms
+# #im-7c18d349
+CURSOR_SHAPES = {
+    None: 0,
+    "block": 2,
+    "bar": 6,
+    "underline": 4,
+    "blinking block": 1,
+    "blinking bar": 5,
+    "blinking underline": 3,
+}
+
+
+def set_cursor_shape(fd, shape):
+    os.write(fd, f"\033[{CURSOR_SHAPES[shape]} q".encode("ascii"))
+
+
+# @implements s-fw6v2n
+# @implements s-q8tr6c
+# @implements s-bv26py
+# @implements s-kd35qz
+# @tested-by #ut-d3r9kv
+# #im-6b09a372
+def set_cursor_color(fd, color):
+    _set_color(fd, 12, color)
+
+
+# @implements s-q3kd7n
+# @implements s-r6wb7a
+# @tested-by #ut-t7h2vm
+# #im-1f74e893
 def title_from_response(response):
     start = response.find(b"\033]l")
     if start < 0:
@@ -140,6 +172,47 @@ def get_title(fd):
     finally:
         if query_mode is not None and termios.tcgetattr(fd) == query_mode:
             termios.tcsetattr(fd, termios.TCSANOW, original)
+
+
+# @implements s-n5jx2q
+# @implements s-b5cp9f
+# @tested-by #ut-w8z5qd
+# #im-0ef61bd4
+TITLE_OVERRIDE_SCRIPT = """
+on run arguments
+    if application "Ghostty" is not running then return false
+    set targetTTY to item 1 of arguments
+    set previousTitle to item 2 of arguments
+    set newTitle to item 3 of arguments
+    tell application "Ghostty"
+        considering case
+            set matchingPanes to every terminal whose tty is targetTTY
+            if (count of matchingPanes) is not 1 then return false
+            set targetPane to item 1 of matchingPanes
+            if name override of targetPane is not previousTitle then return false
+            set name override of targetPane to newTitle
+            return true
+        end considering
+    end tell
+end run
+"""
+
+
+def set_title(fd, value, previous):
+    arguments = [
+        "/usr/bin/osascript", "-e", TITLE_OVERRIDE_SCRIPT, "--",
+        os.ttyname(fd), previous or "", value or "",
+    ]
+    try:
+        result = subprocess.run(
+            arguments, stdin=subprocess.DEVNULL, capture_output=True,
+            check=True, text=True, timeout=1.0,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Ghostty title override timed out") from None
+    except subprocess.CalledProcessError:
+        raise RuntimeError("Ghostty did not accept the title override") from None
+    return result.stdout.strip() == "true"
 
 
 # @implements s-x5sb4p

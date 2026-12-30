@@ -4,6 +4,7 @@ import argparse
 from fnmatch import fnmatchcase
 import os
 from pathlib import Path
+import re
 import sys
 
 import yaml
@@ -12,8 +13,8 @@ from tuicolors_apps import APP_NAMES as APPS, app_module
 from tuicolors_bootstrap import ROOT
 from tuicolors_colors import COLOR_CHANNELS, checked_frames, parse_pattern
 from tuicolors_config import (
-    GLOB_TOKENS, normalize_rules, set_allow_in_git, set_colors, set_options,
-    set_palette, set_theme, set_variable,
+    GLOB_TOKENS, clear_scoped_variable, normalize_rules, set_allow_in_git,
+    set_colors, set_palette, set_scoped_variable, set_theme, split_field_path,
 )
 from tuicolors_describe import describe
 from tuicolors_files import file_lock, parse_yaml, write_text
@@ -25,17 +26,26 @@ from tuicolors_theme_history import recently_used_first
 from tuicolors_themes import install_theme, installed_themes, uninstall_theme
 
 SHELLS = ("bash", "fish", "tcsh", "zsh")
+SHELL_CALLERS = {
+    *SHELLS, "ash", "csh", "dash", "ksh", "mksh", "nu", "pwsh", "sh", "xonsh",
+}
 TERMINAL_ADAPTERS = {"ghostty": macos_ghostty}
 LEGACY_TERMINAL_ADAPTER = "ghostty"
-CONFIG_EDIT_COMMANDS = {"allow-in-git", "color", "pick", "reset", "set", "statefile"}
+CONFIG_EDIT_COMMANDS = {
+    "allow-in-git": 1, "clear": 2, "color": 2, "pick": 2, "reset": 1, "set": 3,
+    "statefile": 2,
+}
+STATE_ADDRESS = re.compile(r"state\.app\(([^()]+)\)\.session\(([^()]*)\)")
 COLOR_SETTINGS = {"color", "colors"}
 BUILTIN_STATES = {"active", "blocked", "completed", "error", "working"}
 CONFIG_TARGET_HELP = (
     "Edit the current directory's .tuicolors by default. "
     "Append 'in DIRECTORY' to edit another existing directory's .tuicolors."
 )
-DIRECTORY_PATTERN_HELP = (
-    "directory glob relative to the configuration file (default: %(default)s)"
+STATE_TARGET_HELP = (
+    "A state.app(APP).session(ID) address uses that app's configured state file. "
+    "An empty session() uses the parent PID. 'in DIRECTORY' selects the "
+    "app's working directory for state-file lookup."
 )
 
 
@@ -47,9 +57,10 @@ def add_command(subparsers, name, summary, **options):
 
 def parse_args(argv):
     # @implements s-v9pr6b
-    # @implements s-tc0131
+    # @implements s-b29ax6
+    # @implements s-b7j2fm
     # @implements s-tc0147
-    # @implements s-j9br3v
+    # @implements s-x4r8kf
     # @implements s-ht8p5r
     # @implements s-p3fx9a
     # @implements s-z4th8n
@@ -85,13 +96,6 @@ def parse_args(argv):
         ("statefile", "Set the file used to store session states."),
     ):
         command = add_command(sub, name, summary, epilog=CONFIG_TARGET_HELP)
-        command.add_argument(
-            "--dir", default="*", metavar="GLOB", help=DIRECTORY_PATTERN_HELP
-        )
-        command.add_argument(
-            "--app", default="*", metavar="GLOB",
-            help="application name glob (default: %(default)s)",
-        )
         if name == "color":
             command.add_argument(
                 "--state", default="*", metavar="GLOB",
@@ -121,48 +125,47 @@ def parse_args(argv):
     state.add_argument("state", nargs="?", metavar="STATE", help="state to report")
 
     setting = add_command(
-        sub, "set", "Set a color, theme, or configuration value.",
+        sub, "set", "Set a color, theme, configuration value, or session state.",
         usage=(
-            "%(prog)s [--app APP] [--dir GLOB] SETTING [in DIRECTORY]\n"
+            "%(prog)s SETTING [in DIRECTORY]\n"
             "       SETTING can be any of:\n"
             "         color COLOR                  build a palette\n"
             "         color bg|font [STATE] COLOR  set a rule or channel preset\n"
             "         STATE COLOR                  set a built-in, shell, or glob state\n"
             "         theme NAME                   use a named or 'random' theme\n"
-            "         VAR VALUE                    assign a named or dot-separated field"
+            "         FIELD VALUE                  assign a configuration field\n"
+            "         state.app(APP).session(ID) STATE  report a session state"
         ),
         epilog=(
-            "Use 'set colors' as an alias for 'set color'. Values use YAML "
-            "syntax. For example, tuicolors set theme.lighter.colors.bg '#123456'. "
-            + CONFIG_TARGET_HELP
+            "Field selectors follow dir(GLOB).app(PATTERN).status(PATTERN).FIELD. "
+            "Use 'set colors' as an alias for 'set color' with a plain color. "
+            "Values use YAML syntax. Example: tuicolors set "
+            "'app(codex).colors' '$theme.lighter'. "
+            + CONFIG_TARGET_HELP + " " + STATE_TARGET_HELP
         ),
-    )
-    setting.add_argument(
-        "--app",
-        help=(
-            "application name or glob. By default, colors use the detected "
-            "app or shell. Themes and values use directory scope."
-        ),
-    )
-    setting.add_argument(
-        "--dir", default="*", metavar="GLOB", help=DIRECTORY_PATTERN_HELP
     )
     setting.add_argument("setting", help=argparse.SUPPRESS)
     setting.add_argument("parts", nargs="+", help=argparse.SUPPRESS)
 
+    clearing = add_command(
+        sub, "clear", "Remove a local configuration field or a session state.",
+        usage="%(prog)s FIELD [in DIRECTORY]",
+        epilog=(
+            "Field selectors follow dir(GLOB).app(PATTERN).status(PATTERN).FIELD. "
+            "Example: tuicolors clear 'app(codex).cursor.colors'. "
+            + CONFIG_TARGET_HELP + " " + STATE_TARGET_HELP
+        ),
+    )
+    clearing.add_argument("setting", metavar="FIELD", help="field or state address")
+    clearing.set_defaults(parts=None)
+
     picking = add_command(
         sub, "pick", "Pick an installed theme interactively.",
         epilog="Press Enter to apply the highlighted theme or Escape to cancel. "
+        "Use a field such as 'dir(.).app(codex).theme' to select a scope. "
         + CONFIG_TARGET_HELP,
     )
-    picking.add_argument(
-        "--app", metavar="GLOB",
-        help="application name or glob (default: directory scope)",
-    )
-    picking.add_argument(
-        "--dir", default="*", metavar="GLOB", help=DIRECTORY_PATTERN_HELP
-    )
-    picking.add_argument("item", choices=("theme",), help="settings to pick")
+    picking.add_argument("item", metavar="THEME-FIELD", help="theme field to set")
     picking.add_argument(
         "pattern", nargs="?", metavar="PATTERN",
         help="case-sensitive shell glob (default: all installed themes)",
@@ -182,6 +185,16 @@ def parse_args(argv):
     add_command(themes, "list", "List installed themes.")
     uninstall = add_command(themes, "uninstall", "Remove an installed theme.")
     uninstall.add_argument("name", metavar="NAME", help="installed theme name")
+
+    shaders = add_command(sub, "shader", "Manage installed shaders.").add_subparsers(
+        dest="action", required=True
+    )
+    shader_install = add_command(shaders, "install", "Install a GLSL shader extension.")
+    shader_install.add_argument("file", type=Path, metavar="FILE", help="one .glsl file")
+    shader_install.add_argument("--replace", action="store_true", help="replace a shader of the same name")
+    add_command(shaders, "list", "List installed shaders.")
+    shader_uninstall = add_command(shaders, "uninstall", "Remove an installed shader.")
+    shader_uninstall.add_argument("name", metavar="NAME", help="installed shader name")
 
     inspection = add_command(
         sub, "describe", "Show effective settings or inspect themes.",
@@ -230,11 +243,6 @@ def parse_args(argv):
         )
 
     arguments = sys.argv[1:] if argv is None else list(argv)
-    # Pull out scope options before parsing a multiword color or target directory.
-    selectors = argparse.ArgumentParser(prog=cli.prog, usage=argparse.SUPPRESS, add_help=False)
-    selectors.add_argument("--app")
-    selectors.add_argument("--dir")
-    selection, arguments = selectors.parse_known_args(arguments)
     if arguments[:1] == ["hook"]:
         hook = sub.add_parser("hook")
         hook.add_argument("app", nargs="?", default="codex", choices=APPS)
@@ -257,7 +265,8 @@ def parse_args(argv):
         shell_event.add_argument("phase", choices=("start", "before", "after", "exit"))
         shell_event.add_argument("detail", nargs="?", default="")
     target = None
-    if len(arguments) >= 3 and arguments[0] in CONFIG_EDIT_COMMANDS and arguments[-2] == "in":
+    minimum = CONFIG_EDIT_COMMANDS.get(arguments[0]) if arguments else None
+    if minimum is not None and len(arguments) >= minimum + 2 and arguments[-2] == "in":
         preceding = arguments[-3]
         # A value-taking option may itself have the value "in".
         if not preceding.startswith("--") or preceding == "--" or "=" in preceding:
@@ -265,7 +274,6 @@ def parse_args(argv):
                 cli.error("'in' requires a directory")
             target = Path(arguments[-1])
             arguments = arguments[:-2]
-    arguments[1:1] = [f"--{name}={value}" for name, value in vars(selection).items() if value is not None]
     parsed = cli.parse_args(arguments)
     if parsed.command == "reset" and parsed.directory is not None:
         if target is not None:
@@ -275,25 +283,28 @@ def parse_args(argv):
     return parsed
 
 
-def current_app(explicit_app=None):
-    # @implements s-p7t2wj
-    # @tested-by #ut-m8r4cj
-    # #im-a479d728
-    if explicit_app is not None:
-        return explicit_app
-    for app in APPS:
+def current_app():
+    for app in ("codex", *(name for name in APPS if name != "codex")):
         module = app_module(app)
         detect = getattr(module, "in_session", None)
         if detect and detect():
             return app
     try:
-        parent_shell = process_app(os.getppid())
+        caller = process_app(os.getppid())
     except (OSError, ValueError):
-        parent_shell = ""
-    if parent_shell in SHELLS:
-        return parent_shell
+        caller = ""
+    if caller:
+        return caller
     login_shell = Path(os.environ.get("SHELL", "")).name
-    return login_shell if login_shell in SHELLS else "zsh"
+    return login_shell or "zsh"
+
+
+def configuration_app(app):
+    # @implements s-y6k3jb
+    # @tested-by #ut-m8r4cj
+    # #im-a479d728
+    login_shell = Path(os.environ.get("SHELL", "")).name
+    return "*" if app in SHELL_CALLERS or app == login_shell else app
 
 
 def current_terminal_adapter():
@@ -359,16 +370,119 @@ def require_base_color(color):
         raise ValueError("expected a single base color")
 
 
-def set_preset(directory, pattern, app, channel, color):
+def set_preset(directory, pattern, app, channel, color, *, target_app):
     # @implements s-tc0141
+    # @implements s-p4f6kc
     # @tested-by #ut-2g7vfm
     # #im-c564ab19
     module = app_module(app) if app in APPS else None
     preset = getattr(module, "color_preset", None)
     if preset is None:
-        raise ValueError(f"{app} has no color preset; specify a state")
+        preset = app_module("zsh").color_preset
     require_base_color(color)
-    set_colors(directory, pattern, app, channel, preset(color, channel=channel))
+    set_colors(directory, pattern, target_app, channel, preset(color, channel=channel))
+
+
+def theme_scope(selectors, field):
+    if field != "theme" or "status" in selectors:
+        raise ValueError("provide a theme field scoped by directory or app")
+    return selectors.get("dir", "*"), selectors.get("app")
+
+
+def select_theme(directory, selectors, parts):
+    # @implements s-n6mp2v
+    # @implements s-tc0098
+    # @implements s-kr83bf
+    # @implements s-mq84dy
+    # @tested-by #ut-g7r3mc
+    # #im-a9806d4f
+    directory_glob, app = theme_scope(selectors, "theme")
+    if len(parts) != 1:
+        raise ValueError("provide one theme name")
+    name = set_theme(directory, directory_glob, app, parts[0])
+    if parts[0] == "random":
+        print(name)
+
+
+def configuration_scope(selectors, field):
+    app = selectors.get("app")
+    root_field = field.partition(".")[0]
+    if app is None and root_field not in {"theme", "include", "allow-in-git"}:
+        app = configuration_app(current_app())
+    return selectors.get("dir", "*"), app, selectors.get("status", "*"), field
+
+
+def assign_setting(directory, setting, parts):
+    # @implements s-tc0142
+    # @implements s-p7mj3v
+    # @implements s-f8z3bh
+    # @implements s-zt65cr
+    # @implements s-e3x7qn
+    # @implements s-h5d9wv
+    # @implements s-y6k3jb
+    # @implements s-t8z4mc
+    # @implements s-a9m5gt
+    # @tested-by #ut-w4fz8v
+    # @tested-by #ut-n8m6k2
+    # #im-17ca49de
+    selectors, field = split_field_path(setting)
+    if not field:
+        raise ValueError("provide a configuration field after the selectors")
+    directory_glob = selectors.get("dir", "*")
+    plain_color = not selectors and (field == "color" or state_shorthand(field))
+    value = None if plain_color else parse_variable_value(parts)
+    if field == "theme" and isinstance(value, str):
+        select_theme(directory, selectors, parts)
+        return
+
+    if not selectors and (
+        plain_color
+        or field == "colors" and isinstance(value, str)
+        and not value.startswith("$theme.")
+    ):
+        channel, state, color = parse_color_setting([field, *parts])
+        app = current_app()
+        target_app = configuration_app(app)
+        if channel is None:
+            require_base_color(color)
+            set_palette(directory, directory_glob, target_app, color)
+        elif state is None:
+            set_preset(directory, directory_glob, app, channel, color,
+                       target_app=target_app)
+        else:
+            set_colors(directory, directory_glob, target_app, channel, {state: color})
+        return
+
+    set_scoped_variable(directory, *configuration_scope(selectors, field), value)
+
+
+def clear_setting(directory, setting):
+    # @implements s-f84n2p
+    # @tested-by #ut-r3nv6q
+    # #im-4d790a53
+    selectors, field = split_field_path(setting)
+    if not field:
+        raise ValueError("provide a configuration field after the selectors")
+    clear_scoped_variable(directory, *configuration_scope(selectors, field))
+
+
+def edit_session_state(directory, address, parts):
+    # @implements s-d9s4ra
+    # @implements s-g7xc21
+    # @implements s-z9md5v
+    # @implements s-d3cev8
+    # @implements s-r9vp6q
+    # @implements s-cj62qs
+    # @tested-by #ut-k3m4zp
+    # #im-a347ac52
+    match = STATE_ADDRESS.fullmatch(address)
+    if match is None or not match[1].strip():
+        raise ValueError("provide a state address as state.app(APP).session(ID)")
+    app, session = match.groups()
+    if parts is not None and len(parts) != 1:
+        raise ValueError("provide one state string")
+    state = None if parts is None else parts[0]
+    set_state(directory, app, session or str(os.getppid()), state)
 
 
 def home_defaults():
@@ -427,37 +541,15 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
         elif args.command == "setup":
             setup(executable, APPS)
         elif args.command == "color":
-            set_colors(directory, args.dir, args.app, "bg", {args.state: " ".join(args.color)})
-        elif args.command == "set" and args.setting == "theme":
-            # @implements s-n6mp2v
-            # @implements s-tc0098
-            # @tested-by #ut-g7r3mc
-            # #im-a9806d4f
-            if len(args.parts) != 1:
-                raise ValueError("provide one theme name")
-            name = set_theme(directory, args.dir, args.app, args.parts[0])
-            if args.parts[0] == "random":
-                print(name)
-        elif args.command == "set" and (
-            args.setting in COLOR_SETTINGS or state_shorthand(args.setting)
-        ):
-            # @implements s-tc0142
-            # @implements s-p7mj3v
-            # @implements s-w9fz4d
-            # @tested-by #ut-w4fz8v
-            # #im-17ca49de
-            channel, state, color = parse_color_setting([args.setting, *args.parts])
-            app = current_app(args.app)
-            if channel is None:
-                require_base_color(color)
-                set_palette(directory, args.dir, app, color)
-            elif state is None:
-                set_preset(directory, args.dir, app, channel, color)
+            set_colors(directory, "*", configuration_app(current_app()), "bg",
+                       {args.state: " ".join(args.color)})
+        elif args.command in ("set", "clear"):
+            if args.setting.startswith("state."):
+                edit_session_state(directory, args.setting, args.parts)
+            elif args.command == "clear":
+                clear_setting(directory, args.setting)
             else:
-                set_colors(directory, args.dir, app, channel, {state: color})
-        elif args.command == "set":
-            set_variable(directory, args.dir, args.app, args.setting,
-                         parse_variable_value(args.parts))
+                assign_setting(directory, args.setting, args.parts)
         elif args.command == "pick":
             # @implements s-k3qy6f
             # @implements s-y5rc8m
@@ -468,10 +560,12 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             # @implements s-v9cn5r
             # @implements s-q8b2dx
             # @implements s-f3mn5p
+            # @implements s-v6h2nd
             # @implements s-d7zh4n
             # @implements s-g5kd7x
             # @tested-by #ut-f5z7pq
             # #im-1f6b0ce7
+            theme_directory, theme_app = theme_scope(*split_field_path(args.item))
             names = installed_themes()
             if args.pattern is not None:
                 names = [name for name in names if fnmatchcase(name, args.pattern)]
@@ -482,7 +576,8 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             from tuicolors_picker import pick_theme
             name = pick_theme(recently_used_first(names), directory)
             if name is not None:
-                set_theme(directory, args.dir, args.app, name, resolve_random=False)
+                set_theme(directory, theme_directory, theme_app, name,
+                          resolve_random=False)
         elif args.command == "theme":
             if args.action == "install":
                 install_theme(args.file, replace=args.replace, normalize=normalize_rules)
@@ -491,12 +586,16 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             else:
                 for name in installed_themes():
                     print(name)
+        elif args.command == "shader":
+            from tuicolors_shaders import shader_command
+            shader_command(args)
         elif args.command == "describe":
             print(describe(directory, args.fields, current_app()), end="")
         elif args.command == "reset":
             reset_config(directory)
         elif args.command == "statefile":
-            set_options(directory, args.dir, args.app, {"state-file": args.path})
+            set_scoped_variable(directory, "*", configuration_app(current_app()),
+                                "*", "state-file", args.path)
         elif args.command == "allow-in-git":
             # @implements s-tc0152
             # @tested-by #ut-m6ck7y
@@ -505,6 +604,7 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
         elif args.command == "state":
             # @implements s-tc0157
             # @implements s-tc0158
+            # @implements s-r7m4jp
             # @tested-by #ut-c9hw2x
             # #im-3dfac631
             if args.clear != (args.state is None):

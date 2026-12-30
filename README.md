@@ -27,7 +27,7 @@ Build and install the package from a checkout with npm and Python 3.10 or newer.
 ```sh
 mkdir -p ./tmp
 npm pack --pack-destination ./tmp
-npm install --global ./tmp/tuicolors-3.0.1.tgz
+npm install --global ./tmp/tuicolors-4.0.0.tgz
 tuicolors theme list
 ```
 
@@ -115,22 +115,26 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | --- | --- |
 | `tuicolors [run]` | Starts the monitor in the current terminal. |
 | `tuicolors restart` | Restarts the running monitors on their existing terminals using this installation. |
-| `tuicolors set [--dir GLOB] [--app APP] color COLOR` | Builds an inline palette for both channels from one base color. |
-| `tuicolors set [--dir GLOB] [--app APP] color bg\|font COLOR` | Applies an app's preset for one channel. |
-| `tuicolors set [--dir GLOB] [--app APP] STATE COLOR` | Sets a background for a built-in state, shell command state, or state glob. |
-| `tuicolors set [--dir GLOB] [--app APP] color bg\|font STATE COLOR` | Sets one rule for the chosen channel. |
-| `tuicolors set [--dir GLOB] [--app GLOB] VAR VALUE` | Writes a named value or a dot-separated configuration field. |
-| `tuicolors color [--dir GLOB] [--app GLOB] [--state GLOB] COLOR` | Sets a background rule. All selectors default to `*`. |
-| `tuicolors statefile [--dir GLOB] [--app GLOB] PATH` | Sets the relative state file for matching apps and directories. Both selectors default to `*`. |
-| `tuicolors state [--app APP] [--session ID] STATE` | Reports a state for one session. Replace `STATE` with `--clear` to remove it. |
+| `tuicolors set FIELD VALUE` | Writes a named value or scoped field such as `app(codex).status(working).colors.bg`. |
+| `tuicolors set color COLOR` | Builds an inline palette for both channels from one base color. |
+| `tuicolors set color bg\|font COLOR` | Applies the detected app or shell's preset for one channel. |
+| `tuicolors set STATE COLOR` | Sets a background for a built-in state, shell command state, or state glob. |
+| `tuicolors set color bg\|font STATE COLOR` | Sets one rule for the chosen channel. |
+| `tuicolors color [--state GLOB] COLOR` | Sets a background rule. The status selector defaults to `*`. |
+| `tuicolors statefile PATH` | Sets the relative state file. Use a scoped field path for an explicit app or directory. |
+| `tuicolors set 'state.app(APP).session(ID)' STATE` | Reports a state for one session. Use `session()` for the parent PID. |
+| `tuicolors clear FIELD` | Removes a locally stored configuration field or an exact session state. |
 | `tuicolors setup` | Prepares bundled themes and home defaults, and offers to enable detected app integrations. |
 | `tuicolors install APP` / `tuicolors uninstall APP` | Adds or removes an app integration. |
 | `tuicolors theme list` | Lists installed themes. |
 | `tuicolors theme install [--replace] FILE` | Registers one YAML theme under its filename stem. |
 | `tuicolors theme install [--replace] DIRECTORY` | Registers the YAML themes in a local theme pack. |
 | `tuicolors theme uninstall NAME` | Removes an installed theme. |
-| `tuicolors set theme [--dir GLOB] [--app GLOB] NAME` | Replaces the theme for the selected scope and places the new include at the bottom of the file. `random` selects an installed name. |
-| `tuicolors pick theme [PATTERN] [--dir GLOB] [--app GLOB]` | Opens an interactive list of matching installed themes with lighter and darker previews. |
+| `tuicolors shader install FILE [--replace]` | Registers one named `.glsl` extension for shader settings. |
+| `tuicolors shader list` | Lists the installed shader extensions. |
+| `tuicolors shader uninstall NAME` | Removes an extension by name. |
+| `tuicolors set THEME-FIELD NAME` | Applies a theme to `theme` or a scoped field such as `app(codex).theme`. `random` selects an installed name. |
+| `tuicolors pick THEME-FIELD [PATTERN]` | Opens an interactive list of matching installed themes with lighter and darker previews. |
 | `tuicolors describe [FIELD ...]` | Shows the combined configuration or selected effective values. |
 | `tuicolors describe themes` | Lists theme names and descriptions, including the bundled default. |
 | `tuicolors describe theme NAME` | Shows an installed theme's description and YAML settings. |
@@ -138,18 +142,25 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors allow-in-git [true\|false]` | Sets whether Git can track the selected config. The default argument is `true`. |
 
 Config edits default to the current directory. Append `in DIRECTORY` to
-`set`, `pick theme`, `color`, `statefile`, `reset`, or `allow-in-git` to edit that
-directory's `.tuicolors`. Quote paths with spaces. A `--dir` pattern
-matches relative to the configuration file you're editing.
-Place `--app` and `--dir` anywhere before the `--` option terminator
-on commands that accept them.
+`set`, `clear`, `pick theme`, `color`, `statefile`, `reset`, or `allow-in-git`
+to select another directory. Quote paths with spaces. Supply scope in the field
+path, in `dir(pattern).app(pattern).status(pattern)` order. Directory patterns
+are relative to the configuration file. Omitted directory and status patterns
+are `*`. An omitted app is the calling app, or `*` when called from a shell.
 
 ```sh
-tuicolors --app '*' --dir . set color blue
-tuicolors set color blue in ~/ --app '*' --dir 'projects/*'
+tuicolors set 'app(codex).colors' '$theme.lighter'
+tuicolors set 'dir(projects/*).app(*).colors.bg' blue in ~/
+tuicolors set 'status(foo).colors' '$theme.lighter'
+tuicolors clear 'app(codex).cursor.colors'
 tuicolors set theme random in ~/
-tuicolors color --dir . --app codex --state working 'dark blue' in "../Other Project"
+tuicolors set 'dir(.).app(codex).status(working).colors.bg' 'dark blue' in "../Other Project"
 ```
+
+For configuration, `clear` uses the same scope as `set`. It removes the
+field from the selected file so matching defaults can apply again. When
+`cursor` or `selection` points to a theme variant, clear its `colors` field
+to remove the reference as a pair.
 
 Use `tuicolors reset in ~/` or `tuicolors reset ~/` to rebuild your home
 config from the bundled template and restore defaults from installed app integrations. A reset in
@@ -163,12 +174,15 @@ The installer seeds `~/.tuicolors` with these rules.
 
 ```yaml
 - include: default
-- status(completed): $theme.darker
-- status(working): $theme.lighter
-- status(error):
-    colors:
-      bg: 0.8 * red
-- state-file: .tuicolors-state
+- dir(*):
+    app(*):
+      status(completed): $theme.darker
+      status(working): $theme.lighter
+      status(error):
+        colors:
+          bg: 0.8 * red
+      status(*):
+        state-file: .tuicolors-state
 - allow-in-git: false
 ```
 
@@ -191,24 +205,74 @@ Ghostty redraws existing text as tuicolors updates its default foreground,
 including when two foreground colors alternate. Font size stays steady.
 macOS may ask for permission to control Ghostty when tuicolors checks terminal focus.
 
-Use `directory(pattern)` or `dir(pattern)` to scope rules by directory, and
-`app(pattern)` to scope them by app. Either scope can contain directives and
-sections for the other scope. Use `status(pattern)` to scope colors by app
-state. All three selectors are optional. A `colors` mapping outside a status
-sets colors for every state in its enclosing scope.
+Use `dir(pattern)` at the outer level, then `app(pattern)`, then
+`status(pattern)`. Use `*` at any level for a catchall. Theme definitions and
+includes can sit above a status so the whole scope can use them. Existing
+files with legacy nesting are still readable.
+
+### Status visuals
+
+```yaml
+dir(*):
+  app(codex):
+    status(blocked):
+      title: 's/^/[waiting] /'
+      cursor:
+        shape: bar
+        colors:
+          bg: [amber, 400, blue, 600]
+          font: white
+      selection: $theme.lighter
+```
+
+Use `block`, `bar`, or `underline` for a steady cursor. Add `blinking` before
+the shape for Ghostty's native on-and-off blink. `cursor.colors` and
+`selection.colors` each take independent `bg` and `font` patterns. Supported
+channels follow their own frame timing and hold the first frame on input.
+
+Use `cursor: $theme.lighter` or `selection: $theme.lighter` to take both
+colors from a theme variant. Place these rules under `status(*)` to set
+defaults for every status in a directory or app. Ghostty 1.4 applies cursor
+fill live. Its cursor text and selection colors are controlled by Ghostty's
+`cursor-text`, `selection-background`, and `selection-foreground` settings.
+
+On macOS with Ghostty 1.4, a title rule uses the terminal's original title as
+input. Enable `title-report = true` in Ghostty and allow macOS Automation for
+the title override. A title rule takes one sed-style substitution with an
+optional `g` flag. Use unescaped parentheses for capture groups, `&` for the
+whole match, and `\1` through `\9` for captures.
+
+An explicit YAML `null` clears an inherited visual field. Each field resolves
+independently, so a status can inherit a cursor shape while setting its own color.
+Use the existing `set` and `describe` commands to edit and inspect the values.
+
+```sh
+tuicolors set 'app(codex).status(blocked).cursor.shape' 'blinking bar'
+tuicolors set 'app(codex).status(blocked).selection' '$theme.lighter'
+tuicolors describe 'app(codex).status(blocked).selection.colors'
+```
+
+`wallpaper` accepts an image path relative to the file that defines it.
+`shader` accepts an extension name, such as `pane_glow`. Register a file
+such as `pane_glow.glsl` with `tuicolors shader install`. Extensions live in
+`$XDG_CONFIG_HOME/tuicolors/shaders` or `~/.config/tuicolors/shaders`.
+These two fields can be configured and inspected. Ghostty 1.4 exposes
+wallpaper and shader loading through its own configuration, so the monitor
+reports live requests for either field as unavailable on that adapter.
 
 ```yaml
 dir(services/*):
-  app(codex):
-    status(working):
-      colors:
-        bg: dark blue
-  status(error):
-    colors:
-      bg: dark red
+  - app(*):
+      status(error):
+        colors:
+          bg: dark red
+  - app(codex):
+      status(working):
+        colors:
+          bg: dark blue
 
-app(zsh):
-  dir(projects/*):
+dir(projects/*):
+  app(zsh):
     status(error*):
       colors:
         font: yellow
@@ -224,9 +288,10 @@ defines the darker and lighter backgrounds as `dark COLOR` and
 Existing status rules select the palette variants. Specify `bg` or `font`
 to apply the app's preset for one channel. Use `set color bg STATE COLOR`
 for any custom state. Built-in states, shell command states, and state globs
-also accept `set STATE COLOR`. The color commands select Codex in a Codex
-session and zsh in the shell. Use `--app` to choose explicitly.
-`set colors` accepts all the same forms as `set color`.
+also accept `set STATE COLOR`. The shorthand takes presets from the calling
+app or shell. Its writes target the calling app, or all apps when called from
+a shell. Use a scoped field path to set a value for a particular app.
+`set colors` is also a shorthand for plain color arguments.
 
 ```sh
 tuicolor set colors blue
@@ -237,35 +302,31 @@ tuicolor set color bg completed black
 tuicolor set color font working yellow
 ```
 
-The `color` command writes background rules for directory, app, and state globs.
+Use a field path to target a background rule or a state file in a specific scope.
 
 ```sh
-tuicolors color --app codex --state blocked 'dark red, 800, dark dark gray'
-tuicolors color --dir 'services/*' --app zsh --state error '#550011'
-tuicolors statefile --app codex .codex-colors-state
+tuicolors set 'app(codex).status(blocked).colors.bg' 'dark red, 800, dark dark gray'
+tuicolors set 'dir(services/*).app(zsh).status(error).colors.bg' '#550011'
+tuicolors set 'app(codex).status(*).state-file' .codex-colors-state
 ```
 
 zsh can color ordinary commands through its own state rules. For example,
 `working*` covers other commands when `working-telnet` has a specific rule.
 
 ```yaml
-app(zsh):
-  status(working*): {colors: {bg: black}}
-  status(working-telnet): {colors: {bg: green}}
-  status(completed-ls): {colors: {bg: dark blue}}
-  status(completed-df): {colors: {bg: dark green}}
-  status(error*): {colors: {font: '#ff6b6b'}}
+dir(*):
+  app(zsh):
+    status(working*): {colors: {bg: black}}
+    status(working-telnet): {colors: {bg: green}}
+    status(completed-ls): {colors: {bg: dark blue}}
+    status(completed-df): {colors: {bg: dark green}}
+    status(error*): {colors: {font: '#ff6b6b'}}
 ```
 
 An app's preset sets its working, completed, and blocked colors. The default
 directory pattern is `*`, so subdirectories inherit the preset and can override
-it in their own configuration. Use `--dir .` to scope it to the current
-directory.
-
-```sh
-tuicolors set --app codex color bg blue
-tuicolors set --app zsh color bg green
-```
+it in their own configuration. Use `dir(.)` in a field path to limit a rule to
+the current directory.
 
 For backgrounds, Codex uses 10% of the base color for working and 20% for
 completed. Its blocked sequence shows working first, then completed. zsh uses
@@ -301,16 +362,17 @@ Quote hex colors beginning with `#` in shell commands and YAML. For example,
 use `tuicolor set completed '#050505'` or
 `status(completed): {colors: {bg: '#050505'}}`.
 
-Use `set VAR VALUE` to write a named value or edit a dot-separated field.
+Use `set FIELD VALUE` to write a named value or edit a dot-separated field.
 Values use YAML syntax. Quote hex colors and YAML collections for the shell.
-Assignments default to the directory pattern `*` and apply to all apps
-unless you supply `--app`. A theme field assignment preserves the other
-theme fields.
+For example, `status(foo).colors` is short for
+`dir(*).app(<calling-app>).status(foo).colors`. Use `app(*)` to set a value
+for all apps explicitly. A theme field assignment preserves the other theme
+fields and sits above status rules.
 
 ```sh
 tuicolors set accent '#884444'
 tuicolors set theme.lighter.colors.bg '#123456'
-tuicolors set --app codex theme.lighter.colors.font white
+tuicolors set 'app(codex).theme.lighter.colors.font' white
 ```
 
 Define a value with a key such as `red` and use `$red` to read it. A local
@@ -318,14 +380,17 @@ directory or app can override the value just like a color rule. Here, Codex
 uses a darkened version of `#884444` for every state in `bar`.
 
 ```yaml
-app(*):
-  red: '#ff0000'
+dir(*):
+  app(*):
+    status(*):
+      red: '#ff0000'
 
-directory(bar):
-  red: '#884444'
+dir(bar):
   app(codex):
-    colors:
-      bg: dark $red
+    status(*):
+      red: '#884444'
+      colors:
+        bg: dark $red
 ```
 
 Use `$status(working).colors.bg` or `$status(working).colors.font` to reuse a color from the same
@@ -349,9 +414,9 @@ case-sensitive.
 
 ```sh
 tuicolors pick theme
-tuicolors pick theme '*denim' --app codex
-tuicolors pick theme --app codex --dir .
-tuicolors pick theme in ~/ --app zsh --dir 'projects/*'
+tuicolors pick 'app(codex).theme' '*denim'
+tuicolors pick 'dir(.).app(codex).theme'
+tuicolors pick 'dir(projects/*).app(zsh).theme' in ~/
 ```
 
 Theme history is shared across directories. It lives in
@@ -361,22 +426,22 @@ Theme history is shared across directories. It lives in
 To apply a theme directly, specify its name or use `random`.
 
 ```sh
-tuicolors set theme --app codex one_half_dark
-tuicolors set theme --app codex random
+tuicolors set 'app(codex).theme' one_half_dark
+tuicolors set 'app(codex).theme' random
 ```
 
-With `--app`, `set theme` replaces the selected app section with just the
+An app-scoped theme assignment replaces the selected app section with just the
 theme reference. For example, selecting `one_half_dark` for Codex with the
 default directory selector saves this section in `.tuicolors`.
 
 ```yaml
-directory(*):
+dir(*):
 - app(codex):
   - include: one_half_dark
 ```
 
 To customize the theme afterward, add rules below its include. Remove that
-`include:` entry to stop applying the theme. With no `--app`, `set theme`
+`include:` entry to stop applying the theme. A directory-scoped theme assignment
 replaces earlier includes for the selected directory scope and adds the
 new include at the end of the file. To layer multiple themes, add their
 includes directly to the config in the order you want them applied.
@@ -388,8 +453,9 @@ colors can override either channel, and an unset foreground uses the terminal's
 default text color.
 
 ```yaml
-app(codex):
-- status(blocked): [$status(completed), $status(working)]
+dir(*):
+  app(codex):
+    status(blocked): [$status(completed), $status(working)]
 ```
 
 ### Choose which state is brighter
@@ -400,9 +466,10 @@ app, use these directives in `~/.tuicolors`. Keep your other settings.
 
 ```yaml
 - include: default
-- app(*):
-  - status(working*): $theme.darker
-  - status(completed*): $theme.lighter
+- dir(*):
+    app(*):
+      status(working*): $theme.darker
+      status(completed*): $theme.lighter
 ```
 
 A theme selected in a project supplies the pair values. Both channels
@@ -438,15 +505,15 @@ foreground fallback.
 ```sh
 tuicolors theme install sea_foam.yml
 tuicolors theme list
-tuicolors set theme --dir . --app codex sea_foam
+tuicolors set 'dir(.).app(codex).theme' sea_foam
 tuicolors set theme random
 ```
 
 Use `random` to pick an installed theme. The command prints the name and
 saves it in `.tuicolors`.
 
-With no `--dir`, the theme also applies to descendants. With no `--app`, it
-expands at directory scope, where direct color rules apply to all apps.
+With no directory selector, the theme also applies to descendants. With no
+app selector in the theme field, it expands at directory scope.
 Use `include: sea_foam` for an installed theme or
 `include: ./sea_foam.yml` for a file relative to the including file.
 An include inserts the file's rules at that position. Save the following
@@ -460,9 +527,10 @@ as `sea_foam_alert.yml` to extend the installed `sea_foam` theme.
 ```
 
 ```yaml
-directory(.):
+dir(.):
 - include: sea_foam
-- colors: {font: red}
+- app(*):
+    status(*): {colors: {font: red}}
 - app(codex):
     status(blocked):
       colors: {font: yellow}
@@ -517,16 +585,19 @@ fields such as `theme.name` or `theme.darker.colors.bg`.
 
 ## Application state
 
-Report any nonempty state string with `tuicolors state`. Use the same app and
-session ID throughout the session.
+Report any nonempty state string with `tuicolors set` and a
+`state.app(APP).session(ID)` path. Use the same app and session ID throughout
+the session.
 
 ```sh
-tuicolors state --app editor --session window-2 indexing
-tuicolors state --app editor --session window-2 completed
-tuicolors state --app editor --session window-2 --clear
+tuicolors set 'state.app(editor).session(window-2)' indexing
+tuicolors set 'state.app(editor).session(window-2)' completed
+tuicolors clear 'state.app(editor).session(window-2)'
 ```
 
-Omit `--app` to use the parent process's name or `--session` to use its PID.
+Use `session()` to key the entry by the parent process's PID. A supplied ID
+matches exactly. Use double quotes around the path to expand a shell variable.
+`in DIRECTORY` looks up the state file from that directory.
 The default state file is `.tuicolors-state` in the app's working directory.
 Use `tuicolors statefile` or the `state-file` directive to set a different
 relative path. The file records each app's sessions.
@@ -563,13 +634,14 @@ on the first configuration edit.
 
 ### Report states from an app or wrapper
 
-Any app can use the state command. For example, add these rules to
+Any app can report its session state. For example, add these rules to
 `.tuicolors` for a tool that reports `building` and `completed`.
 
 ```yaml
-app(builder):
-  status(building): {colors: {bg: dark blue}}
-  status(completed): {colors: {bg: dark green}}
+dir(*):
+  app(builder):
+    status(building): {colors: {bg: dark blue}}
+    status(completed): {colors: {bg: dark green}}
 ```
 
 Have the tool or its wrapper run the following commands at the corresponding
@@ -577,9 +649,9 @@ lifecycle events. Use a stable, unique ID for each concurrent instance and
 run the commands from that app's working directory.
 
 ```sh
-tuicolors state --app builder --session build-42 building
-tuicolors state --app builder --session build-42 completed
-tuicolors state --app builder --session build-42 --clear
+tuicolors set 'state.app(builder).session(build-42)' building
+tuicolors set 'state.app(builder).session(build-42)' completed
+tuicolors clear 'state.app(builder).session(build-42)'
 ```
 
 For ordinary shell commands, the zsh integration already reports
@@ -596,7 +668,7 @@ command-specific states. Add rules such as `status(working-telnet)` under
    installation safe. Use the `TUICOLORS_EXECUTABLE` environment variable
    when present to point hooks at the installed wrapper, with `executable`
    as the fallback.
-3. Register commands that call `tuicolors state`, or implement a `hook()`
+3. Register commands that set and clear a session path, or implement a `hook()`
    function and register `tuicolors hook builder`. The CLI passes the
    app's hook input through standard input. A Python hook can use
    `set_state(directory, app, session, state)` from `tuicolors_state`.
@@ -606,7 +678,7 @@ command-specific states. Add rules such as `status(working-telnet)` under
 5. Optionally define `color_preset(color, *, channel="bg")` to return a mapping
    from state patterns to color expressions for the requested channel.
    Define `in_session()` if the CLI should select your integration for
-   `tuicolors set` when `--app` is omitted.
+   `tuicolors set` when no app selector is present.
 6. Define `restore_defaults(document)` if the integration adds home config
    rules. Return the document with the plugin defaults when its hooks are
    installed. This function only reads hook settings and returns a document.
@@ -633,6 +705,14 @@ name so `tuicolors restart` can select the same adapter from another terminal.
   A `None` color restores the terminal default. Implement `get_title(fd)` to
   read the title when available. Optionally implement `start_repaint(fd, lock)`
   when the adapter needs a separate repaint after a foreground update.
+- Implement the optional setters `set_cursor_shape(fd, shape)`,
+  `set_cursor_color(fd, color)` for the fill, `set_cursor_font(fd, color)`,
+  `set_selection_background(fd, color)`, `set_selection_foreground(fd, color)`,
+  `set_wallpaper(fd, path)`, or `set_shader(fd, name)` when the terminal can
+  apply them to one live pane.
+  Accept `None` to restore the adapter default. A title adapter can implement
+  `set_title(fd, value, previous)` to update its override only when it still
+  owns the previous value and return whether the change applied.
 - Optionally implement `watch_input(fd)` to return a callable that reports
   new input activity on that terminal. The callable must leave input available
   to the foreground application. It can provide `close()` to release any

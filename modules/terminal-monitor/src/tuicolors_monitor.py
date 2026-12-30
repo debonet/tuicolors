@@ -90,6 +90,86 @@ class ColorTrack:
         return min(self.next_frame, self.next_paint), written
 
 
+class StatusVisuals:
+    # @implements s-tm2m8j
+    # @implements s-tm2m8k
+    # @tested-by #ut-v7c4kl
+    # @tested-by #ut-j8k6pf
+    # #im-b5139f2a
+    def __init__(self, terminal, fd):
+        self.fd = fd
+        self.painters = {
+            "cursor.shape": getattr(terminal, "set_cursor_shape", None),
+            "wallpaper": getattr(terminal, "set_wallpaper", None),
+            "shader": getattr(terminal, "set_shader", None),
+        }
+        self.paint_title = getattr(terminal, "set_title", None)
+        self.selection = {}
+        self.pending = {}
+        self.applied = {}
+        self.title_override = None
+        self.title_error = None
+
+    def select(self, settings):
+        for field, paint in self.painters.items():
+            value = settings.get(field)
+            if value == self.selection.get(field):
+                continue
+            self.selection[field] = value
+            if paint is not None:
+                self.pending[field] = value
+            elif value is not None:
+                log_error(f"{field} is unavailable in this terminal: {value}")
+
+    def update(self, *, retry=True):
+        wrote = False
+        for field, value in tuple(self.pending.items()):
+            if self.applied.get(field) != value:
+                try:
+                    self.painters[field](self.fd, value)
+                except (OSError, RuntimeError) as exc:
+                    if retry and isinstance(exc, BlockingIOError):
+                        continue
+                    log_error(f"could not update {field}: {exc}")
+                else:
+                    self.applied[field] = value
+                    wrote = True
+            del self.pending[field]
+        return wrote
+
+    # @implements s-tm2m8p
+    # @implements s-tm2m8q
+    # @tested-by #ut-w9c6vs
+    # #im-a92f53f2
+    def update_title(self, value):
+        if self.paint_title is None or value == self.title_override:
+            return
+        try:
+            applied = self.paint_title(self.fd, value, self.title_override)
+        except (OSError, RuntimeError) as exc:
+            reason = str(exc)
+            if reason != self.title_error:
+                log_error(f"could not update title: {reason}")
+                self.title_error = reason
+        else:
+            self.title_error = None
+            if applied or value is None:
+                self.title_override = value
+
+    # @implements s-p3qx7m
+    # @tested-by #ut-c4sz7a
+    # #im-3c785adc
+    def restore(self, managed_colors):
+        for channel, paint in managed_colors.items():
+            try:
+                paint(self.fd, None)
+            except (OSError, RuntimeError) as exc:
+                log_error(f"could not restore {channel}: {exc}")
+        self.pending = dict.fromkeys(self.applied)
+        self.update(retry=False)
+        self.update_title(None)
+
+
 class InputWatch:
     def __init__(self, terminal, fd):
         self.factory = getattr(terminal, "watch_input", None)
@@ -156,19 +236,22 @@ class Repaint:
                 self.start = None
 
 
-def monitor(fd, lock, original_directory, context, terminal):
+def monitor(fd, lock, original_directory, context, terminal, *,
+            stop_requested=lambda: False):
     if not os.isatty(fd):
         raise RuntimeError("monitor requires an open TTY")
     hangup = select.poll()
     hangup.register(fd, select.POLLHUP | select.POLLERR)
     input_watch = InputWatch(terminal, fd)
     try:
-        paint_terminal(fd, lock, original_directory, context, terminal, hangup, input_watch)
+        paint_terminal(fd, lock, original_directory, context, terminal,
+                       hangup, input_watch, stop_requested=stop_requested)
     finally:
         input_watch.close()
 
 
-def paint_terminal(fd, lock, original_directory, context, terminal, hangup, input_watch):
+def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
+                   input_watch, *, stop_requested=lambda: False):
     # @implements s-tc0002
     # @implements s-tc0009
     # @implements s-v5hc8q
@@ -186,19 +269,53 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
     # @implements s-tc0102
     # @implements s-tc0123
     # @implements s-tc0170
+    # @implements s-tm2m8e
+    # @implements s-tm2m8f
+    # @implements s-tm2m8g
+    # @implements s-tm2m8h
+    # @implements s-rq73cv
+    # @implements s-mb82nf
+    # @implements s-ff63zd
+    # @implements s-jt95ek
+    # @implements s-yj97pf
+    # @implements s-tk24dz
+    # @implements s-hm56qw
+    # @implements s-wm39gt
+    # @implements s-tm2m8j
+    # @implements s-tm2m8l
+    # @implements s-tm2m8n
+    # @implements s-tm2m8q
     # #im-a562b0fe
     # @tested-by #ut-k7w4fn
     # @tested-by #ut-m7j9rb
     # @tested-by #ut-g3r8vc
     # @tested-by #ut-d5r8hq
     # @tested-by #ut-m9x6gr
+    # @tested-by #ut-5rg7yc
+    # @tested-by #ut-r8x6yz
+    # @tested-by #ut-k7r5ht
+    # @tested-by #ut-c4b6nm
+    # @tested-by #ut-s6n2hp
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
+    optional_painters = {
+        channel: paint
+        for channel, method in (
+            ("cursor.colors.bg", "set_cursor_color"),
+            ("cursor.colors.font", "set_cursor_font"),
+            ("selection.colors.bg", "set_selection_background"),
+            ("selection.colors.font", "set_selection_foreground"),
+        )
+        if (paint := getattr(terminal, method, None)) is not None
+    }
+    painters.update(optional_painters)
+    visuals = StatusVisuals(terminal, fd)
     start_repaint = getattr(terminal, "start_repaint", None)
     repaint = Repaint(
         (lambda: start_repaint(fd, lock)) if start_repaint is not None else None,
         lambda: os.fstat(fd).st_mtime_ns,
     )
     last_foreground = NO_COLOR_WRITE
+    managed_colors = {}
     tracks = {}
     config = config_stamp = previous_inputs = plan = previous_error = None
     selection = None
@@ -207,7 +324,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
     previous_command = observed_app = None
     next_title = 0.0
     title = None
-    while not hangup.poll(0):
+    title_rule = None
+    while not stop_requested() and not hangup.poll(0):
         try:
             directory, shell, foreground, *extra = shell_context(context, original_directory)
             shell_app = extra[0] if extra else "zsh"
@@ -237,7 +355,11 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
                 definitions = config.for_app(app)
                 frames = {channel: definitions.color(state, channel=channel) or
                           definitions.color("completed", channel=channel) for channel in COLOR_CHANNELS}
-                current = (directory, app, state, frames)
+                read_visuals = getattr(definitions, "visuals", None)
+                settings = read_visuals(state) if read_visuals is not None else {}
+                frames.update((channel, settings.get(channel))
+                              for channel in optional_painters)
+                current = (directory, app, state, frames, settings)
                 if selection is None or selection[:3] != current[:3]:
                     working = state == "working" or state.startswith("working-")
                     working_deadline = time.monotonic() + WORKING_DELAY if working else 0.0
@@ -270,21 +392,35 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
                 for channel, sequence in frames.items():
                     if same_context and sequence == previous_frames[channel]:
                         continue
-                    if sequence is not None or previous_frames.get(channel) is not None:
-                        tracks[channel] = ColorTrack(sequence, painters[channel], paused=paused)
+                    managed = channel in managed_colors
+                    if channel in optional_painters and sequence is None and not managed:
+                        tracks.pop(channel, None)
+                        continue
+                    if (sequence is not None or managed
+                            or previous_frames.get(channel) is not None):
+                        tracks[channel] = ColorTrack(
+                            sequence, painters[channel], paused=paused,
+                        )
                 if any(track.animated for track in tracks.values()):
                     input_watch.start()
                 else:
                     input_watch.close()
                 plan = selection
-                uses_title = any(TITLE.search(expression) for sequence in frames.values()
-                                 for expression, _ in sequence or [] if expression is not None)
+                visuals.select(plan[4])
+                title_rule = (plan[4].get("title")
+                              if visuals.paint_title is not None else None)
+                if title_rule is None:
+                    visuals.update_title(None)
+                uses_title = title_rule is not None or any(
+                    TITLE.search(expression) for sequence in frames.values()
+                    for expression, _ in sequence or [] if expression is not None
+                )
                 next_title = 0.0
 
         pending_deadline = working_deadline if selection != plan else math.inf
         if plan is not None:
             repaint.observe_output()
-            wrote = False
+            wrote = visuals.update()
             if uses_title and now >= next_title:
                 wrote = True
                 try:
@@ -297,6 +433,10 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
                     title = reported
                     for track in tracks.values():
                         track.next_paint = 0.0
+                if title_rule is not None and title is not None:
+                    new_title = title_rule.apply(title)
+                    visuals.update_title((new_title or None)
+                                         if new_title != title else None)
                 next_title = now + 2
                 now = time.monotonic()
             next_update = min(now + POLL, pending_deadline)
@@ -306,6 +446,11 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
                 next_update = min(next_update, next_track)
                 if written is not NO_COLOR_WRITE:
                     wrote = True
+                    if channel in optional_painters:
+                        if written is None:
+                            managed_colors.pop(channel, None)
+                        else:
+                            managed_colors[channel] = optional_painters[channel]
                     if channel == "font" and written != last_foreground:
                         last_foreground = written
                         foreground_changed = True
@@ -313,6 +458,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup, inpu
             time.sleep(max(0, next_update - now))
         else:
             time.sleep(max(0, min(POLL, pending_deadline - now)))
+    if stop_requested():
+        visuals.restore(managed_colors)
 
 
 def start_monitor(executable, directory, adapter_name, terminal):
@@ -460,12 +607,24 @@ def restart_monitors(executable, resolve_adapter):
 
 
 def run_monitor(fd, lock, directory, context, terminal):
+    # @implements s-p3qx7m
+    # @tested-by #ut-p4t9sm
+    # #im-18a5a701
+    stopping = False
+
+    def request_stop(signum, frame):
+        nonlocal stopping
+        stopping = True
+
+    previous_handler = signal.signal(signal.SIGTERM, request_stop)
     try:
-        monitor(fd, lock, directory, context, terminal)
+        monitor(fd, lock, directory, context, terminal,
+                stop_requested=lambda: stopping)
     except (OSError, RuntimeError, ValueError) as exc:
         log_error(str(exc))
         return 1
     finally:
         os.close(fd)
         os.close(lock)
+        signal.signal(signal.SIGTERM, previous_handler)
     return 0

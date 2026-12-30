@@ -21,7 +21,8 @@ Statement ids: complete
 * {#s-c4tb8w <m-r4h8zk} The right column has separate lighter and darker previews showing the highlighted theme's foreground and background colors.
 * {#s-b6xq7m <arch,m-r4h8zk} When the terminal is too narrow for both columns, the picker places the previews below the list.
 * {#s-f3mn5p <m-r4h8zk} Enter applies the highlighted theme using the same configuration edit as `tuicolors set theme`.
-* {#s-j9br3v <m-r4h8zk} The picker accepts the same `--app`, `--dir`, and `in DIRECTORY` scope controls as `tuicolors set theme`.
+* {#s-v6h2nd <m-y3k9fd,m-r4h8zk} The picker accepts a theme field prefixed with `dir(...)`, `app(...)`, or both in canonical order to target the same scope as the corresponding `set` command.
+* {#s-x4r8kf <m-r4h8zk,arch} The theme picker accepts a trailing `in DIRECTORY` to select an existing directory's configuration.
 * {#s-d7zh4n <m-r4h8zk} Escape exits the picker with configuration and theme history unchanged.
 * {#s-x8tw4k <arch,m-r4h8zk} The picker restores the terminal display and input mode on exit.
 * {#s-m8b5yr <arch,m-r4h8zk} If standard input or standard output is not connected to a terminal, the picker reports that a terminal is required and leaves the display unchanged.
@@ -30,6 +31,7 @@ Statement ids: complete
 
 ## Configuration inspection
 
+* {#s-r3v5g8 <m-y3k9fd,arch} An ordinary value under a specific status is available for inspection in that status.
 * {#s-tc0103 <arch} `tuicolors describe themes` lists installed themes and the bundled default by name and description.
 * {#s-tc0104 <arch} A theme with no description displays `No description provided.`
 * {#s-tc0105 <arch} `tuicolors describe theme` displays the effective palette for the current context.
@@ -38,7 +40,12 @@ Statement ids: complete
 * {#s-tc0108 <arch} A theme description may be supplied at the top level or under `theme`.
 * {#s-tc0109 <arch} `tuicolors describe` prints the combined configuration for the current directory as YAML.
 * {#s-tc0110 <arch} Describing the combined configuration merges compatible settings and preserves rule order where selectors overlap.
-* {#s-tc0111 <arch} `tuicolors describe FIELD [FIELD ...]` prints the requested fields with optional dot-separated `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` prefixes.
+* {#s-q9p3dw <m-y3k9fd,arch} `tuicolors describe FIELD [FIELD ...]` prints the requested fields with optional dot-separated `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` selectors in that order.
+* {#s-g8v5dm <m-h6m4vs,m-n8c4yp,m-p9q6jf,arch} A scoped describe query shows the effective visual settings with independent `colors.bg` and `colors.font` members under `cursor` and `selection`.
+* {#s-r6v8hj <m-h6m4vs,arch} `tuicolors shader install FILE [--replace]` stores one nonempty UTF-8 `.glsl` extension under its filename's lowercase identifier in `$XDG_CONFIG_HOME/tuicolors/shaders`, with `~/.config` as the fallback for the config home.
+* {#s-f3w5pn <m-h6m4vs,arch} Installing a shader with an existing name requires `--replace`.
+* {#s-q9d5vf <m-h6m4vs,arch} `tuicolors shader list` prints the installed shader names in alphabetical order.
+* {#s-a7z4mt <m-h6m4vs,arch} `tuicolors shader uninstall NAME` removes only the named shader extension and leaves status rules that reference it in place.
 * {#s-tc0112 <arch} A field description uses the current directory, app, and session status for omitted selectors.
 * {#s-tc0113 <arch} App and status globs in field descriptions select known apps and configured status entries.
 * {#s-tc0114 <arch} Describing color fields resolves the effective expressions and preserves frame durations.
@@ -48,12 +55,22 @@ Statement ids: complete
 
 * {#s-v9pr6b <arch,m-m7cs8w} `set`, `color`, `statefile`, `allow-in-git`, and `reset` accept a trailing `in DIRECTORY` to select an existing directory's configuration.
 * {#s-tc0129 <arch} A directory edit target expands `~` to the user's home and resolves relative paths from the command's working directory.
-* {#s-tc0131 <arch} Where supported, `--app` and `--dir` may appear anywhere before the `--` option terminator.
+* {#s-b7j2fm <m-y3k9fd} Commands reject `--app` and `--dir` as configuration scope options.
+* {#s-zt65cr <m-y3k9fd} `tuicolors set FIELD VALUE` accepts optional `dir(GLOB)`, `app(PATTERN)`, and `status(PATTERN)` field selectors in that order.
+* {#s-e3x7qn <m-y3k9fd,arch} An omitted directory or status selector in a scoped assignment selects `*` for that scope.
+* {#s-h5d9wv <m-y3k9fd} An omitted app selector in a scoped assignment selects the currently detected application when the caller is in an application session.
+* {#s-y6k3jb <m-y3k9fd} An omitted app selector in a scoped assignment selects `*` when the caller is in a shell.
+* {#s-t8z4mc <m-y3k9fd,arch} An explicit field selector takes precedence over the default for that scope.
+* {#s-a9m5gt <m-y3k9fd,arch} `tuicolors set` treats fields with explicit selectors as configuration assignments regardless of any similarly named shorthand.
+* {#s-kr83bf <m-y3k9fd,arch} `tuicolors set theme NAME` applies the theme across applications in the selected directory scope, with optional `dir(...)` and `app(...)` prefixes on `theme` to target a narrower scope.
+* {#s-mq84dy <m-y3k9fd,arch} Theme selection accepts directory and app selectors without a status selector.
 * {#s-tc0141 <arch} `tuicolor set color bg|font COLOR` applies the selected app's preset for that channel.
 * {#s-tc0142 <arch} `tuicolor set color bg|font STATE COLOR` sets the selected state's rule for that channel.
 * {#s-p7mj3v <arch,m-y4dt5c} `tuicolors set STATE COLOR` sets the background rule for a built-in state name, a shell command state, or a state glob.
-* {#s-p7t2wj <arch,m-v4r7xz} The `set` color commands use an explicit `--app`, the detected supported app or shell, or zsh as the fallback.
-* {#s-w9fz4d <m-s8zp4q} `tuicolors set colors` accepts every form supported by `tuicolors set color` and produces the same configuration.
+* {#s-p4f6kc <m-y3k9fd,m-v4r7xz,arch} Color presets select their rules using the detected supported app or shell, with zsh as the fallback, and use the assignment's app scope as the write target.
+* {#s-f8z3bh <m-y3k9fd,m-s8zp4q} `tuicolors set colors` aliases color shorthand when given a plain color request and assigns the `colors` field when given a YAML mapping or theme-variant reference.
+* {#s-f84n2p <m-s6j3cx} `tuicolors clear FIELD` removes the addressed local configuration field using the same selector order and scope defaults as a `set` field assignment.
+* {#s-b29ax6 <m-s6j3cx,s-v9pr6b} `tuicolors clear FIELD in DIRECTORY` selects an existing directory in the same way as `set`.
 * {#s-tc0147 <arch} `tuicolors reset [DIRECTORY]` and `tuicolors reset in DIRECTORY` reset the selected configuration, defaulting to the current directory when omitted.
 * {#s-tc0148 <arch} A reset targeting the user's home restores the bundled home configuration and the defaults for installed app integrations.
 * {#s-tc0149 <arch} A reset targeting any other existing directory writes an empty `.tuicolors`.
@@ -62,10 +79,17 @@ Statement ids: complete
 * {#s-tc0152 <arch} `tuicolors allow-in-git [true|false]` sets the selected configuration's Git policy, with an omitted argument opting in.
 * {#s-ht8p5r <m-m7cs8w} The CLI rejects the top-level commands `setcolor` and `setcolors`.
 
-## Session command defaults
+## Session commands
 
+* {#s-d9s4ra <m-s6j3cx} `tuicolors set state.app(APP).session(ID) STATE` stores the supplied state string for the addressed app and session.
+* {#s-g7xc21 <m-s6j3cx} `tuicolors clear state.app(APP).session(ID)` removes the addressed session entry.
+* {#s-z9md5v <m-s6j3cx} An empty `session()` selector in a state address uses the parent process ID.
+* {#s-d3cev8 <m-s6j3cx} A nonempty session selector in a state address is used as the exact session ID.
+* {#s-r9vp6q <m-s6j3cx,s-tc0194} `set` and `clear` use the addressed app's configured state file for state addresses, with any `in DIRECTORY` argument selecting the app's working directory for state-file resolution.
+* {#s-cj62qs <m-s6j3cx,arch} A `set` or `clear` path beginning with `state.` must have the complete `state.app(APP).session(ID)` form with a nonempty app and no trailing field, or the command reports an error without making a change.
 * {#s-tc0157 <arch} The state command defaults the app to the parent process's command name.
 * {#s-tc0158 <arch} The state command defaults the session ID to the parent process's PID.
+* {#s-r7m4jp <m-y3k9fd,arch} `tuicolors state --app APP` identifies the app whose session is being reported.
 
 ## Installation
 
@@ -108,6 +132,8 @@ Statement ids: complete
 * {#s-c7m4rg <arch,m-h2r9kv} Top-level help identifies the `tuicolor` alias and the installed manual pages.
 * {#s-yr5j82 <m-h2r9kv} The section 1 `tuicolors` manual page documents the public command syntax, option defaults, and examples.
 * {#s-w3kt8n <m-h2r9kv} The section 5 `tuicolors` manual page documents configuration locations, precedence, rule syntax, color expressions, and the state file format.
+* {#s-n4g6zt <m-y3k9fd} The section 5 `tuicolors` manual page describes the canonical `dir(...)`, `app(...)`, and `status(...)` configuration hierarchy.
+* {#s-zw6c8n <m-y3k9fd} The section 5 `tuicolors` manual page describes the recognized configuration variables, including terminal colors, cursor, selection, title, wallpaper, shader, state file, theme, include, and Git policy.
 * {#s-a9dp4w <arch,m-h2r9kv} Each manual page cross-references the other by name and section.
 
 ## zsh integration

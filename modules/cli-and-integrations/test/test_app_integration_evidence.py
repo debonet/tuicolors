@@ -1,4 +1,3 @@
-# @spec modules/cli-and-integrations/specs/cli-and-integrations.md
 import io
 import json
 from pathlib import Path
@@ -93,6 +92,13 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
         after = [{"app(codex)": [default, custom]}, {"app(zsh)": []}]
         self.assertEqual(codex.add_defaults(document), after)
         self.assertEqual(codex.add_defaults(after), after)
+        fresh = {"dir(*)": {"app(codex)": [default]}}
+        self.assertEqual(codex.add_defaults({}), fresh)
+        self.assertEqual(codex.add_defaults(fresh), fresh)
+        canonical = {"dir(*)": {"app(codex)": [custom]}}
+        self.assertEqual(codex.add_defaults(canonical), {
+            "dir(*)": {"app(codex)": [default, custom]},
+        })
 
     # @proves s-h3f6wb
     # {#ut-c6r5fa}

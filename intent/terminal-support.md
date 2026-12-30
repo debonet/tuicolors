@@ -16,3 +16,70 @@
 * {#m-k8h3qw} USER: "The hack to force font to update with a scaling looks terrible when blinking involves changing font.
 
   Is there an alternative way we can force a repaint?"
+* {#m-h6m4vs} USER: "Seems trivial to add to each state:
+
+  * .wallpaper <-- a file name
+  * .title  <-- I'd make this a sed style expression that is applied to the current (un-tuicolors-modified) title
+  * .shader <-- a named shader that can be installed as an extension
+  * .cursor.shape <-- [blinking] <style=block|bar|unerline>
+  * .cursor.color <-- color pattern, notice we could allow for colored blinking (e.g. red-blue) versus appear-disappear of native blinking
+
+  The hard part is really the config file munging, and that basically alreday supports everything we need.
+
+  Kickoff each of these"
+* {#m-n8c4yp} USER: "cursor should actually be:
+
+  cursor.colors.bg
+  cursor.colors.font
+
+  so you can do things like
+
+  - cursor: $theme.lighter"
+* {#m-p9q6jf} USER: "and we can have a matching:
+
+  selection.colors.bg
+  selection.colors.font"
+* {#m-y3k9fd} USER: 'Ok, so I want to change some things about the tuicolors cli:
+
+  We should get rid of the --app and --dir directives and instead you should be able set any variable, e.g.:
+
+  tuicolors set "app(codex).colors" "$theme.lighter"
+
+  or
+
+  tuicolors set "dir(*).colors" "$theme.lighter"
+
+  Also, there should be ONE and only one heirarchy, so not:
+
+  `app(codex)` and `dir(*).app(codex)`
+
+  so the cannonical prefix for everything (other than a theme) is `dir().app().status().`
+
+  So if you do
+
+  tuicolors set "status(foo).colors" "$theme.lighter"
+
+  it means:
+
+  `dir(*).app(<calculated-app>).status(foo).colors = $theme.lighter`
+
+  where <calculated-app> is the current app name making the call, or "*" if the current app is a shell.
+
+  Is that clear?
+
+  Also the .tuicolors file structure and known variables should be described in the manpage'
+* {#m-s6j3cx} USER: 'Ok. Let''s make setting state use that same cannonical formulation, e.g.:
+
+  `tuicolors set state.app(codex).session($CODEX_SESSION_ID) blocked`
+
+  `state.` routes the write to the configured state file. An empty session() uses  the parent PID. An explicit session(ID) would target exactly that session.
+
+
+  Then we can have a general `clear` function which unsets a state or any other variable, e.g.:
+
+  `tuicolors clear state.app(codex).session($CODEX_SESSION_ID)`
+
+  or
+
+
+  `tuicolors clear app(codex).cursor.colors`'

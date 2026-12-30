@@ -38,6 +38,7 @@ Statement ids: complete
 
 * {#s-tc0036 <arch} The `colors.bg` and `colors.font` declarations set the background and foreground channels independently.
 * {#s-tc0037 <arch} A `colors` mapping outside a status scope applies to every status in its containing scope.
+* {#s-h8g4t5 <m-y3k9fd} A `colors` rule such as `colors: $theme.lighter` takes both channels from the named theme variant after the configuration cascade.
 * {#s-tc0038 <arch} Both channels accept named colors, six-digit hex, decimal RGB tuples, and the terminal color `default`.
 * {#s-tc0039 <m-b6p3v9} The bundled named color catalog is a data file separate from the implementation.
 * {#s-tc0040 <m-g4k8f2} Named colors match case-insensitively and ignore non-alphanumeric separators.
@@ -55,9 +56,39 @@ Statement ids: complete
 * {#s-tc0052 <arch} A sequence frame defaults to 500 ms.
 * {#s-g8r4mc <arch} When YAML reads an unquoted hexadecimal status color as a comment, the missing-color error identifies the source file, line, and status channel and tells the user to quote the hexadecimal value.
 
+## Status visuals
+
+* {#s-3hwq9j <m-h6m4vs,arch} A status `wallpaper` accepts a nonempty file path, resolving relative paths from the file that defines the field and expanding `~/` from the user's home directory.
+* {#s-4d6vqw <m-h6m4vs,arch} A status `title` accepts a single sed-style `s/pattern/replacement/` substitution with an optional `g` flag.
+* {#s-v9k3fy <m-h6m4vs,arch} A title substitution accepts numbered capture references and `&` for the whole match in the replacement.
+* {#s-8a7c4t <m-h6m4vs,arch} A status `shader` accepts a lowercase extension identifier containing letters, digits, underscores, or hyphens and beginning with a letter or digit.
+* {#s-q3gn6r <m-h6m4vs} A status `cursor.shape` accepts `block`, `bar`, or `underline`, optionally prefixed by `blinking`.
+* {#s-w8k3yn <m-n8c4yp,m-h6m4vs} The `cursor.colors.bg` and `cursor.colors.font` fields independently accept the color expressions and animations described in [Color expressions](#color-expressions) and [References](#references).
+* {#s-b4rv6x <m-n8c4yp,arch} A `cursor` rule outside a status applies to every status in its enclosing directory or application scope.
+* {#s-c7hf2z <m-n8c4yp} A rule such as `cursor: $theme.lighter` takes its cursor colors from the corresponding `colors` channels of the named theme variant after the configuration cascade.
+* {#s-n4ga8p <m-n8c4yp,arch} A cursor theme reference supplies only cursor color fields, leaving both the terminal colors and cursor shape to their own rules.
+* {#s-j9sv3h <m-n8c4yp,arch} A YAML null for `cursor.colors` clears both cursor color channels.
+* {#s-x8bp6t <m-n8c4yp,arch} A YAML null for `cursor` clears its shape and both color channels.
+* {#s-b2wn6f <m-p9q6jf} The `selection.colors.bg` and `selection.colors.font` fields independently accept the color expressions and animations described in [Color expressions](#color-expressions) and [References](#references).
+* {#s-f4pe7s <m-p9q6jf,arch} A `selection` rule outside a status applies to every status in its enclosing directory or application scope.
+* {#s-t6qp3h <m-p9q6jf,arch} A rule such as `selection: $theme.lighter` takes its selection colors from the corresponding `colors` channels of the named theme variant after the configuration cascade.
+* {#s-z3dr9v <m-p9q6jf,arch} A selection theme reference supplies only selection color fields.
+* {#s-v5ma2y <m-p9q6jf,arch} A YAML null for `selection` or `selection.colors` clears both selection color channels.
+* {#s-h9yc4k <m-h6m4vs,arch} When a status references a whole theme variant, its visual fields resolve from that variant after the configuration cascade.
+* {#s-7t3nkq <arch,m-h6m4vs} The last matching status entry wins independently for each visual field, with the same status-family fallback as the color channels and a final fallback to `completed`.
+* {#s-6crx8k <arch,m-h6m4vs} An explicit YAML null clears the visual field and prevents fallback for that field.
+* {#s-r5twq8 <arch,m-h6m4vs} An invalid visual value reports its field and source location when available.
+* {#s-u8qw6b <arch,m-p9q6jf,m-n8c4yp,m-h6m4vs} `AppConfig.visuals(state, *, exact_pattern=False)` returns a flat mapping keyed by `wallpaper`, `title`, `shader`, `cursor.shape`, and the `bg` and `font` fields under `cursor.colors` and `selection.colors`, omitting absent fields and returning `None` for explicit resets.
+* {#s-hj7w4d <arch,m-h6m4vs} `AppConfig.visuals` with `exact_pattern=True` selects status entries with exactly the supplied selector and skips status-family and `completed` fallback.
+* {#s-k5uf2c <arch,m-h6m4vs} `AppConfig.visuals` returns wallpaper paths, shader identifiers, and cursor shapes as strings.
+* {#s-q7bn5r <arch,m-n8c4yp,m-h6m4vs} `AppConfig.visuals` returns each configured cursor color in the same expanded frame format as a terminal color channel.
+* {#s-r6av8x <arch,m-p9q6jf} `AppConfig.visuals` returns each configured selection color in the same expanded frame format as a terminal color channel.
+* {#s-c4x9jy <arch,m-h6m4vs} A resolved title substitution exposes its original expression as `.source` and transforms a supplied original title through `.apply(original)` without executing commands.
+
 ## References
 
 * {#s-tc0054 <arch} An entry with an ordinary name stores its YAML value for all apps at directory scope or for matching apps at app scope.
+* {#s-t4b6w8 <m-y3k9fd,arch} An ordinary value under `status(*)` is available to color expressions in the enclosing scope.
 * {#s-tc0055 <arch} Later matching definitions replace earlier definitions of the same name.
 * {#s-tc0056 <arch} A color expression reads a stored value with `$name`.
 * {#s-tc0057 <arch} A color expression reads an effective status channel with a reference such as `$status(working).colors.bg` or `$status(working).colors.font`.
@@ -98,7 +129,7 @@ Statement ids: complete
 * {#s-tc0087 <arch} Replacing an installed theme requires `--replace`.
 * {#s-tc0088 <arch} `tuicolors theme list` lists installed theme names.
 * {#s-tc0089 <arch} `tuicolors theme uninstall NAME` removes the installed theme and preserves its configuration references.
-* {#s-tc0090 <arch} `tuicolors set theme [--dir PATTERN] [--app PATTERN] NAME` stores a theme reference in the selected configuration.
+* {#s-c4s7m2 <m-y3k9fd,arch} Setting a theme by name stores an include in the selected directory or application scope.
 * {#s-tc0091 <arch} The default directory pattern for setting a theme is `*`.
 * {#s-tc0092 <arch} Setting a theme for an app replaces that app section for the selected directory pattern, including equivalent app-first rules.
 * {#s-tc0093 <m-y6g8v2} Setting a theme without an app removes earlier includes in equivalent directory scopes, including unscoped includes when the directory pattern is `*`.
@@ -143,21 +174,34 @@ Statement ids: complete
 ## Configuration edits
 
 * {#s-tc0130 <arch} Directory patterns written by a command are relative to its selected configuration file.
-* {#s-tc0136 <arch} `tuicolor set [--dir GLOB] [--app APP] color COLOR` writes an inline palette into the selected app and directory scope.
+* {#s-e4r7k2 <m-y3k9fd} A newly written ordinary field is nested under `dir(pattern)`, then `app(pattern)`, then `status(pattern)` in that order.
+* {#s-a6x8m3 <m-y3k9fd,arch} An edit uses the same canonical path for compatible legacy rules addressing the selected scope when the rules can be relocated without changing their precedence.
+* {#s-k4p7c2 <m-y3k9fd,arch} `split_field_path(path)` returns the supplied `dir`, `app`, and `status` selectors and the remaining dot-separated field.
+* {#s-v6b2n5 <m-y3k9fd} `split_field_path(path)` rejects duplicate or out-of-order selector prefixes.
+* {#s-a9q5f2 <m-y3k9fd,arch} `split_field_path(path)` returns an empty field for a selector-only inspection path.
+* {#s-d3j8q5 <m-y3k9fd,arch} `set_scoped_variable(directory, directory_glob, app_glob, status_glob, field, value)` assigns the field using the supplied selectors, preserving unrelated fields.
+* {#s-j6m3c8 <m-s6j3cx} `clear_scoped_variable(directory, directory_glob, app_glob, status_glob, field)` removes every local definition of the field or its subtree at the exact supplied selectors.
+* {#s-x4f8w2 <m-s6j3cx,s-tc0015} Clearing a local definition leaves the field absent so an inherited definition can apply.
+* {#s-k7d2m5 <m-s6j3cx} Clearing a field preserves the other entries and their relative order.
+* {#s-h8p4r6 <m-s6j3cx} Clearing a local field leaves definitions from other configuration files and included themes intact.
+* {#s-n3q5b7 <m-s6j3cx} Clearing a field that is already absent leaves the configuration file untouched.
+* {#s-w9t2c4 <m-s6j3cx,s-n4ga8p,s-z3dr9v} Clearing `cursor.colors` or `selection.colors` also removes a theme reference stored as the value of the corresponding `cursor` or `selection` field.
+* {#s-m5f8r4 <m-y3k9fd} A scoped theme definition or include is stored at its directory or application scope outside any status.
+* {#s-b7r2q4 <m-y3k9fd,arch} An inline palette is written into the selected directory and application scope.
 * {#s-tc0137 <arch} The inline palette records the base command in its description.
 * {#s-tc0138 <arch} The inline palette uses 80% of the base RGB channels for the darker background and 120% for the lighter background.
 * {#s-tc0139 <m-p8j2s5} The inline palette calculates each foreground with `contrast` using that variant's background.
 * {#s-tc0140 <arch} The inline palette leaves the existing status assignments to variants intact.
 * {#s-q5cc6n <m-y4dt5c} `tuicolors set VAR VALUE` assigns a named value or a dot-separated field in the selected configuration.
-* {#s-t3wp9j <arch,m-y4dt5c} A variable assignment without `--dir` applies to directory pattern `*`.
-* {#s-c5gs7h <arch,m-y4dt5c} A variable assignment applies at directory scope unless `--app` supplies an application scope.
 * {#s-r6mg2t <m-y4dt5c} An assignment to `theme.VARIANT.colors.CHANNEL` changes that channel while preserving the theme's other fields and the configuration outside the selected scope.
 * {#s-bh4p2m <arch,m-y4dt5c} A variable assignment uses the existing atomic configuration write and Git ignore policy.
 * {#s-jx3z6n <arch,m-y4dt5c} An invalid variable assignment leaves the configuration file unchanged.
-* {#s-tc0145 <arch} `tuicolors color [--dir GLOB] [--app GLOB] [--state GLOB] COLOR` writes a background rule to the selected configuration, with omitted selectors defaulting to `*`.
+* {#s-q8r4k2 <m-y3k9fd,arch} A background color edit writes a rule for the selected directory, application, and status.
 * {#s-e2m5bk <arch} A valid `tuicolors color` edit can replace a selected rule whose unquoted hexadecimal value was parsed as a YAML comment.
 * {#s-w3v8cz <arch} A color edit that supplies an invalid color expression is rejected without changing the configuration file.
-* {#s-tc0146 <arch} `tuicolors statefile [--dir GLOB] [--app GLOB] PATH` assigns a state file to the matching directory and app.
+* {#s-n8d4h2 <m-y3k9fd,arch} A state-file assignment writes `state-file` under `status(*)` for the selected directory and application.
+* {#s-b5j6q2 <m-y3k9fd,arch} A `state-file` under `status(*)` selects the file used to determine the application status.
+* {#s-j7n4d9 <m-y3k9fd,arch} A state-file assignment rejects any status selector other than `*`.
 * {#s-t7x6kn <arch} A state-file assignment rejects absolute paths and paths to a `.tuicolors` configuration without changing the configuration file.
 * {#s-tc0155 <arch} Applying a preset writes all of its state colors in one update.
 

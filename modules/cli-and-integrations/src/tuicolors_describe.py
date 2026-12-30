@@ -4,18 +4,20 @@ from fnmatch import fnmatchcase
 from itertools import groupby
 import os
 from pathlib import Path
-import re
 
 import yaml
 
 from tuicolors_colors import COLOR_CHANNELS, TITLE, resolve, status_color_key
-from tuicolors_config import Config, normalize_rules, scope_selector, status_sequence
+from tuicolors_config import (
+    Config, normalize_rules, scope_selector, split_field_path, status_sequence,
+)
 from tuicolors_files import read_yaml
 from tuicolors_state import read_states, selected_state
 from tuicolors_themes import Rule, ThemeResolver, installed_themes, rules, theme_name
 
 
-SELECTOR = re.compile(r"((?:dir|directory|app|status)\([^)]*\))(?:\.|$)")
+COLOR_PAIRS = ("cursor", "selection")
+VISUAL_FIELDS = {"wallpaper", "shader", "title", *COLOR_PAIRS}
 
 
 def dump(value):
@@ -77,10 +79,17 @@ def compact(rows):
     return mapping if len(mapping) == len(rows) else rows
 
 
-def merge_properties(previous, current):
+def merge_properties(previous, current, nested=("colors", *COLOR_PAIRS)):
     result = {**previous, **current}
-    if "colors" in previous and "colors" in current:
-        result["colors"] = {**previous["colors"], **current["colors"]}
+    for key in nested:
+        if key not in previous or key not in current:
+            continue
+        if not isinstance(previous[key], dict) or not isinstance(current[key], dict):
+            return None
+        pair = merge_properties(previous[key], current[key], ("colors",) if key in COLOR_PAIRS else ())
+        if pair is None:
+            return None
+        result[key] = pair
     return result
 
 
@@ -97,9 +106,13 @@ def combined_body(entries):
                 variants = {**previous, **value}
                 for name in previous.keys() & value.keys():
                     if name != "description":
-                        variants[name] = merge_properties(previous[name], value[name])
-                body[palette_index] = {"theme": variants}
-                continue
+                        merged = merge_properties(previous[name], value[name])
+                        if merged is None:
+                            break
+                        variants[name] = merged
+                else:
+                    body[palette_index] = {"theme": variants}
+                    continue
             palette_index = len(body)
         elif key == "colorset" or key.startswith("theme.") or key.endswith((".bg", ".font")):
             palette_index = None
@@ -108,10 +121,17 @@ def combined_body(entries):
             previous = body[-1][key]
             if key.startswith("status("):
                 if isinstance(previous, dict) and isinstance(value, dict):
-                    body[-1] = {key: merge_properties(previous, value)}
+                    merged = merge_properties(previous, value)
+                    if merged is not None:
+                        body[-1] = {key: merged}
+                        continue
+            elif key in ("colors", *COLOR_PAIRS):
+                merged = merge_properties({key: previous}, {key: value})
+                if merged is not None:
+                    body[-1] = merged
                     continue
             else:
-                body[-1] = {key: {**previous, **value} if key == "colors" else value}
+                body[-1] = {key: value}
                 continue
         body.append({key: value})
     return body
@@ -135,20 +155,6 @@ def describe_stack(config):
             scope = {f"app({pattern})": {"dir(*)": scope}}
         settings.append(scope)
     return compact(settings)
-
-
-def query(field):
-    context = {}
-    while match := SELECTOR.match(field):
-        # A directory selector names a working directory here, so absolute
-        # paths are useful even though config directory patterns are relative.
-        kind, _, value = match[1][:-1].partition("(")
-        kind = "directory" if kind == "dir" else kind
-        if not value or kind in context:
-            raise ValueError(f"invalid describe selector {match[1]!r}")
-        context[kind] = value
-        field = field[match.end():]
-    return context, field
 
 
 def is_pattern(name):
@@ -184,6 +190,20 @@ def status_names(config, app, settings, sessions):
     return names
 
 
+def render_frames(config, frames):
+    items = []
+    for expression, duration in frames or ():
+        # A title-dependent expression stays inspectable without a TTY query.
+        color = expression
+        if expression is not None and not TITLE.search(expression):
+            color = resolve(expression, config.directory.name)
+        items.append(color)
+        if duration is not None:
+            milliseconds = duration * 1000
+            items.append(int(milliseconds) if milliseconds.is_integer() else milliseconds)
+    return items[0] if len(items) == 1 else items or None
+
+
 def colors_for(config, app, status, channels, *, pattern):
     # @implements s-tc0114
     # @tested-by #ut-z8pm3r
@@ -198,26 +218,17 @@ def colors_for(config, app, status, channels, *, pattern):
                     break
         else:
             frames = app.color(status, channel=channel) or app.color("completed", channel=channel)
-        items = []
-        for expression, duration in frames or ():
-            # A title-dependent expression remains useful without querying or
-            # changing the terminal used to run describe.
-            if expression is None:
-                color = None
-            elif TITLE.search(expression):
-                color = expression
-            else:
-                color = resolve(expression, config.directory.name)
-            items.append(color)
-            if duration is not None:
-                milliseconds = duration * 1000
-                items.append(int(milliseconds) if milliseconds.is_integer() else milliseconds)
-        colors[channel] = items[0] if len(items) == 1 else items or None
+        colors[channel] = render_frames(config, frames)
     return colors
 
 
 def fields_for(config, app, status, *, pattern, field):
+    # @implements s-g8v5dm
+    # @implements s-r3v5g8
+    # @tested-by #ut-gh3n5k
+    # #im-c7fa35b2
     settings = {"state-file": str(app.path)}
+    resolved_fields = {"colors", "state-file", *VISUAL_FIELDS}
     for key, rule in app.values.items():
         if key.startswith("theme."):
             branch = settings
@@ -225,7 +236,7 @@ def fields_for(config, app, status, *, pattern, field):
             for parent in parents:
                 branch = branch.setdefault(parent, {})
             branch[leaf] = rule.value
-        else:
+        elif key != "state-file":
             settings[key] = rule.value
     palette_name = None
     for _, rule in config.matching_rules(app.app):
@@ -239,13 +250,27 @@ def fields_for(config, app, status, *, pattern, field):
             continue
         if isinstance(rule.value, str):
             variant = settings.get("theme", {}).get(rule.value.removeprefix("$theme."), {})
-            settings.update({key: value for key, value in variant.items() if key != "colors"})
+            settings.update({key: value for key, value in variant.items()
+                             if key not in resolved_fields})
         elif not status_sequence(rule.value):
             for entry in rules(rule.value, rule.source, rule.value_node, rule.chain):
-                if entry.key != "colors":
+                if entry.key not in resolved_fields:
                     settings[entry.key] = entry.value
     if palette_name and "theme" in settings:
         settings["theme"] = {"name": palette_name, **settings["theme"]}
+
+    if not field or field.partition(".")[0] in VISUAL_FIELDS:
+        for key, value in app.visuals(status, exact_pattern=pattern).items():
+            group, _, member = key.partition(".")
+            if group in COLOR_PAIRS:
+                pair = settings.setdefault(group, {})
+                if member.startswith("colors."):
+                    channel = member.removeprefix("colors.")
+                    pair.setdefault("colors", {})[channel] = render_frames(config, value)
+                else:
+                    pair[member] = value
+            else:
+                settings[key] = value.source if key == "title" and value is not None else value
     if not field or field == "colors":
         settings["colors"] = colors_for(config, app, status, COLOR_CHANNELS, pattern=pattern)
     elif field.startswith("colors."):
@@ -292,7 +317,7 @@ def describe(directory, fields, active_app):
     # @implements s-tc0105
     # @implements s-tc0106
     # @implements s-tc0109
-    # @implements s-tc0111
+    # @implements s-q9p3dw
     # @implements s-tc0112
     # @implements s-tc0113
     # @implements s-tc0115
@@ -310,8 +335,8 @@ def describe(directory, fields, active_app):
     configs = {}
     values = {}
     for path in fields:
-        selectors, field = query(path)
-        target = (directory / Path(selectors.get("directory", ".")).expanduser()).resolve()
+        selectors, field = split_field_path(path, allow_absolute_directory=True)
+        target = (directory / Path(selectors.get("dir", ".")).expanduser()).resolve()
         if target not in configs:
             if not target.is_dir():
                 raise ValueError(f"directory does not exist: {target}")

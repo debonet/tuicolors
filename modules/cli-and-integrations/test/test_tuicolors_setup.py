@@ -30,16 +30,20 @@ class SetupUnitTests(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.home = Path(scratch.name)
 
-    # @proves s-p7t2wj
+    # @proves s-y6k3jb
     # {#ut-m8r4cj}
-    def test_app_inference_respects_an_explicit_app_and_preserves_zsh_fallback(self):
+    def test_app_inference_prefers_an_integration_then_the_parent_and_shell(self):
         with patch.dict(os.environ, {"CLAUDECODE": "1", "SHELL": "/bin/fish"},
                         clear=True), patch.object(tuicolors_cli, "process_app") as parent:
-            self.assertEqual(tuicolors_cli.current_app("bash"), "bash")
+            with patch.dict(os.environ, {"CODEX_SESSION_ID": "codex-session"}):
+                self.assertEqual(tuicolors_cli.current_app(), "codex")
             self.assertEqual(tuicolors_cli.current_app(), "claude")
+            self.assertEqual(tuicolors_cli.configuration_app("claude"), "claude")
             os.environ.pop("CLAUDECODE")
-            parent.return_value = "tcsh"
-            self.assertEqual(tuicolors_cli.current_app(), "tcsh")
+            for shell in ("tcsh", "sh", "dash", "nu", "pwsh", "xonsh"):
+                parent.return_value = shell
+                self.assertEqual(tuicolors_cli.current_app(), shell)
+                self.assertEqual(tuicolors_cli.configuration_app(shell), "*")
             parent.side_effect = OSError
             self.assertEqual(tuicolors_cli.current_app(), "fish")
             os.environ.pop("SHELL")
@@ -305,17 +309,24 @@ class SetupTests(unittest.TestCase):
         self.assertFalse((self.claude_home / "settings.json").exists())
         self.assertFalse((self.codex_home / "hooks.json").exists())
 
-    # @proves s-p7t2wj
+    # @proves s-p4f6kc
+    # @proves s-t8z4mc
     # {#it-k6br2k}
     def test_color_targets_current_agent_or_shell(self):
-        self.env["SHELL"] = "/usr/local/bin/fish"
-        self.cli("set", "color", "blue")
+        self.env["PATH"] = f"{self.env['PATH']}:/usr/bin:/bin"
+        result = subprocess.run(
+            ("/bin/sh", "-c", '"$@"; exit $? ', "shell", *CLI,
+             "set", "color", "blue"),
+            cwd=self.project, env=self.env, text=True, capture_output=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
         config = self.project / ".tuicolors"
-        self.assertIn("app(fish)", config.read_text())
+        self.assertIn("app(*)", config.read_text())
         self.env["CLAUDECODE"] = "1"
         self.cli("set", "color", "green")
         self.assertIn("app(claude)", config.read_text())
-        self.cli("set", "--app", "tcsh", "color", "red")
+        self.cli("set", "app(tcsh).colors.bg", "red")
         self.assertIn("app(tcsh)", config.read_text())
 
     # @proves s-h3f6wb

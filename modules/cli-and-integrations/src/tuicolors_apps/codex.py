@@ -78,17 +78,44 @@ def add_defaults(document):
     # @tested-by #ut-c3q8ah
     # #im-ce2144ac
     app_key = "app(codex)"
-    previous = document_entry(document, app_key, None)
-    rows = ordered_rows(previous if previous is not None else [])
-    default = {"status(blocked)": list(BLOCKED)}
-    defaults = migrate_blocked_defaults(rows, default)
-    if not any(status_sequence(row.get("status(blocked)")) for row in defaults):
-        defaults.insert(0, default)
-    if previous is not None:
-        return document if defaults == rows else set_document_entry(document, app_key, defaults)
+    directory_key = "dir(*)"
+
+    def update_scope(scope, rows):
+        original = ordered_rows(rows)
+        default = {"status(blocked)": list(BLOCKED)}
+        defaults = migrate_blocked_defaults(original, default)
+        if not any(status_sequence(row.get("status(blocked)")) for row in defaults):
+            defaults.insert(0, default)
+        return scope if defaults == original else set_document_entry(scope, app_key, defaults)
+
+    if (previous := document_entry(document, app_key, None)) is not None:
+        return update_scope(document, previous)
+
+    rows = ordered_rows(document)
+    directory_index = None
+    for index in reversed(range(len(rows))):
+        scope = rows[index].get(directory_key)
+        if scope is None:
+            continue
+        directory_index = index
+        if (previous := document_entry(scope, app_key, None)) is None:
+            continue
+        updated = update_scope(scope, previous)
+        return document if updated is scope else (
+            {**document, directory_key: updated} if isinstance(document, dict)
+            else [*rows[:index], {directory_key: updated}, *rows[index + 1:]]
+        )
+
+    default_app = update_scope({}, [])
+    if directory_index is None:
+        defaults = {directory_key: default_app}
+        return {**defaults, **document} if isinstance(document, dict) else [defaults, *rows]
+    existing = rows[directory_index][directory_key]
+    updated = {**default_app, **existing} if isinstance(existing, dict) else [default_app, *existing]
     if isinstance(document, dict):
-        return {app_key: defaults, **document}
-    return [{app_key: defaults}, *document]
+        return {**document, directory_key: updated}
+    rows[directory_index] = {directory_key: updated}
+    return rows
 
 
 def install_defaults():

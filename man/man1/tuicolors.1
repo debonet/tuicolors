@@ -37,8 +37,6 @@ Restart running monitors on their existing terminals using the current
 installation.
 .It Xo
 .Cm set
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar app
 .Cm color Ar color
 .Xc
 Build an inline palette with darker and lighter backgrounds and
@@ -49,8 +47,6 @@ accepts all the same forms as
 .Cm set color .
 .It Xo
 .Cm set
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar app
 .Cm color Cm bg Ns | Ns Cm font
 .Op Ar status
 .Ar color
@@ -60,8 +56,6 @@ With a status, set that status's color.
 With only a base color, apply the app's preset for that channel.
 .It Xo
 .Cm set
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar app
 .Ar status color
 .Xc
 Set the background for a built-in state, shell command state, or state glob.
@@ -69,24 +63,20 @@ For a custom state use
 .Cm set color bg Ar status color .
 .It Xo
 .Cm set
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar glob
 .Cm theme Ar name
 .Xc
-Apply a theme in the selected scope.
-With
-.Fl Fl app ,
-replace the selected app section.
-Otherwise, remove earlier includes in equivalent directory scopes.
+Apply a theme in the selected scope. Use a field such as
+.Ql app(codex).theme
+to replace the selected app section, or
+.Ql dir(.).theme
+to replace the current directory's theme.
 Append the new theme include.
 The value
 .Cm random
 chooses an installed theme and prints the name it saved.
 .It Xo
-.Cm pick theme
+.Cm pick Ar theme-field
 .Op Ar pattern
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar glob
 .Op Cm in Ar directory
 .Xc
 Browse the installed themes with the most recently used at the top.
@@ -95,37 +85,64 @@ Quote an optional case-sensitive shell glob to filter the list by name.
 Use the up and down arrows to move through the list and preview the lighter
 and darker color pairs.
 Press Enter to apply the selected theme or Escape to leave the settings in place.
-The directory and app selectors work the same way as for
-.Cm set theme .
+Use
+.Cm theme
+or a scoped theme field as with
+.Cm set .
 .It Xo
 .Cm set
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar glob
-.Ar var value
+.Ar field value
 .Xc
 Assign a named value or edit a dot-separated configuration field.
+Write scope selectors in directory, app, and status order, for example
+.Ql dir(*).app(codex).status(working).colors.bg .
 Values use YAML syntax.
 Quote hex colors and YAML collections in the shell.
 A theme field assignment preserves the other theme fields.
 .It Xo
+.Cm set
+.Ar state-path state
+.Xc
+Report a nonempty state string for one app session.
+Use a path of the form
+.Ql state.app(APP).session(ID) .
+An empty
+.Ql session()
+uses the parent process ID.
+A supplied ID identifies the exact session in the app's configured state file.
+.It Xo
+.Cm clear
+.Ar field-or-state-path
+.Xc
+Remove a local configuration field or a session's stored state.
+A configuration field uses the same scope selectors as
+.Cm set .
+Removing a field allows inherited values to apply.
+Use a
+.Ql state.app(APP).session(ID)
+path to remove a single session entry.
+.It Cm shader install Ar file Op Fl Fl replace
+Register a named GLSL shader extension from a nonempty
+.Pa .glsl
+file. Replacing an installed name requires
+.Fl Fl replace .
+.It Cm shader list
+List the installed shader names alphabetically.
+.It Cm shader uninstall Ar name
+Remove an installed shader. Status references to the name remain in their files.
+.It Xo
 .Cm color
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar glob
 .Op Fl Fl state Ar glob
 .Ar color
 .Xc
 Set a background rule.
-All three selectors default to
+Its state selector defaults to
 .Sq * .
 .It Xo
 .Cm statefile
-.Op Fl Fl dir Ar glob
-.Op Fl Fl app Ar glob
 .Ar path
 .Xc
-Assign a state file to the selected directory and app patterns.
-Both selectors default to
-.Sq * .
+Assign the state file used for the current edit scope.
 The path is relative to the app's working directory.
 .It Xo
 .Cm state
@@ -198,10 +215,11 @@ The omitted value is
 .Cm true .
 .El
 .Sh EDIT TARGETS
-Configuration edits use the current directory unless the command ends in
+Configuration and session paths use the current directory unless followed by
 .Cm in Ar directory .
 This form is available for
 .Cm set ,
+.Cm clear ,
 .Cm pick theme ,
 .Cm color ,
 .Cm statefile ,
@@ -209,33 +227,26 @@ This form is available for
 and
 .Cm allow-in-git .
 .Pp
-.Fl Fl dir
-matches relative to the configuration file being edited.
-It defaults to
-.Sq * ,
-which includes descendants.
+The
+.Ic dir(pattern)
+selector matches paths relative to the configuration file.
+Omitted directory and status selectors use
+.Sq * .
 Use
-.Sq \&.
-for the selected directory only.
-On commands that accept them,
-.Fl Fl app
-and
-.Fl Fl dir
-may appear anywhere before
-.Fl Fl .
-Color edits through
-.Cm set
-default to the detected app or shell, with zsh as the fallback.
-Theme selection and variable assignments
-without
-.Fl Fl app
-apply at directory scope.
+.Ql dir(.)
+for the selected directory only. An omitted app selector uses the calling
+application, or
+.Sq *
+when called from a shell. An unscoped theme selection applies to the directory.
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES
 .Bd -literal -offset indent
-tuicolors set --app codex colors blue
-tuicolors set --app codex color bg blue
+tuicolors set 'app(codex).colors' '$theme.lighter'
+tuicolors clear 'app(codex).cursor.colors'
+tuicolors set "state.app(codex).session($CODEX_SESSION_ID)" blocked
+tuicolors clear "state.app(codex).session($CODEX_SESSION_ID)"
+tuicolors set 'dir(.).app(codex).status(working).colors.bg' blue
 tuicolors set theme.lighter.colors.bg '#123456'
 tuicolors color --state 'working-telnet' green
 tuicolors set theme random in ~/

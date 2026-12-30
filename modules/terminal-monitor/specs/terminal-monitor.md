@@ -32,6 +32,27 @@ Statement ids: complete
 * {#s-tc0012 <m-n2h9f4} The monitor leaves terminal colors alone when no configuration applies.
 * {#s-tc0053 <arch} Background and foreground sequence frames use independent timing.
 
+## Status visuals
+
+* {#s-tm2m8e <m-h6m4vs,arch} Cursor shape, cursor color, title, wallpaper, and shader follow the effective settings of the monitor's applied status, including the existing working delay.
+* {#s-tm2m8f <m-h6m4vs,arch} A configuration reload updates the visual settings of the active status.
+* {#s-tm2m8g <m-h6m4vs,arch} Cursor color follows the same frame timing and first-frame hold on user input as the other animated colors.
+* {#s-tm2m8h <m-h6m4vs,arch} Changing or pausing the cursor color sequence leaves native cursor blinking under the control of the cursor shape setting.
+* {#s-rq73cv <m-n8c4yp,arch} The monitor sends `cursor.colors.bg` frames to the adapter's optional `set_cursor_color(fd, color)` operation.
+* {#s-mb82nf <m-n8c4yp,arch} The monitor sends `cursor.colors.font` frames to the adapter's optional `set_cursor_font(fd, color)` operation.
+* {#s-ff63zd <m-n8c4yp,arch} Each cursor color channel animates on its own timeline when the adapter provides its operation.
+* {#s-jt95ek <m-n8c4yp,arch} When an applied cursor color channel clears, the monitor passes `None` only to the corresponding adapter operation to restore its default.
+* {#s-yj97pf <m-p9q6jf,arch} The monitor sends `selection.colors.bg` frames to the adapter's optional `set_selection_background(fd, color)` operation.
+* {#s-tk24dz <m-p9q6jf,arch} The monitor sends `selection.colors.font` frames to the adapter's optional `set_selection_foreground(fd, color)` operation.
+* {#s-hm56qw <m-p9q6jf,arch} Each selection color channel animates on its own timeline when the adapter provides its operation.
+* {#s-wm39gt <m-p9q6jf,arch} When an applied selection color channel clears, including during monitor restart, the monitor passes `None` only to the corresponding adapter operation to restore its default.
+* {#s-tm2m8j <m-h6m4vs,arch} When a supported cursor, wallpaper, or shader setting ceases to apply after the monitor set it, the monitor asks the adapter to restore its default for that setting.
+* {#s-tm2m8k <m-h6m4vs,arch} When the active configuration supplies a wallpaper or shader that the adapter cannot apply, the monitor logs that unavailable effect once per consecutive selection and continues applying the available visual settings.
+* {#s-tm2m8l <m-h6m4vs} A status title substitution takes the current unmodified terminal title as input whenever the monitor has that title available.
+* {#s-tm2m8n <m-h6m4vs,arch} The monitor recalculates the displayed title when the underlying title changes while a title rule applies.
+* {#s-tm2m8p <m-h6m4vs,arch} A title request identifies the last override the monitor successfully set so the adapter can preserve independently supplied overrides.
+* {#s-tm2m8q <m-h6m4vs,arch} When a title rule ceases to apply, the monitor requests removal of its own title override if it has one.
+
 ## Configuration reloads
 
 * {#s-tc0101 <arch} The monitor reloads changes to referenced themes, including nested themes.
@@ -48,5 +69,6 @@ Statement ids: complete
 * {#s-tc0135 <arch} Restart preserves the terminal, working directory, and context of each replaced monitor.
 * {#s-r9zc5f <arch,m-m7nj2b} Restart selects the adapter associated with each running monitor.
 * {#s-w6vg8m <arch,m-m7nj2b} Restart treats a running v3 monitor with no recorded adapter identity as a Ghostty monitor.
+* {#s-p3qx7m <arch,m-h6m4vs} When restart stops a monitor, that monitor releases its own title override and restores any cursor, wallpaper, or shader setting it managed before relinquishing the terminal lock.
 
 * {#s-tc0170 <m-u3h7a5} Status rules such as `status(working-telnet)` apply to zsh commands even when there is no integration for the foreground app.

@@ -1,8 +1,11 @@
 - include: default
-- status(completed): $theme.darker
-- status(working): $theme.lighter
-- status(error):
-    colors:
-      bg: 0.8 * red
-- state-file: .tuicolors-state
+- dir(*):
+    app(*):
+      status(completed): $theme.darker
+      status(working): $theme.lighter
+      status(error):
+        colors:
+          bg: 0.8 * red
+      status(*):
+        state-file: .tuicolors-state
 - allow-in-git: false

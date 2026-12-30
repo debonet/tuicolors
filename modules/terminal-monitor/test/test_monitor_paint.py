@@ -29,10 +29,24 @@ class Step:
     revision: int = 0
     input: bool = False
     output: int = 0
+    raw_title: str | None = None
+    accept_title: bool = True
+    title_error: str | None = None
+    visual_errors: tuple = ()
+
+
+@dataclass(frozen=True)
+class TitlePrefix:
+    prefix: str
+
+    def apply(self, title):
+        return self.prefix + title
 
 
 class TerminalPaintTests(unittest.TestCase):
-    def timeline(self, steps, palettes, *, application=None, separate_repaint=True):
+    def timeline(self, steps, palettes, *, application=None,
+                 separate_repaint=True, visuals=None, supports=(),
+                 restart_at=None):
         directory = ROOT / "tmp"
         context = directory / "terminal.context"
         source = directory / ".tuicolors"
@@ -51,12 +65,14 @@ class TerminalPaintTests(unittest.TestCase):
             palette = palettes[current.revision]
             if isinstance(palette, Exception):
                 raise palette
+            status_visuals = (visuals or {}).get(current.revision, {})
 
             def for_app(app):
                 if application is not None:
                     self.assertEqual(app, application)
                 return SimpleNamespace(
-                    color=lambda status, *, channel: palette.get(status, {}).get(channel)
+                    color=lambda status, *, channel: palette.get(status, {}).get(channel),
+                    visuals=lambda status: status_visuals.get(status, {}),
                 )
 
             return SimpleNamespace(
@@ -80,6 +96,44 @@ class TerminalPaintTests(unittest.TestCase):
             set_background=lambda fd, color: writes.append((current.time, "bg", color)),
             set_foreground=lambda fd, color: writes.append((current.time, "font", color)),
         )
+
+        def effect(field):
+            def paint(fd, value):
+                error = dict(current.visual_errors).get((field, value))
+                if error is not None:
+                    raise error
+                writes.append((current.time, field, value))
+            return paint
+
+        def set_title(fd, value, previous):
+            writes.append((current.time, "title", (value, previous)))
+            if current.title_error:
+                raise RuntimeError(current.title_error)
+            return current.accept_title
+
+        handlers = {}
+
+        def signal_handler(signum, callback):
+            previous = handlers.get(signum, monitor.signal.SIG_DFL)
+            handlers[signum] = callback
+            return previous
+
+        def sleep(delay):
+            handler = handlers.get(monitor.signal.SIGTERM)
+            if current.time == restart_at and callable(handler):
+                handler(monitor.signal.SIGTERM, None)
+
+        color_setters = {
+            "cursor.colors.bg": "set_cursor_color",
+            "cursor.colors.font": "set_cursor_font",
+            "selection.colors.bg": "set_selection_background",
+            "selection.colors.font": "set_selection_foreground",
+        }
+        for field in supports:
+            setter = color_setters.get(field, f"set_{field.replace('.', '_')}")
+            setattr(terminal, setter, set_title if field == "title" else effect(field))
+        if "title" in supports:
+            terminal.get_title = lambda fd: current.raw_title
         if separate_repaint:
             terminal.start_repaint = lambda fd, lock: writes.append((current.time, "repaint", None))
         watch = SimpleNamespace(
@@ -98,9 +152,23 @@ class TerminalPaintTests(unittest.TestCase):
                 SimpleNamespace(st_mtime_ns=current.output)
             )))
             stack.enter_context(patch.object(monitor.time, "monotonic", side_effect=lambda: current.time))
-            stack.enter_context(patch.object(monitor.time, "sleep"))
-            monitor.paint_terminal(9, 10, directory, context, terminal,
-                                   SimpleNamespace(poll=poll), watch)
+            stack.enter_context(patch.object(monitor.time, "sleep", side_effect=sleep))
+            if restart_at is None:
+                monitor.paint_terminal(9, 10, directory, context, terminal,
+                                       SimpleNamespace(poll=poll), watch)
+            else:
+                stack.enter_context(patch.object(
+                    monitor.signal, "signal", side_effect=signal_handler,
+                ))
+                stack.enter_context(patch.object(
+                    monitor.select, "poll",
+                    return_value=SimpleNamespace(poll=poll, register=Mock()),
+                ))
+                stack.enter_context(patch.object(monitor.os, "isatty", return_value=True))
+                stack.enter_context(patch.object(monitor.os, "close", side_effect=lambda fd: (
+                    writes.append(("closed", fd))
+                )))
+                self.assertEqual(monitor.run_monitor(9, 10, directory, context, terminal), 0)
         return writes, observed_apps, errors
 
     # @proves s-tc0002
@@ -225,3 +293,268 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(observed, [None, "editor", None, "editor", None])
         self.assertEqual(errors, ["invalid nested theme"])
+
+    # @proves s-tm2m8e
+    # @proves s-tm2m8f
+    # @proves s-tm2m8j
+    # {#ut-5rg7yc}
+    def test_visuals_follow_delayed_status_reload_and_restore_defaults(self):
+        visuals = {
+            0: {"working": {"cursor.shape": "blinking underline",
+                            "cursor.colors.bg": [("red", None)],
+                            "wallpaper": "/first.png", "shader": "grain"}},
+            1: {"working": {"cursor.shape": "bar", "wallpaper": "/second.png",
+                            "cursor.colors.bg": None}},
+        }
+        writes, _, _ = self.timeline(
+            [Step(0), Step(0.01, "working"), Step(0.20, "working"),
+             Step(0.211, "working"), Step(0.30, "working", revision=1),
+             Step(0.40, "error", revision=1), Step(0.50, "error", revision=1)],
+            {0: {}, 1: {}}, visuals=visuals,
+            supports=("cursor.shape", "cursor.colors.bg", "wallpaper", "shader"),
+        )
+        self.assertCountEqual(writes, [
+            (0.211, "cursor.shape", "blinking underline"),
+            (0.211, "cursor.colors.bg", "#ff0000"),
+            (0.211, "wallpaper", "/first.png"),
+            (0.211, "shader", "grain"),
+            (0.30, "cursor.shape", "bar"),
+            (0.30, "wallpaper", "/second.png"),
+            (0.30, "cursor.colors.bg", None),
+            (0.30, "shader", None),
+            (0.40, "cursor.shape", None),
+            (0.40, "wallpaper", None),
+        ])
+
+    # @proves s-tm2m8g
+    # @proves s-tm2m8h
+    # {#ut-r8x6yz}
+    def test_cursor_color_pauses_on_input_without_changing_the_native_shape(self):
+        visuals = {0: {"blocked": {
+            "cursor.shape": "blinking block",
+            "cursor.colors.bg": [("red", 0.10), ("blue", 0.10)],
+        }}}
+        writes, _, _ = self.timeline(
+            [Step(0, "blocked"), Step(0.11, "blocked", output=1),
+             Step(0.15, "blocked", input=True), Step(0.26, "blocked"),
+             Step(0.32, "completed")],
+            {0: {}}, visuals=visuals,
+            supports=("cursor.shape", "cursor.colors.bg"),
+        )
+        self.assertEqual([w for w in writes if w[1] == "cursor.shape"], [
+            (0, "cursor.shape", "blinking block"),
+            (0.32, "cursor.shape", None),
+        ])
+        self.assertEqual([w for w in writes if w[1] == "cursor.colors.bg"], [
+            (0, "cursor.colors.bg", "#ff0000"),
+            (0.11, "cursor.colors.bg", "#0000ff"),
+            (0.15, "cursor.colors.bg", "#ff0000"),
+            (0.32, "cursor.colors.bg", None),
+        ])
+
+    # @proves s-rq73cv
+    # @proves s-mb82nf
+    # @proves s-ff63zd
+    # @proves s-jt95ek
+    # @proves s-yj97pf
+    # @proves s-tk24dz
+    # @proves s-hm56qw
+    # @proves s-wm39gt
+    # {#ut-c4b6nm}
+    def test_cursor_and_selection_channels_animate_and_restore_independently(self):
+        visuals = {0: {
+            "blocked": {
+                "cursor.colors.bg": [("red", 0.125), ("blue", 0.125)],
+                "cursor.colors.font": [("white", 0.25), ("black", 0.25)],
+                "selection.colors.bg": [("blue", 0.375), ("black", 0.375)],
+                "selection.colors.font": [("white", 0.5), ("red", 0.5)],
+            },
+            "completed": {"selection.colors.font": [("red", None)]},
+        }}
+        steps = [Step(now, "blocked") for now in (0, 0.125, 0.25, 0.375, 0.5)]
+        steps.append(Step(0.55))
+        writes, _, errors = self.timeline(
+            steps, {0: {}}, visuals=visuals, restart_at=0.55,
+            supports=tuple(visuals[0]["blocked"]),
+        )
+        expected = {
+            "cursor.colors.bg": [(0, "#ff0000"), (0.125, "#0000ff"),
+                                  (0.25, "#ff0000"), (0.375, "#0000ff"),
+                                  (0.5, "#ff0000"), (0.55, None)],
+            "cursor.colors.font": [(0, "#ffffff"), (0.25, "#000000"),
+                                    (0.5, "#ffffff"), (0.55, None)],
+            "selection.colors.bg": [(0, "#0000ff"), (0.375, "#000000"),
+                                     (0.55, None)],
+            "selection.colors.font": [(0, "#ffffff"), (0.5, "#ff0000"),
+                                       (0.55, "#ff0000"), (0.55, None)],
+        }
+        self.assertEqual(writes[-2:], [("closed", 9), ("closed", 10)])
+        for channel, values in expected.items():
+            observed = [(now, value) for now, field, value in writes[:-2]
+                        if field == channel]
+            self.assertEqual(observed, values, channel)
+        self.assertEqual(errors, [])
+
+    # @proves s-rq73cv
+    # @proves s-mb82nf
+    # @proves s-yj97pf
+    # @proves s-tk24dz
+    # {#ut-s6n2hp}
+    def test_optional_color_channels_do_not_write_through_other_setters(self):
+        visuals = {0: {"blocked": {
+            "cursor.colors.bg": [("red", None)],
+            "cursor.colors.font": [("white", None)],
+            "selection.colors.bg": [("blue", None)],
+            "selection.colors.font": [("black", None)],
+        }}}
+        for channel, color in (("cursor.colors.bg", "#ff0000"),
+                               ("selection.colors.font", "#000000")):
+            with self.subTest(channel=channel):
+                writes, _, errors = self.timeline(
+                    [Step(0, "blocked"), Step(0.1)], {0: {}}, visuals=visuals,
+                    supports=(channel,),
+                )
+                self.assertEqual(writes, [(0, channel, color),
+                                          (0.1, channel, None)])
+                self.assertEqual(errors, [])
+
+    # @proves s-tm2m8k
+    # {#ut-v7c4kl}
+    def test_unavailable_effects_are_reported_once_per_consecutive_selection(self):
+        visuals = {0: {"blocked": {
+            "cursor.shape": "bar", "wallpaper": "/first.png", "shader": "grain",
+        }}}
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked"), Step(0.1, "blocked"), Step(0.2, "completed"),
+             Step(0.3, "blocked"), Step(0.4, "blocked")],
+            {0: {}}, visuals=visuals, supports=("cursor.shape",),
+        )
+        self.assertEqual(writes, [
+            (0, "cursor.shape", "bar"), (0.2, "cursor.shape", None),
+            (0.3, "cursor.shape", "bar"),
+        ])
+        self.assertEqual(len(errors), 4)
+        self.assertEqual(sum("wallpaper" in message for message in errors), 2)
+        self.assertEqual(sum("shader" in message for message in errors), 2)
+
+    # @proves s-tm2m8l
+    # @proves s-tm2m8n
+    # @proves s-tm2m8p
+    # @proves s-tm2m8q
+    # {#ut-k7r5ht}
+    def test_titles_use_the_original_and_restore_only_owned_overrides(self):
+        visuals = {0: {"blocked": {"title": TitlePrefix("[blocked] ")},
+                       "error": {"title": TitlePrefix("[error] ")},
+                       "completed": {"title": None}}}
+        writes, _, _ = self.timeline(
+            [Step(0, "blocked"), Step(2, "blocked", raw_title="shell"),
+             Step(4, "blocked", raw_title="editor"),
+             Step(6, "blocked", raw_title="editor"),
+             Step(6.1, "error", raw_title="editor", accept_title=False),
+             Step(6.2, "completed"), Step(6.3, "completed"),
+             Step(6.4, "blocked", raw_title="shell", accept_title=False),
+             Step(6.5, "completed")],
+            {0: {}}, visuals=visuals, supports=("title",),
+        )
+        self.assertEqual(writes, [
+            (2, "title", ("[blocked] shell", None)),
+            (4, "title", ("[blocked] editor", "[blocked] shell")),
+            (6.1, "title", ("[error] editor", "[blocked] editor")),
+            (6.2, "title", (None, "[blocked] editor")),
+            (6.4, "title", ("[blocked] shell", None)),
+        ])
+
+    # @proves s-p3qx7m
+    # {#ut-p4t9sm}
+    def test_restart_restores_owned_visuals_before_closing_the_terminal_lock(self):
+        visuals = {0: {"blocked": {
+            "cursor.shape": "blinking block",
+            "cursor.colors.bg": [("red", None)],
+            "wallpaper": "/old.png", "title": TitlePrefix("[blocked] "),
+        }}}
+        writes, _, _ = self.timeline(
+            [Step(0, "blocked", raw_title="shell"), Step(0.1, "blocked")],
+            {0: {}}, visuals=visuals, restart_at=0,
+            supports=("cursor.shape", "cursor.colors.bg", "wallpaper", "shader", "title"),
+        )
+        self.assertEqual(writes[-2:], [("closed", 9), ("closed", 10)])
+        self.assertCountEqual(writes[:-2], [
+            (0, "cursor.shape", "blinking block"), (0, "cursor.shape", None),
+            (0, "cursor.colors.bg", "#ff0000"), (0, "cursor.colors.bg", None),
+            (0, "wallpaper", "/old.png"), (0, "wallpaper", None),
+            (0, "title", ("[blocked] shell", None)),
+            (0, "title", (None, "[blocked] shell")),
+        ])
+
+    # @proves s-tm2m8n
+    # @proves s-tm2m8p
+    # @proves s-tm2m8q
+    # {#ut-w9c6vs}
+    def test_title_failures_retry_without_repeating_the_same_diagnostic(self):
+        visuals = {0: {"blocked": {"title": TitlePrefix("[blocked] ")}}}
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked", raw_title="shell", title_error="permission denied"),
+             Step(2, "blocked", raw_title="shell", title_error="permission denied"),
+             Step(4, "blocked", raw_title="shell", title_error="timed out"),
+             Step(6, "blocked", raw_title="shell"),
+             Step(8, "blocked", raw_title="editor", title_error="permission denied"),
+             Step(10, "blocked", raw_title="editor"), Step(12, "completed")],
+            {0: {}}, visuals=visuals, supports=("title",),
+        )
+        self.assertEqual(errors, [
+            "could not update title: permission denied",
+            "could not update title: timed out",
+            "could not update title: permission denied",
+        ])
+        self.assertEqual(writes[-2:], [
+            (10, "title", ("[blocked] editor", "[blocked] shell")),
+            (12, "title", (None, "[blocked] editor")),
+        ])
+
+    # @proves s-tm2m8e
+    # @proves s-tm2m8j
+    # {#ut-j8k6pf}
+    def test_error_in_one_effect_preserves_other_effects_and_retries_a_busy_tty(self):
+        visuals = {0: {
+            "blocked": {"cursor.shape": "bar"},
+            "error": {"cursor.shape": "underline", "shader": "grain"},
+        }}
+        busy = ((("cursor.shape", "bar"), BlockingIOError()),)
+        broken = ((("shader", "grain"), RuntimeError("bad shader")),)
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked", visual_errors=busy),
+             Step(0.05, "blocked"),
+             Step(0.1, "error", visual_errors=broken),
+             Step(0.15, "completed")],
+            {0: {}}, visuals=visuals, supports=("cursor.shape", "shader"),
+        )
+        self.assertEqual(writes, [
+            (0.05, "cursor.shape", "bar"),
+            (0.1, "cursor.shape", "underline"),
+            (0.15, "cursor.shape", None),
+        ])
+        self.assertEqual(errors, ["could not update shader: bad shader"])
+
+    # @proves s-p3qx7m
+    # {#ut-c4sz7a}
+    def test_restart_attempts_remaining_restores_when_the_tty_is_busy(self):
+        visuals = {0: {"blocked": {
+            "cursor.shape": "bar", "cursor.colors.bg": [("red", None)],
+            "title": TitlePrefix("[blocked] "),
+        }}}
+        errors = (
+            (("cursor.shape", None), BlockingIOError("TTY busy")),
+            (("cursor.colors.bg", None), BlockingIOError("TTY busy")),
+        )
+        writes, _, messages = self.timeline(
+            [Step(0, "blocked", raw_title="shell", visual_errors=errors)],
+            {0: {}}, visuals=visuals, restart_at=0,
+            supports=("cursor.shape", "cursor.colors.bg", "title"),
+        )
+        self.assertEqual(writes[-3:], [
+            (0, "title", (None, "[blocked] shell")), ("closed", 9), ("closed", 10),
+        ])
+        self.assertEqual(messages, [
+            "could not restore cursor.colors.bg: TTY busy",
+            "could not update cursor.shape: TTY busy",
+        ])

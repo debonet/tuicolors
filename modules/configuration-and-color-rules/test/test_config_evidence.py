@@ -15,12 +15,15 @@ from tuicolors_bootstrap import add_module_paths
 
 add_module_paths()
 
+import tuicolors_config as configuration
 from tuicolors_colors import resolve
 from tuicolors_config import (
     Config, config_sources, normalize_rules, scope_selector, set_colors,
     set_options, set_palette, set_theme, set_variable, update_config,
 )
 from tuicolors_files import ignore_project_config, ignore_project_state, read_yaml
+from tuicolors_themes import Rule
+from tuicolors_visuals import TitleSubstitution, shader_name, visual_fields
 
 
 class ConfigurationEvidenceTests(unittest.TestCase):
@@ -59,6 +62,300 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     def app(self, name="editor", directory=None):
         return Config(directory or self.project).for_app(name)
+
+    # @proves s-k4p7c2
+    # @proves s-v6b2n5
+    # @proves s-a9q5f2
+    # {#ut-j5dy8q}
+    def test_scoped_field_parser_preserves_globs_and_enforces_order(self):
+        split = configuration.split_field_path
+        self.assertEqual(split("dir(.config/project*).app(ed*).status(active).colors.bg"), (
+            {"dir": ".config/project*", "app": "ed*", "status": "active"},
+            "colors.bg",
+        ))
+        self.assertEqual(split("app(ed*).status(active)"), (
+            {"app": "ed*", "status": "active"}, "",
+        ))
+        self.assertEqual(split("theme.lighter.colors.bg"), ({}, "theme.lighter.colors.bg"))
+        self.assertEqual(split("dir(/tmp/project).colors", allow_absolute_directory=True), (
+            {"dir": "/tmp/project"}, "colors",
+        ))
+        for invalid in ("app(editor).dir(*).colors", "status(foo).app(editor).colors",
+                        "app(ed).app(other).colors", "dir().colors", "dir(*)..colors",
+                        "dir(*).", "app(editor.colors", "colors.app(editor)",
+                        "dir(/tmp/project).colors"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                split(invalid)
+
+    # @proves s-e4r7k2
+    # @proves s-d3j8q5
+    # @proves s-a6x8m3
+    # @proves s-h8g4t5
+    # @proves s-t4b6w8
+    # {#it-y4qr7m}
+    def test_scoped_writes_reuse_equivalent_paths_and_keep_prior_fields(self):
+        self.write(self.local, {
+            "theme": {"lighter": {"colors": {"bg": "teal", "font": "white"}}},
+            "app(editor)": {"status(working)": {"cursor": {"shape": "bar"}}},
+        })
+        write = configuration.set_scoped_variable
+        write(self.project, "*", "editor", "working", "colors", "$theme.lighter")
+        saved = read_yaml(self.local, allow_sequence=True)
+        self.assertNotIn("app(editor)", saved)
+        status = saved["dir(*)"]["app(editor)"]["status(working)"]
+        self.assertEqual(status["colors"], "$theme.lighter")
+        self.assertEqual(status["cursor"], {"shape": "bar"})
+        write(self.project, "*", "editor", "*", "accent", "blue")
+        write(self.project, "*", "editor", "working", "colors.bg", "$accent")
+        app = self.app()
+        self.assertEqual(app.color("working"), [("blue", None)])
+        self.assertEqual(app.color("working", channel="font"), [("white", None)])
+        self.assertEqual(app.visuals("working"), {"cursor.shape": "bar"})
+
+    # @proves s-a6x8m3
+    # {#ut-z5gn3r}
+    def test_canonicalizing_touched_rules_preserves_interleaved_precedence(self):
+        source = [
+            {"app(editor)": {"dir(*)": {"colors": {"bg": "red"}}}},
+            {"app(*)": {"status(working)": {"colors": {"bg": "blue"}}}},
+            {"dir(*)": {"app(editor)": {"status(working)": {"colors": {"font": "pink"}}}}},
+            {"app(editor)": {"dir(child)": {"colors": {"font": "white"}}}},
+        ]
+        self.write(self.local, source)
+        before = [self.app(directory=path).color("working", channel=channel)
+                  for path in (self.project, self.child) for channel in ("bg", "font")]
+        canonical = configuration.canonical_edit_scopes(source, "*")
+        self.assertEqual(canonical[-1], source[-1])
+        self.assertEqual([next(iter(row)) for row in canonical[0]["dir(*)"]],
+                         ["app(editor)", "app(*)", "app(editor)"])
+        self.write(self.local, canonical)
+        after = [self.app(directory=path).color("working", channel=channel)
+                 for path in (self.project, self.child) for channel in ("bg", "font")]
+        self.assertEqual(after, before)
+
+    # @proves s-3hwq9j
+    # @proves s-8a7c4t
+    # @proves s-q3gn6r
+    # @proves s-7t3nkq
+    # @proves s-6crx8k
+    # @proves s-u8qw6b
+    # @proves s-hj7w4d
+    # @proves s-k5uf2c
+    # @proves s-x8bp6t
+    # {#it-q2t9w5}
+    def test_status_visuals_cascade_independently_with_family_and_resets(self):
+        self.write(self.home_config, {
+            "status(working)": {"wallpaper": "images/working.png"},
+            "status(completed)": {"shader": "7-mono_tint"},
+        })
+        self.write(self.local, {"app(zsh)": [
+            {"status(working*)": {"cursor": {"shape": "blinking   underline"}}},
+            {"status(working-compile)": {"cursor": {"shape": None}}},
+            {"status(error)": {"wallpaper": "~/images/failed.png"}},
+            {"status(idle)": {"cursor": None, "shader": None}},
+        ]})
+        app = self.app("zsh", self.child)
+        self.assertEqual(app.visuals("working-test"), {
+            "cursor.shape": "blinking underline",
+            "wallpaper": str(self.home / "images/working.png"),
+            "shader": "7-mono_tint",
+        })
+        self.assertIsNone(app.visuals("working-compile")["cursor.shape"])
+        self.assertEqual(app.visuals("error-build")["wallpaper"],
+                         str(self.home / "images/failed.png"))
+        self.assertEqual(app.visuals("working*", exact_pattern=True), {
+            "cursor.shape": "blinking underline",
+        })
+        self.assertEqual(app.visuals("working-compile", exact_pattern=True), {
+            "cursor.shape": None,
+        })
+        self.assertEqual(app.visuals("idle"), {
+            "cursor.shape": None, "cursor.colors.bg": None,
+            "cursor.colors.font": None, "shader": None,
+        })
+        self.assertEqual(self.app().visuals("other"), {"shader": "7-mono_tint"})
+
+    # @proves s-u8qw6b
+    # @proves s-hj7w4d
+    # @proves s-7t3nkq
+    # @proves s-6crx8k
+    # @proves s-k5uf2c
+    # @proves s-q7bn5r
+    # @proves s-h9yc4k
+    # {#ut-w8p3h9}
+    def test_visual_selection_checks_the_status_its_family_then_completed(self):
+        self.write(self.local, {
+            "status(completed)": {"shader": "glow", "wallpaper": "assets/day.png",
+                                  "colors": {"bg": "red"}},
+            "status(working)": "$theme.work",
+            "theme": {"work": {"cursor": {"shape": "bar", "colors": {"bg": "blue"}}}},
+            "status(working-build)": {"shader": None},
+        })
+        self.write(self.child / ".tuicolors", {"theme": {"work": {
+            "cursor": {"colors": {"bg": ["$status(completed).colors.bg", 400, "white"]}},
+        }}})
+        app = self.app("zsh", self.child)
+        working = {"cursor.shape": "bar", "wallpaper": str(self.project / "assets/day.png"),
+                   "cursor.colors.bg": [("red", 0.4), ("white", 0.5)]}
+        self.assertEqual(app.visuals("working-test"), {
+            **working, "shader": "glow",
+        })
+        self.assertEqual(app.visuals("working-build"), {
+            **working, "shader": None,
+        })
+        self.assertEqual(app.visuals("working-build", exact_pattern=True), {
+            "shader": None,
+        })
+
+    # @proves s-c7hf2z
+    # @proves s-n4ga8p
+    # @proves s-t6qp3h
+    # @proves s-z3dr9v
+    # @proves s-q7bn5r
+    # @proves s-r6av8x
+    # {#ut-r4c9kh}
+    def test_visual_color_aliases_use_the_final_theme_and_preserve_other_fields(self):
+        self.write(self.home_config, {
+            "theme": {"lighter": {"colors": {"bg": "teal", "font": "white"}}},
+            "status(working)": [
+                {"colors": {"bg": "red", "font": "yellow"}},
+                {"cursor": {"shape": "bar"}},
+                {"cursor": "$theme.lighter"},
+                {"selection": "$theme.lighter"},
+                {"cursor": {"colors": {"bg": ["blue", 300, "green"]}}},
+            ],
+        })
+        self.write(self.local, {"theme": {"lighter": {"colors": {"font": "pink"}}}})
+        app = self.app()
+        self.assertEqual(app.visuals("working"), {
+            "cursor.shape": "bar",
+            "cursor.colors.bg": [("blue", 0.3), ("green", 0.5)],
+            "cursor.colors.font": [("pink", None)],
+            "selection.colors.bg": [("teal", None)],
+            "selection.colors.font": [("pink", None)],
+        })
+        self.assertEqual(app.color("working"), [("red", None)])
+        self.assertEqual(app.color("working", channel="font"), [("yellow", None)])
+
+    # @proves s-8a7c4t
+    # {#ut-n9c4v8}
+    def test_shader_name_accepts_only_lowercase_extension_identifiers(self):
+        self.assertEqual(shader_name("7-mono_tint"), "7-mono_tint")
+        for name in ("../untrusted", "Uppercase", "-relative", "", False):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                shader_name(name)
+
+    # @proves s-4d6vqw
+    # @proves s-v9k3fy
+    # @proves s-c4x9jy
+    # {#ut-t4d7k2}
+    def test_title_substitution_applies_to_each_supplied_original(self):
+        title = r"s#(job)/#\1 & \& \##g"
+        working = TitleSubstitution.parse(title)
+        self.assertEqual(working.source, title)
+        self.assertEqual(working.apply("job/job/"), "job job/ & #job job/ & #")
+        self.assertEqual(working.apply("pending"), "pending")
+        self.assertEqual(TitleSubstitution.parse("s/job/task/").apply("job job"),
+                         "task job")
+        self.assertEqual(working, TitleSubstitution.parse(title))
+
+    # @proves s-w8k3yn
+    # @proves s-h9yc4k
+    # @proves s-q7bn5r
+    # {#it-c9r4x6}
+    def test_whole_variant_inherits_visuals_and_resolves_cursor_color_late(self):
+        self.write(self.themes / "profile.yml", {"theme": {"work": {
+            "wallpaper": "assets/work.png",
+            "cursor": {"shape": "bar", "colors": {"bg": "green"}},
+        }}})
+        self.write(self.local, [
+            {"status(working)": "$theme.work"},
+            {"include": "profile"},
+            {"status(completed)": {"colors": {"bg": "blue", "font": "white"}}},
+        ])
+        self.write(self.child / ".tuicolors", {"theme": {"work": {
+            "cursor": {"colors": {"bg": ["$status(completed).colors.bg", 400,
+                                         "$status(completed).colors.font"]}},
+        }}})
+        settings = self.app(directory=self.child).visuals("working")
+        self.assertEqual(settings, {
+            "wallpaper": str(self.themes / "assets/work.png"),
+            "cursor.shape": "bar",
+            "cursor.colors.bg": [("blue", 0.4), ("white", 0.5)],
+        })
+
+    # @proves s-3hwq9j
+    # @proves s-q3gn6r
+    # @proves s-w8k3yn
+    # @proves s-b2wn6f
+    # @proves s-j9sv3h
+    # @proves s-x8bp6t
+    # @proves s-v5ma2y
+    # @proves s-6crx8k
+    # {#ut-w5k8h3}
+    def test_visual_fields_parse_paths_and_cursor_values_from_their_rules(self):
+        def parse(key, value):
+            origin = Rule(key, value, self.local, None, (), None)
+            return {name: entry.value for name, entry in
+                    visual_fields(origin, "status(working)").items()}
+
+        self.assertEqual(parse("wallpaper", "images/app.png"), {
+            "wallpaper": str(self.project / "images/app.png"),
+        })
+        self.assertEqual(parse("wallpaper", "~/images/app.png"), {
+            "wallpaper": str(self.home / "images/app.png"),
+        })
+        cursor = parse("cursor", {"shape": "blinking bar", "colors": {
+            "bg": ["blue", 250, "default"], "font": "yellow",
+        }})
+        self.assertEqual(cursor["cursor.shape"], "blinking bar")
+        self.assertEqual(cursor["cursor.colors.bg"].expand(),
+                         [("blue", 0.25), (None, 0.5)])
+        self.assertEqual(cursor["cursor.colors.font"].expand(), [("yellow", None)])
+        selection = parse("selection", {"colors": {
+            "bg": "teal", "font": ["black", 200, "white"],
+        }})
+        self.assertEqual(selection["selection.colors.bg"].expand(), [("teal", None)])
+        self.assertEqual(selection["selection.colors.font"].expand(),
+                         [("black", 0.2), ("white", 0.5)])
+        self.assertEqual(parse("cursor", None), {
+            "cursor.shape": None, "cursor.colors.bg": None,
+            "cursor.colors.font": None,
+        })
+        self.assertEqual(parse("cursor", {"colors": None}), {
+            "cursor.colors.bg": None, "cursor.colors.font": None,
+        })
+        selection_defaults = {"selection.colors.bg": None, "selection.colors.font": None}
+        self.assertEqual(parse("selection", None), selection_defaults)
+        self.assertEqual(parse("selection", {"colors": None}), selection_defaults)
+
+    # @proves s-r5twq8
+    # {#ut-v8f2p4}
+    def test_invalid_visual_names_the_yaml_location_and_field(self):
+        for key, value in (
+            ("wallpaper", False), ("shader", "../untrusted"),
+            ("title", False), ("title", "s/x/y/e"), ("title", r"s/(x)/\2/"),
+            ("title", "s9x9y9"), ("title", "s/x/\x00/"),
+            ("title", "s/x/\x1b/"), ("title", "s/x/\x7f/"),
+            ("cursor", False),
+            ("cursor", {"shape": "triangle"}),
+            ("cursor", {"shape": False}),
+            ("cursor", {"color": "not-a-color"}),
+            ("cursor", {"colors": {"bg": "not-a-color"}}),
+            ("selection", {"colors": {"font": "not-a-color"}}),
+            ("selection", {"colors": False}),
+        ):
+            with self.subTest(key=key, value=value):
+                self.write(self.local, {"status(working)": {key: value}})
+                members = [key]
+                while isinstance(value, dict):
+                    name, value = next(iter(value.items()))
+                    members.append(name)
+                field = r"\.".join(members)
+                with self.assertRaisesRegex(
+                    ValueError, rf"\.tuicolors:\d+: status\(working\)\.{field}",
+                ):
+                    self.app().visuals("working")
 
     # @proves s-tc0010
     # {#ut-f4d7xm}
@@ -112,7 +409,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(normalize_rules({"directory-*": [{"app-ed*": [
             {"bg-color-working": "#123456"},
             {"font-color-completed": "$bg-color-working"},
-        ]}]}), {"directory(*)": [{"app(ed*)": [
+        ]}]}), {"dir(*)": [{"app(ed*)": [
             {"status(working)": {"colors": {"bg": "#123456"}}},
             {"status(completed)": {"colors": {
                 "font": "$status(working).colors.bg",
@@ -237,13 +534,17 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0037
     # @proves s-tc0054
+    # @proves s-b4rv6x
+    # @proves s-f4pe7s
     # {#ut-g4m8rx}
     def test_named_values_and_unscoped_colors_follow_app_scope(self):
         self.write(self.local, {
             "accent": "teal",
             "metadata": {"enabled": True, "depth": [3, None]},
             "colors": {"bg": "$accent"},
-            "app(editor)": {"accent": "pink", "colors": {"font": "white"}},
+            "selection": {"colors": {"font": "green"}},
+            "app(editor)": {"accent": "pink", "colors": {"font": "white"},
+                            "cursor": {"colors": {"bg": "pink"}}},
         })
         editor, viewer = self.app(), self.app("viewer")
         self.assertEqual(editor.values["metadata"].value,
@@ -253,30 +554,44 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             self.assertEqual(editor.color(state, channel="font"), [("white", None)])
             self.assertEqual(viewer.color(state), [("teal", None)])
             self.assertIsNone(viewer.color(state, channel="font"))
+            self.assertEqual(editor.visuals(state), {
+                "cursor.colors.bg": [("pink", None)],
+                "selection.colors.font": [("green", None)],
+            })
+            self.assertEqual(viewer.visuals(state), {
+                "selection.colors.font": [("green", None)],
+            })
 
     # @proves s-tc0036
+    # @proves s-h8g4t5
     # {#ut-k9c5bf}
     def test_each_color_declaration_only_updates_its_channel(self):
-        self.write(self.local, {"status(working)": {
-            "colors": {"bg": "teal", "font": "pink"},
-        }})
-        self.write(self.child / ".tuicolors", {"status(working)": {
-            "colors": {"font": "white"},
-        }})
+        self.write(self.local, {
+            "theme": {"lighter": {"colors": {"bg": "red", "font": "pink"}}},
+            "status(working)": {"colors": "$theme.lighter"},
+        })
+        self.write(self.child / ".tuicolors", {
+            "theme": {"lighter": {"colors": {"bg": "teal"}}},
+            "status(working)": {"colors": {"font": "white"}},
+        })
         nested = self.app(directory=self.child)
         self.assertEqual(nested.color("working"), [("teal", None)])
         self.assertEqual(nested.color("working", channel="font"), [("white", None)])
+        self.assertEqual(self.app().color("working", channel="font"), [("pink", None)])
 
     # @proves s-tc0063
     # @proves s-tc0064
     # @proves s-tc0079
+    # @proves s-t4b6w8
+    # @proves s-b5j6q2
     # {#ut-c3v9dx}
     def test_whole_palette_and_status_sequences_expand_both_channels(self):
         self.write(self.local, {
             "theme": {"darker": {"colors": {"bg": "navy", "font": "white"}}},
+            "status(*)": {"state-file": "active.yml", "accent": "pink"},
             "status(working)": "$theme.darker",
             "status(completed)": {"colors": {
-                "bg": ["teal", 900, "blue"], "font": ["pink", 800, "green"],
+                "bg": ["teal", 900, "blue"], "font": ["$accent", 800, "green"],
             }},
             "status(blocked)": ["$status(working)", 250, "$status(completed)"],
         })
@@ -285,6 +600,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                          [("navy", .25), ("teal", .9), ("blue", .5)])
         self.assertEqual(app.color("blocked", channel="font"),
                          [("white", .25), ("pink", .8), ("green", .5)])
+        self.assertEqual(app.path, self.project / "active.yml")
 
     # @proves s-tc0076
     # @proves s-tc0077
@@ -434,7 +750,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             update_config(self.project, lambda doc: {**doc, "include": "not-found"})
         self.assertEqual(self.local.read_bytes(), saved)
 
-    # @proves s-tc0136
+    # @proves s-b7r2q4
     # @proves s-tc0137
     # @proves s-tc0138
     # @proves s-tc0139
@@ -445,6 +761,8 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "status(working)": "$theme.darker", "status(completed)": "$theme.lighter",
         })
         set_palette(self.project, "child", "editor", "#646464")
+        directory = read_yaml(self.local, allow_sequence=True)["dir(child)"]
+        self.assertTrue(configuration.document_entry(directory, "app(editor)", ()))
         app = self.app(directory=self.child)
         self.assertEqual(app.values["theme.description"].value,
                          "set via `tuicolors set color #646464`")
@@ -457,7 +775,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(resolve(app.color("working")[0][0]), "#505050")
         self.assertEqual(resolve(app.color("completed")[0][0]), "#787878")
 
-    # @proves s-tc0145
+    # @proves s-q8r4k2
     # @proves s-tc0155
     # @proves s-e2m5bk
     # @proves s-w3v8cz
@@ -467,6 +785,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         with patch("tuicolors_config.update_config", wraps=update_config) as write:
             set_colors(self.project, "*", "*", "bg", states)
         write.assert_called_once()
+        self.assertEqual(read_yaml(self.local, allow_sequence=True)["dir(*)"], [
+            {"app(*)": [{f"status({status})": [{"colors": {"bg": expression}}]}
+                        for status, expression in states.items()]},
+        ])
         app = self.app(directory=self.child)
         for status, expression in states.items():
             self.assertEqual(app.color(status), [(expression, None)])
@@ -485,11 +807,14 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0027
     # @proves s-tc0130
-    # @proves s-tc0146
+    # @proves s-n8d4h2
     # @proves s-t7x6kn
     # {#ut-p8n3rf}
     def test_set_options_matches_the_selected_scope_for_a_state_file(self):
         set_options(self.project, "child", "editor", {"state-file": "logs/state.yml"})
+        self.assertEqual(read_yaml(self.local, allow_sequence=True), {
+            "dir(child)": [{"app(editor)": [{"status(*)": [{"state-file": "logs/state.yml"}]}]}],
+        })
         self.assertEqual(self.app(directory=self.child).path,
                          self.child / "logs" / "state.yml")
         self.assertEqual(self.app().path, self.project / ".tuicolors-state")
@@ -503,8 +828,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 self.assertEqual(self.local.read_bytes(), before)
 
     # @proves s-q5cc6n
-    # @proves s-t3wp9j
-    # @proves s-c5gs7h
+    # @proves s-e4r7k2
+    # @proves s-d3j8q5
+    # @proves s-m5f8r4
+    # @proves s-j7n4d9
     # @proves s-r6mg2t
     # @proves s-jx3z6n
     # {#ut-v6k9qb}
@@ -521,12 +848,126 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         viewer = self.app("viewer")
         self.assertEqual(viewer.values["theme.darker.colors.bg"].value, "navy")
         self.assertEqual(viewer.values["profile"].value, {"count": 2})
+        saved = read_yaml(self.local, allow_sequence=True)
+        directory = saved["dir(*)"]
+        wildcard_app = configuration.document_entry(directory, "app(*)", ())
+        wildcard_status = configuration.document_entry(wildcard_app, "status(*)", ())
+        self.assertEqual(configuration.document_entry(wildcard_status, "profile", None),
+                         {"count": 2})
+        selected_app = configuration.document_entry(directory, "app(editor)", ())
+        self.assertTrue(configuration.document_entry(selected_app, "theme", ()))
         before = self.local.read_bytes()
         with self.assertRaises(ValueError):
             set_variable(self.project, "*", None, "theme.darker.colors.border", "red")
         self.assertEqual(self.local.read_bytes(), before)
+        with self.assertRaisesRegex(ValueError, r"state-file requires status\(\*\)"):
+            configuration.set_scoped_variable(self.project, "*", "editor", "working",
+                                              "state-file", ".state")
+        self.assertEqual(self.local.read_bytes(), before)
 
-    # @proves s-tc0090
+        self.write(self.local, {"theme": {"lighter": {"colors": {
+            "bg": "teal", "font": "white",
+        }}}})
+        set_variable(self.project, "*", "editor", "cursor", "$theme.lighter")
+        set_variable(self.project, "*", "editor", "cursor.colors.bg", "blue")
+        set_variable(self.project, "*", "editor", "status(working)", {
+            "selection": "$theme.lighter",
+        })
+        set_variable(self.project, "*", "editor", "status(working).selection.colors.font", "pink")
+        self.assertEqual(self.app().visuals("working"), {
+            "cursor.colors.bg": [("blue", None)],
+            "cursor.colors.font": [("white", None)],
+            "selection.colors.bg": [("teal", None)],
+            "selection.colors.font": [("pink", None)],
+        })
+
+    # @proves s-j6m3c8
+    # @proves s-x4f8w2
+    # @proves s-k7d2m5
+    # @proves s-h8p4r6
+    # @proves s-n3q5b7
+    # @proves s-w9t2c4
+    # {#ut-f6p8v3}
+    def test_clear_unsets_exact_local_fields_and_preserves_other_rules(self):
+        self.write(self.home_config, {"colors": {"bg": "navy"}})
+        palette = self.themes / "profile.yml"
+        self.write(palette, {"theme": {"lighter": {"colors": {
+            "bg": "green", "font": "white",
+        }}}, "selection": {"colors": {"bg": "red"}}})
+        self.write(self.local, [
+            {"include": "profile"},
+            {"directory(*)": {"app(editor)": [
+                {"status(working)": {"colors": {"bg": "black", "font": "teal"}}},
+                {"status(completed)": {"colors": {"bg": "yellow"}}},
+                {"status(working)": [
+                    {"colors": {"bg": "blue"}},
+                    {"cursor": {"shape": "bar", "colors": {"bg": "orange"}}},
+                ]},
+                {"selection": "$theme.lighter"},
+            ]}},
+            {"app(viewer)": {"colors": {"bg": "pink"}}},
+            {"app(editor)": {"dir(child)": {"status(working)": {
+                "colors": {"bg": "orange"},
+            }}}},
+        ])
+        home_before, theme_before = self.home_config.read_bytes(), palette.read_bytes()
+
+        clear = configuration.clear_scoped_variable
+        clear(self.project, "*", "editor", "working", "colors.bg")
+        clear(self.project, "*", "editor", "working", "cursor.colors")
+        clear(self.project, "*", "editor", "*", "selection.colors")
+
+        app = self.app()
+        self.assertEqual(app.color("working"), [("navy", None)])
+        self.assertEqual(app.color("working", channel="font"), [("teal", None)])
+        self.assertEqual(app.color("completed"), [("yellow", None)])
+        self.assertEqual(app.visuals("working"), {
+            "cursor.shape": "bar", "selection.colors.bg": [("red", None)],
+        })
+        self.assertEqual(self.app("viewer").color("working"), [("pink", None)])
+        self.assertEqual(self.app(directory=self.child).color("working"),
+                         [("orange", None)])
+        updated = read_yaml(self.local, allow_sequence=True)
+        scope = next(row["dir(*)"] for row in updated if "dir(*)" in row)
+        self.assertEqual(configuration.document_entry(scope, "app(editor)", ()), [
+            {"status(working)": {"colors": {"font": "teal"}}},
+            {"status(completed)": {"colors": {"bg": "yellow"}}},
+            {"status(working)": [{"cursor": {"shape": "bar"}}]},
+        ])
+        self.assertEqual(updated[0], {"include": "profile"})
+        self.assertEqual(self.home_config.read_bytes(), home_before)
+        self.assertEqual(palette.read_bytes(), theme_before)
+
+        with self.local.open("ab") as stream:
+            stream.write(b"# A repeated clear leaves comments untouched\n")
+        before = self.local.read_bytes()
+        clear(self.project, "*", "editor", "working", "colors.bg")
+        clear(self.child, "*", "editor", "working", "colors.bg")
+        self.assertEqual(self.local.read_bytes(), before)
+        self.assertFalse((self.child / ".tuicolors").exists())
+
+        self.write(self.local, [
+            {"include": "profile"},
+            {"app(editor)": {"colors": "$theme.lighter",
+                              "cursor": "$theme.lighter"}},
+        ])
+        clear(self.project, "*", "editor", "*", "colors.bg")
+        clear(self.project, "*", "editor", "*", "cursor.colors")
+        app = self.app()
+        self.assertEqual(app.color("working"), [("navy", None)])
+        self.assertEqual(app.color("working", channel="font"), [("white", None)])
+        self.assertNotIn("cursor.colors.bg", app.visuals("working"))
+
+        set_variable(self.project, "*", "editor", "cursor", {"colors": {
+            "bg": "$theme.lighter.colors.bg", "font": "$theme.lighter.colors.font",
+        }})
+        clear(self.project, "*", "editor", "*", "cursor.colors.bg")
+        app = self.app()
+        self.assertEqual(app.visuals("working")["cursor.colors.font"],
+                         [("white", None)])
+        self.assertNotIn("cursor.colors.bg", app.visuals("working"))
+
+    # @proves s-c4s7m2
     # @proves s-tc0091
     # @proves s-tc0092
     # @proves s-tc0093
@@ -544,7 +985,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(set_theme(self.project, "*", None, "profile"), "profile")
         self.assertEqual(yaml.safe_load(self.local.read_text()), [
             {"app(editor)": {"colors": {"bg": "pink"}}},
-            {"directory(*)": [{"label": "shared"}, {"include": "profile"}]},
+            {"dir(*)": [{"label": "shared"}, {"include": "profile"}]},
         ])
         self.assertEqual(self.app(directory=self.child).color("working"),
                          [("navy", None)])
@@ -556,6 +997,6 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         })
         set_theme(self.project, "*", "editor", "profile")
         self.assertEqual(yaml.safe_load(self.local.read_text()), {
-            "app(editor)": [{"directory(child)": {"colors": {"bg": "teal"}}}],
-            "directory(*)": [{"app(editor)": [{"include": "profile"}]}],
+            "app(editor)": [{"dir(child)": {"colors": {"bg": "teal"}}}],
+            "dir(*)": [{"app(editor)": [{"include": "profile"}]}],
         })

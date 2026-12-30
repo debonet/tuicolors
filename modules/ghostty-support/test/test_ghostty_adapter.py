@@ -1,5 +1,7 @@
 from pathlib import Path
+import subprocess
 import sys
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -65,3 +67,47 @@ class GhosttyAdapterTests(unittest.TestCase):
             with self.subTest(color=color), patch.object(macos_ghostty.os, "write") as write:
                 macos_ghostty.set_foreground(9, color)
                 write.assert_called_once_with(9, escape + redraw)
+
+    # @proves s-n5jx2q
+    # @proves s-b5cp9f
+    # {#ut-w8z5qd}
+    def test_title_override_targets_its_tty_and_checks_previous_value(self):
+        with (
+            patch.object(
+                macos_ghostty.os, "ttyname", return_value="/dev/ttys031",
+            ) as tty,
+            patch.object(
+                macos_ghostty.subprocess, "run",
+                return_value=SimpleNamespace(stdout="true\n"),
+            ) as run,
+        ):
+            title = '-pending "initial review"'
+            self.assertTrue(macos_ghostty.set_title(9, title, None))
+            tty.assert_called_once_with(9)
+            args, = run.call_args.args
+            self.assertEqual(args[:2], ["/usr/bin/osascript", "-e"])
+            script = args[2]
+            self.assertIn("every terminal whose tty is targetTTY", script)
+            self.assertLess(
+                script.index("name override of targetPane is not previousTitle"),
+                script.index("set name override of targetPane to newTitle"),
+            )
+            self.assertEqual(args[3:], ["--", "/dev/ttys031", "", title])
+            self.assertNotIn(title, script)
+            self.assertLessEqual(run.call_args.kwargs["timeout"], 1)
+
+            run.return_value = SimpleNamespace(stdout="false\n")
+            self.assertFalse(macos_ghostty.set_title(9, None, title))
+            self.assertEqual(run.call_args.args[0][-2:], [title, ""])
+
+            run.return_value = SimpleNamespace(stdout="true\n")
+            self.assertTrue(macos_ghostty.set_title(9, None, title))
+            self.assertEqual(run.call_args.args[0][-2:], [title, ""])
+
+            run.side_effect = subprocess.TimeoutExpired("osascript", 0.5)
+            with self.assertRaisesRegex(RuntimeError, "Ghostty.*title"):
+                macos_ghostty.set_title(9, title, None)
+
+            run.side_effect = subprocess.CalledProcessError(1, "osascript")
+            with self.assertRaisesRegex(RuntimeError, "Ghostty.*title"):
+                macos_ghostty.set_title(9, title, None)

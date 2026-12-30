@@ -13,12 +13,17 @@ from tuicolors_colors import (
 )
 from tuicolors_files import DEFAULT_STATE_FILE, ignore_project_config, read_yaml, update_yaml
 from tuicolors_theme_history import record_theme_use
-from tuicolors_themes import ThemeResolver, installed_themes, rules, theme_name
+from tuicolors_themes import ThemeResolver, installed_themes, rule_entries, rules, theme_name
+from tuicolors_visuals import PAIRED_VISUALS, VARIANT, VISUAL_COLOR_FIELDS, VISUAL_FIELDS, visual_fields
+from tuicolors_visuals import shader_name as shader_name
 
 GLOB_TOKENS = re.compile(r"\[[^\]]+\]|[*?]")
 SCOPE = re.compile(r"(app|dir|directory|status)\((.*)\)")
-VARIANT = re.compile(r"\$theme\.[^\s.,$\[\]*?]+")
+FIELD_SCOPE = re.compile(r"(dir|directory|app|status)\(([^)]*)\)(?=\.|$)")
+SCOPE_ORDER = ("dir", "app", "status")
+THEME_FIELDS = frozenset({"theme", "include", "colorset"})
 SHELL_APPS = frozenset({"bash", "fish", "tcsh", "zsh"})
+REMOVED_FIELD = object()
 
 
 def status_sequence(value):
@@ -71,6 +76,35 @@ def scope_selector(key):
     return kind, pattern
 
 
+def split_field_path(path, *, allow_absolute_directory=False):
+    # @implements s-k4p7c2
+    # @implements s-v6b2n5
+    # @implements s-a9q5f2
+    # @tested-by #ut-j5dy8q
+    # #im-7936b1e5
+    selectors = {}
+    rank = -1
+    while match := FIELD_SCOPE.match(path):
+        kind, pattern = match.groups()
+        kind = "dir" if kind == "directory" else kind
+        index = SCOPE_ORDER.index(kind)
+        if index <= rank:
+            raise ValueError("selectors must appear once in dir, app, status order")
+        if not pattern:
+            raise ValueError(f"{kind} scope requires a pattern")
+        if kind == "dir" and not allow_absolute_directory and Path(pattern).is_absolute():
+            raise ValueError("directory patterns must be relative to the configuration file")
+        selectors[kind] = pattern
+        rank = index
+        path = path[match.end():]
+        if not path:
+            return selectors, ""
+        path = path[1:]
+    if any(not re.fullmatch(r"[^.\s()]+", part) for part in path.split(".")):
+        raise ValueError("provide a valid dot-separated field")
+    return selectors, path
+
+
 def state_path(directory, value):
     if not isinstance(value, str) or not value.strip() or Path(value).is_absolute():
         raise ValueError("state-file must be a path relative to the current directory")
@@ -119,7 +153,7 @@ def normalize_rules(rows, ancestors=()):
             if isinstance(key, str):
                 if selector := scope_selector(key):
                     kind, pattern = selector
-                    key = f"{kind}({pattern})"
+                    key = f"{'dir' if kind == 'directory' else kind}({pattern})"
                     value = normalize_rules(value, ancestors)
                 else:
                     key, value = structured_color_rule(key, value)
@@ -146,10 +180,14 @@ class AppRules:
     path: Path | None = None
     colors: dict = field(default_factory=lambda: {channel: [] for channel in COLOR_CHANNELS})
     values: dict = field(default_factory=dict)
+    visual_rules: list = field(default_factory=list)
+    visual_variants: dict = field(default_factory=dict)
 
     def add(self, rule):
         # @implements s-tc0037
         # @implements s-tc0054
+        # @implements s-b4rv6x
+        # @implements s-f4pe7s
         # @tested-by #ut-g4m8rx
         # #im-7e20ab5f
         if rule.key in {"theme", "colorset"}:
@@ -158,29 +196,41 @@ class AppRules:
         if rule.key == "colors":
             self.add_colors(rule, "*")
             return
+        if rule.key in PAIRED_VISUALS:
+            if fields := visual_fields(rule, "scope"):
+                self.visual_rules.append(("*", fields))
+            return
         self.values[rule.key] = rule
 
     def add_colors(self, rule, pattern):
         # @implements s-tc0036
+        # @implements s-h8g4t5
         # @tested-by #ut-k9c5bf
         # #im-450ef627
-        if not isinstance(rule.value, dict):
-            raise rule.error("colors must be a mapping of bg and font")
-        for channel, value in rule.value.items():
+        colors = rule.value
+        if isinstance(colors, str) and VARIANT.fullmatch(colors):
+            colors = {channel: f"{colors}.colors.{channel}"
+                      for channel in COLOR_CHANNELS}
+        if not isinstance(colors, dict):
+            raise rule.error("colors must be a mapping of bg and font or a theme variant")
+        for channel, value in colors.items():
             if channel not in COLOR_CHANNELS:
                 raise rule.error(f"expected bg or font in colors, got {channel}")
             entry = replace(rule, key=f"{rule.key}.{channel}", value=value)
             self.colors[channel].append((pattern, rule_color(entry), entry))
 
-    def add_status(self, rule, pattern):
+    def add_status(self, rule, pattern, directory):
         # @implements s-tc0063
         # @implements s-tc0064
         # @implements s-tc0079
+        # @implements s-t4b6w8
+        # @implements s-b5j6q2
         # @tested-by #ut-c3v9dx
         # #im-34d2a7e1
         if isinstance(rule.value, str) and VARIANT.fullmatch(rule.value):
             colors = {channel: f"{rule.value}.colors.{channel}" for channel in COLOR_CHANNELS}
             self.add_colors(replace(rule, value=colors), pattern)
+            self.visual_rules.append((pattern, rule.value[1:]))
             return
         if status_sequence(rule.value):
             for frame in rule.value:
@@ -197,6 +247,17 @@ class AppRules:
         for option in rules(rule.value, rule.source, rule.value_node, rule.chain):
             if option.key == "colors":
                 self.add_colors(replace(option, node=option.node or rule.node, key=f"{rule.key}.colors"), pattern)
+            elif option.key == "state-file":
+                if pattern != "*":
+                    raise option.error("state-file requires status(*)")
+                try:
+                    self.path = state_path(directory, option.value)
+                except ValueError as exc:
+                    raise option.error(str(exc)) from exc
+            elif visuals := visual_fields(option, rule.key):
+                self.visual_rules.append((pattern, visuals))
+            elif pattern == "*":
+                self.values[option.key] = option
 
     def add_palette(self, rule):
         # @implements s-tc0076
@@ -207,7 +268,9 @@ class AppRules:
         # #im-ee7176a3
         if not isinstance(rule.value, dict):
             raise rule.error(f"{rule.key} must be a mapping of named variants")
-        for name, variant in rule.value.items():
+        for name, variant, node, variant_node in rule_entries(
+            rule.value, rule.source, rule.value_node, rule.chain
+        ):
             if rule.key == "theme" and name == "description":
                 if not isinstance(variant, str) or not variant.strip():
                     raise rule.error("theme.description must be a nonempty string")
@@ -219,10 +282,20 @@ class AppRules:
             if not isinstance(colors, dict):
                 raise rule.error(f"{rule.key}.{name}.colors must be a mapping of bg and font")
             if rule.key == "theme":
-                for key, value in variant.items():
+                scope = f"theme.{name}"
+                visuals = {}
+                for key, value, option_node, value_node in rule_entries(
+                    variant, rule.source, variant_node, rule.chain
+                ):
                     if key != "colors":
-                        path = f"theme.{name}.{key}"
-                        self.values[path] = replace(rule, key=path, value=value)
+                        option = replace(rule, key=key, value=value,
+                                         node=option_node or node or rule.node,
+                                         value_node=value_node)
+                        path = f"{scope}.{key}"
+                        self.values[path] = replace(option, key=path)
+                        visuals.update(visual_fields(option, scope))
+                if visuals:
+                    self.visual_variants[scope] = visuals
             for channel, value in colors.items():
                 if channel not in COLOR_CHANNELS:
                     raise rule.error(f"expected bg or font in {rule.key}, got {name}.{channel}")
@@ -239,6 +312,8 @@ class AppConfig:
     path: Path
     colors: dict
     values: dict
+    visual_rules: list = field(default_factory=list)
+    visual_variants: dict = field(default_factory=dict)
 
     def color(self, state, *, channel="bg"):
         # @implements s-tc0066
@@ -301,6 +376,53 @@ class AppConfig:
             return self.expand_color(*definition, (*chain, key))
 
         return value.expand(lookup)
+
+    def visuals(self, state, *, exact_pattern=False):
+        # @implements s-u8qw6b
+        # @implements s-hj7w4d
+        # @implements s-k5uf2c
+        # @implements s-7t3nkq
+        # @implements s-6crx8k
+        # @implements s-q7bn5r
+        # @implements s-r6av8x
+        # @implements s-h9yc4k
+        # @implements s-c7hf2z
+        # @implements s-n4ga8p
+        # @implements s-t6qp3h
+        # @implements s-z3dr9v
+        # @tested-by #ut-w8p3h9
+        # @tested-by #ut-r4c9kh
+        # #im-ae7a97c5
+        if exact_pattern:
+            states = (state,)
+        else:
+            family = "working" if state == "active" else state_family(self.app, state)
+            states = dict.fromkeys((state, family, "completed"))
+        selected = {}
+        for candidate in states:
+            for pattern, fields in reversed(self.visual_rules):
+                matches = (candidate == pattern if exact_pattern
+                           else fnmatchcase(candidate, pattern))
+                if not matches:
+                    continue
+                if isinstance(fields, str):
+                    fields = self.visual_variants.get(fields, {})
+                for key, origin in fields.items():
+                    if key in selected:
+                        continue
+                    if key in VISUAL_COLOR_FIELDS and isinstance(origin.value, str):
+                        palette = self.values.get(origin.value)
+                        if palette is None:
+                            continue
+                        origin = replace(palette, value=rule_color(palette))
+                    selected[key] = origin
+        result = {}
+        for key, origin in selected.items():
+            value = origin.value
+            if key in VISUAL_COLOR_FIELDS and value is not None:
+                value = self.expand_color(origin.key, value, origin, ())
+            result[key] = value
+        return result
 
 
 class Config:
@@ -371,7 +493,7 @@ class Config:
         if selector is None or selector[0] == "status":
             definitions = AppRules()
             if selector is not None:
-                definitions.add_status(rule, selector[1])
+                definitions.add_status(rule, selector[1], self.directory)
             elif rule.key == "state-file":
                 try:
                     definitions.path = state_path(self.directory, rule.value)
@@ -411,9 +533,13 @@ class Config:
             for channel, rules in definitions.colors.items():
                 effective.colors[channel].extend(rules)
             effective.values.update(definitions.values)
+            effective.visual_rules.extend(definitions.visual_rules)
+            for variant, visuals in definitions.visual_variants.items():
+                effective.visual_variants.setdefault(variant, {}).update(visuals)
         if effective.path in self.protected:
             raise ValueError(f"state-file refers to a tuicolors config: {effective.path}")
-        return AppConfig(app, effective.path, effective.colors, effective.values)
+        return AppConfig(app, effective.path, effective.colors, effective.values,
+                         effective.visual_rules, effective.visual_variants)
 
     def matching_rules(self, app):
         # @implements s-tc0019
@@ -438,7 +564,7 @@ class Config:
 
 
 def set_colors(directory, directory_glob, app_glob, channel, colors):
-    # @implements s-tc0145
+    # @implements s-q8r4k2
     # @implements s-tc0155
     # @implements s-e2m5bk
     # @implements s-w3v8cz
@@ -449,7 +575,7 @@ def set_colors(directory, directory_glob, app_glob, channel, colors):
 
 
 def set_palette(directory, directory_glob, app_glob, color):
-    # @implements s-tc0136
+    # @implements s-b7r2q4
     # @implements s-tc0137
     # @implements s-tc0138
     # @implements s-tc0139
@@ -472,8 +598,7 @@ def set_palette(directory, directory_glob, app_glob, color):
         return rows
 
     def edit(document):
-        return edit_tail_section(document, f"directory({directory_glob})", lambda body:
-                                 edit_tail_section(body, f"app({app_glob})", edit_palette))
+        return edit_scoped_body(document, directory_glob, app_glob, edit_palette)
 
     update_config(directory, edit)
 
@@ -481,36 +606,54 @@ def set_palette(directory, directory_glob, app_glob, color):
 def set_options(directory, directory_glob, app_glob, overrides):
     # @implements s-tc0027
     # @implements s-tc0130
-    # @implements s-tc0146
+    # @implements s-n8d4h2
     # @implements s-t7x6kn
     # @tested-by #ut-p8n3rf
     # #im-cffe5927
     if Path(directory_glob).is_absolute() or not directory_glob or not app_glob:
         raise ValueError("provide a relative directory pattern and a non-empty app pattern")
     if "state-file" in overrides:
-        path = state_path(directory, overrides["state-file"])
-        if path in {source.resolve() for source in config_sources(directory)}:
-            raise ValueError(f"state-file refers to a tuicolors config: {path}")
+        validate_state_file(directory, overrides["state-file"])
+
     def replace_options(options):
         for key, value in overrides.items():
             if key == "state-file":
-                options = replace_entry(options, key, lambda _: value)
+                options = edit_status_field(options, "*", key, value)
                 continue
-            previous = document_entry(options, key, {})
-            if isinstance(previous, dict) and isinstance(previous.get("colors", {}), dict):
-                merged = {**previous, "colors": {**previous.get("colors", {}), **value["colors"]}}
-                options = replace_entry(options, key, lambda _: merged)
-            else:
-                options = [*ordered_rows(options), {key: value}]
+            _, status = scope_selector(key)
+            for channel, expression in value["colors"].items():
+                options = edit_status_field(options, status, f"colors.{channel}", expression)
         return options
 
     def edit(document):
-        directory_key = f"directory({directory_glob})"
+        document = canonical_edit_scopes(document, directory_glob)
+        directory_key = f"dir({directory_glob})"
         app_key = f"app({app_glob})"
-        apps = replace_entry(document_entry(document, directory_key, []), app_key, replace_options)
-        return set_document_entry(document, directory_key, apps)
+        document = edit_document_sections(document, directory_key, lambda body:
+            edit_document_sections(body, app_key, lambda options:
+                repair_missing_colors(options, overrides)))
+        return edit_tail_section(document, directory_key, lambda body:
+                                 edit_tail_section(body, app_key, replace_options))
 
     update_config(directory, edit)
+
+
+def repair_missing_colors(options, overrides):
+    def remove_missing_colors(body, channels):
+        if not isinstance(body, (list, dict)) or status_sequence(body):
+            return body
+
+        def remove(colors):
+            return {channel: value for channel, value in colors.items()
+                    if value is not None or channel not in channels} if isinstance(colors, dict) else colors
+
+        return edit_document_sections(body, "colors", remove)
+
+    for key, value in overrides.items():
+        if key != "state-file":
+            options = edit_document_sections(options, key, lambda body:
+                remove_missing_colors(body, value["colors"]))
+    return options
 
 
 def assign_field(mapping, path, value):
@@ -522,52 +665,197 @@ def assign_field(mapping, path, value):
     return {**mapping, key: value}
 
 
-def set_variable(directory, directory_glob, app_glob, field, value):
+def validate_state_file(directory, value):
+    path = state_path(directory, value)
+    if path in {source.resolve() for source in config_sources(directory)}:
+        raise ValueError(f"state-file refers to a tuicolors config: {path}")
+
+
+def edit_named_field(body, field, value):
+    key, *path = field.split(".")
+    if not path:
+        return edit_tail_section(body, key, lambda _: value)
+    rows = ordered_rows(body)
+    mergeable = key in {"theme", "colorset", "colors", *PAIRED_VISUALS}
+    if rows and entry_matches(rows[-1], key) and isinstance(rows[-1][key], dict):
+        try:
+            updated = assign_field(rows[-1][key], path, value)
+        except ValueError:
+            if not (key in PAIRED_VISUALS
+                    or key == "theme" and len(path) > 1 and path[1] in PAIRED_VISUALS):
+                raise
+        else:
+            return edit_tail_section(body, key, lambda _: updated)
+    previous = {} if mergeable else document_entry(body, key, {})
+    return [*rows, {key: assign_field(previous, path, value)}]
+
+
+def edit_status_field(body, status, field, value):
+    key = f"status({status})"
+    if not field:
+        return edit_tail_section(body, key, lambda _: value)
+    rows = ordered_rows(body)
+    if rows and entry_matches(rows[-1], key):
+        current = rows[-1][key]
+        if not isinstance(current, (dict, list)) or status_sequence(current):
+            return [*rows, {key: edit_named_field({}, field, value)}]
+    return edit_tail_section(body, key, lambda options: edit_named_field(options, field, value))
+
+
+def edit_scoped_body(document, directory_glob, app_glob, edit):
+    directory_key = f"dir({directory_glob})"
+    document = canonical_edit_scopes(document, directory_glob)
+    if app_glob is None:
+        return edit_tail_section(document, directory_key, edit)
+    return edit_tail_section(document, directory_key, lambda body:
+                             edit_tail_section(body, f"app({app_glob})", edit))
+
+
+def set_scoped_variable(directory, directory_glob, app_glob, status_glob, field, value):
     # @implements s-q5cc6n
-    # @implements s-t3wp9j
-    # @implements s-c5gs7h
+    # @implements s-e4r7k2
+    # @implements s-d3j8q5
+    # @implements s-m5f8r4
     # @implements s-r6mg2t
+    # @implements s-j7n4d9
     # @implements s-jx3z6n
     # @tested-by #ut-v6k9qb
     # #im-52fe841b
-    if Path(directory_glob).is_absolute() or not directory_glob or app_glob == "":
-        raise ValueError("provide a relative directory pattern and a non-empty app pattern")
-    key, *path = re.split(r"\.(?![^()]*\))", field)
-    if not all(part and not any(char.isspace() for char in part)
-               for part in (key, *path)):
-        raise ValueError("provide a non-empty variable name or dot-separated field")
-    selector = scope_selector(key)
-    if selector is not None and selector[0] != "status":
-        raise ValueError("select directory and application scope with --dir and --app")
+    if Path(directory_glob).is_absolute() or not directory_glob or app_glob == "" or not status_glob:
+        raise ValueError("provide a relative directory pattern and non-empty selectors")
+    if field:
+        selectors, _ = split_field_path(field)
+        if selectors:
+            raise ValueError("the variable name follows its selectors")
+    key, _, child = field.partition(".")
     if key == "allow-in-git":
-        if path or app_glob is not None or directory_glob != "*" or not isinstance(value, bool):
+        if child or app_glob is not None or directory_glob != "*" or status_glob != "*" or not isinstance(value, bool):
             raise ValueError("allow-in-git takes a boolean for the whole configuration")
         set_allow_in_git(directory, value)
         return
-
-    def edit_field(body):
-        if not path:
-            return edit_tail_section(body, key, lambda _: value)
-        rows = ordered_rows(body)
-        last_matches = bool(rows and entry_matches(rows[-1], key))
-        merges_fields = selector is not None or key in {"theme", "colorset", "colors"}
-        if last_matches and isinstance(rows[-1][key], dict):
-            return edit_tail_section(body, key, lambda previous: assign_field(previous, path, value))
-        previous = {} if merges_fields else document_entry(body, key, {})
-        return [*rows, {key: assign_field(previous, path, value)}]
-
-    def edit_scope(body):
-        return edit_field(body) if app_glob is None else edit_tail_section(
-            body, f"app({app_glob})", edit_field
-        )
-
-    update_config(directory, lambda document: edit_tail_section(
-        document, f"directory({directory_glob})", edit_scope
+    if key in THEME_FIELDS:
+        if status_glob != "*":
+            raise ValueError("theme settings belong to a directory or application scope")
+        update_config(directory, lambda document: edit_scoped_body(
+            document, directory_glob, app_glob, lambda body: edit_named_field(body, field, value)
+        ))
+        return
+    if key == "state-file":
+        if child or status_glob != "*":
+            raise ValueError("state-file requires status(*)")
+        validate_state_file(directory, value)
+    update_config(directory, lambda document: edit_scoped_body(
+        document, directory_glob, app_glob or "*",
+        lambda body: edit_status_field(body, status_glob, field, value),
     ))
 
 
+def without_field(key, value, path):
+    if not path:
+        return REMOVED_FIELD
+
+    original = value
+    child, *remaining = path
+    if isinstance(value, str) and VARIANT.fullmatch(value):
+        if key in PAIRED_VISUALS and child == "colors" and not remaining:
+            return REMOVED_FIELD
+        if key == "colors":
+            value = {channel: f"{value}.colors.{channel}"
+                     for channel in COLOR_CHANNELS}
+    elif value is None and key in PAIRED_VISUALS:
+        value = {"colors": None}
+        if key == "cursor":
+            value["shape"] = None
+
+    if not isinstance(value, dict) or child not in value:
+        return original
+    updated = without_field(child, value[child], remaining)
+    if updated is REMOVED_FIELD:
+        result = {name: item for name, item in value.items() if name != child}
+        return result or REMOVED_FIELD
+    if updated == value[child]:
+        return original
+    return {**value, child: updated}
+
+
+def clear_matching_rules(body, selectors, implied, path):
+    if not isinstance(body, (list, dict)) or status_sequence(body):
+        return body
+
+    rows = []
+    exact_scope = all(implied.get(kind) == pattern
+                      for kind, pattern in selectors.items())
+    for row in ordered_rows(body):
+        if not isinstance(row, dict) or len(row) != 1:
+            rows.append(row)
+            continue
+        key, value = next(iter(row.items()))
+        updated = value
+        if isinstance(key, str) and (scope := scope_selector(key)):
+            kind, pattern = scope
+            if selectors.get(kind) == pattern:
+                nested = {name: item for name, item in selectors.items()
+                          if name != kind}
+                updated = clear_matching_rules(value, nested, implied, path)
+                if not updated and updated != value:
+                    continue
+        elif exact_scope and key == path[0]:
+            updated = without_field(key, value, path[1:])
+        if updated is not REMOVED_FIELD:
+            rows.append({key: updated})
+    if isinstance(body, dict):
+        return {key: value for row in rows for key, value in row.items()}
+    return rows
+
+
+def clear_scoped_variable(directory, directory_glob, app_glob, status_glob, field):
+    # @implements s-j6m3c8
+    # @implements s-x4f8w2
+    # @implements s-k7d2m5
+    # @implements s-h8p4r6
+    # @implements s-n3q5b7
+    # @implements s-w9t2c4
+    # @tested-by #ut-f6p8v3
+    # #im-f2d4a8c1
+    if (not directory_glob or Path(directory_glob).is_absolute()
+            or app_glob == "" or not status_glob):
+        raise ValueError("provide a relative directory pattern and non-empty selectors")
+    if split_field_path(field)[0]:
+        raise ValueError("the variable name follows its selectors")
+    path = field.split(".")
+    key = path[0]
+    selectors = {"directory": directory_glob}
+    implied = {"directory": "*"}
+    if key == "allow-in-git":
+        if len(path) != 1 or (directory_glob, app_glob, status_glob) != ("*", None, "*"):
+            raise ValueError("allow-in-git belongs to the whole configuration")
+        selectors = {}
+    elif key in THEME_FIELDS:
+        if status_glob != "*":
+            raise ValueError("theme settings belong to a directory or application scope")
+        if app_glob is not None:
+            selectors["app"] = app_glob
+    else:
+        if key == "state-file" and (len(path) != 1 or status_glob != "*"):
+            raise ValueError("state-file requires status(*)")
+        selectors.update(app=app_glob or "*", status=status_glob)
+        implied.update(app="*", status="*")
+
+    update_config(directory, lambda document: clear_matching_rules(
+        document, selectors, implied, path,
+    ), skip_if_unchanged=True)
+
+
+def set_variable(directory, directory_glob, app_glob, field, value):
+    selectors, field = split_field_path(field)
+    if selectors.keys() - {"status"}:
+        raise ValueError("directory and app are already supplied")
+    set_scoped_variable(directory, directory_glob, app_glob,
+                        selectors.get("status", "*"), field, value)
+
+
 def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True):
-    # @implements s-tc0090
+    # @implements s-c4s7m2
     # @implements s-tc0091
     # @implements s-tc0092
     # @implements s-tc0093
@@ -585,7 +873,7 @@ def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True)
         raise ValueError("provide a relative directory pattern and a non-empty app pattern")
 
     def edit(document):
-        key = f"directory({directory_glob})"
+        key = f"dir({directory_glob})"
         reference = {"include": name}
         if app_glob is None:
             def without_selected_theme(body):
@@ -640,7 +928,7 @@ def set_allow_in_git(directory, allow):
     update_config(directory, lambda document: set_document_entry(document, "allow-in-git", allow))
 
 
-def update_config(directory, edit):
+def update_config(directory, edit, *, skip_if_unchanged=False):
     # @implements s-tc0034
     # @implements s-tc0096
     # @implements s-tc0097
@@ -648,9 +936,15 @@ def update_config(directory, edit):
     # @tested-by #ut-z4h9mv
     # #im-5d5ae820
     config_path = directory / ".tuicolors"
+    if skip_if_unchanged and not config_path.exists():
+        return
 
     def edit_and_validate(document):
-        updated = normalize(edit(normalize(document)))
+        previous = normalize(document)
+        updated = edit(previous)
+        if skip_if_unchanged and updated == previous:
+            return document
+        updated = normalize(updated)
         config = Config(directory, local_document=updated)
         config.state_paths()
         home_allow = config.home_allow_in_git
@@ -667,6 +961,122 @@ def ordered_rows(rows):
     if isinstance(rows, list):
         return rows.copy()
     raise ValueError("expected a YAML mapping or sequence of rules")
+
+
+def compact_scope_rows(rows):
+    if all(isinstance(row, dict) and len(row) == 1 for row in rows):
+        mapping = {key: value for row in rows for key, value in row.items()}
+        if len(mapping) == len(rows):
+            return mapping
+    return rows
+
+
+def append_scope_row(rows, key, value):
+    selector = scope_selector(key) if isinstance(key, str) else None
+    if (selector is not None and selector[0] in {"directory", "app"}
+            and rows and entry_matches(rows[-1], key)
+            and isinstance(rows[-1][key], (dict, list))
+            and isinstance(value, (dict, list))):
+        children = ordered_rows(rows[-1][key])
+        for row in ordered_rows(value):
+            if isinstance(row, dict) and len(row) == 1:
+                append_scope_row(children, *next(iter(row.items())))
+            else:
+                children.append(row)
+        rows[-1] = {key: compact_scope_rows(children)}
+    else:
+        rows.append({key: value})
+
+
+def canonical_status_body(body):
+    rows = []
+    for row in ordered_rows(body):
+        if not isinstance(row, dict) or len(row) != 1:
+            rows.append(row)
+            continue
+        key, value = next(iter(row.items()))
+        if not isinstance(key, str) or scope_selector(key) or key in THEME_FIELDS or key in VISUAL_FIELDS:
+            rows.append(row)
+        elif (rows and entry_matches(rows[-1], "status(*)")
+                and isinstance(rows[-1]["status(*)"], dict)
+                and key not in rows[-1]["status(*)"]):
+            rows[-1] = {"status(*)": {**rows[-1]["status(*)"], key: value}}
+        else:
+            rows.append({"status(*)": row})
+    return compact_scope_rows(rows) if isinstance(body, dict) else rows
+
+
+def canonical_directory_body(body):
+    rows = []
+    for row in ordered_rows(body):
+        if not isinstance(row, dict) or len(row) != 1:
+            rows.append(row)
+            continue
+        key, value = next(iter(row.items()))
+        scope = scope_selector(key) if isinstance(key, str) else None
+        if scope is not None and scope[0] == "app":
+            append_scope_row(rows, key, canonical_status_body(value))
+        elif not isinstance(key, str) or key in THEME_FIELDS or scope is not None and scope[0] != "status":
+            rows.append(row)
+        else:
+            append_scope_row(rows, "app(*)", canonical_status_body(row))
+    return compact_scope_rows(rows) if isinstance(body, dict) else rows
+
+
+def compatible_app_body(body):
+    rows = []
+    for row in ordered_rows(body):
+        if not isinstance(row, dict) or len(row) != 1:
+            return None
+        key, value = next(iter(row.items()))
+        selector = scope_selector(key) if isinstance(key, str) else None
+        if selector is None or selector[0] == "status":
+            rows.append(row)
+            continue
+        if selector[0] != "directory" or selector[1].removeprefix("./") != "*":
+            return None
+        for child in ordered_rows(value):
+            if not isinstance(child, dict) or len(child) != 1:
+                return None
+            name, child_value = next(iter(child.items()))
+            if not isinstance(name, str):
+                return None
+            nested = scope_selector(name)
+            if (nested is not None and nested[0] != "status"
+                    or name == "include" or name == "theme" and isinstance(child_value, str)):
+                return None
+            rows.append(child)
+    return compact_scope_rows(rows) if isinstance(body, dict) else rows
+
+
+def canonical_edit_scopes(document, directory_glob):
+    # @implements s-a6x8m3
+    # @tested-by #ut-z5gn3r
+    # #im-4d1cfa38
+    directory_key = f"dir({directory_glob})"
+    rows = []
+    for row in ordered_rows(document):
+        if not isinstance(row, dict) or len(row) != 1:
+            rows.append(row)
+            continue
+        key, value = next(iter(row.items()))
+        if key == directory_key:
+            append_scope_row(rows, key, canonical_directory_body(value))
+        elif directory_glob == "*" and isinstance(key, str) and key not in THEME_FIELDS | {"allow-in-git"}:
+            scope = scope_selector(key)
+            if scope is not None and scope[0] == "directory":
+                rows.append(row)
+                continue
+            if scope is not None and scope[0] == "app":
+                value = compatible_app_body(value)
+                if value is None:
+                    rows.append(row)
+                    continue
+                row = {key: value}
+            append_scope_row(rows, directory_key, canonical_directory_body(row))
+        else:
+            rows.append(row)
+    return compact_scope_rows(rows) if isinstance(document, dict) else rows
 
 
 def entry_matches(row, key):

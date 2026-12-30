@@ -6,6 +6,24 @@ Statement ids: complete
 
 * {#s-q3kd7n <m-m7nj2b} The Ghostty adapter implements terminal access and foreground and background color control for Ghostty on macOS.
 
+## Cursor
+
+* {#s-e7yn9b <m-h6m4vs,arch} `set_cursor_shape(fd, shape)` sends DECSCUSR to the pane, using codes 2, 6, and 4 for steady block, bar, and underline, and codes 1, 5, and 3 for their blinking forms.
+* {#s-k5z4jc <m-h6m4vs,arch} `set_cursor_shape(fd, None)` sends DECSCUSR with code 0 to restore Ghostty's configured cursor style.
+* {#s-fw6v2n <m-h6m4vs,arch} `set_cursor_color(fd, color)` sends OSC 12 to set the pane's cursor color independently of its shape and the text colors.
+* {#s-q8tr6c <m-h6m4vs,arch} `set_cursor_color(fd, None)` sends OSC 112 to restore the pane's default cursor color.
+* {#s-bv26py <m-n8c4yp,arch} The Ghostty adapter exposes cursor fill as its sole live cursor color control.
+
+## Selection
+
+* {#s-kd35qz <m-p9q6jf,arch} The Ghostty adapter leaves selection colors under the control of Ghostty's own display settings.
+
+## Title override
+
+* {#s-r6wb7a <m-h6m4vs,arch} With Ghostty's `title-report` setting enabled, `get_title(fd)` requests the pane's application title using CSI 21 t, which reports the original even while a native title override is displayed.
+* {#s-n5jx2q <m-h6m4vs,arch} On Ghostty 1.4 for macOS, `set_title(fd, value, previous)` updates the native AppleScript `name override` only on the pane matching the terminal device for `fd` and only when its current override equals `previous`, with `None` representing no override.
+* {#s-b5cp9f <m-h6m4vs,arch} The title setter returns whether it applied the request, and a `None` value clears only the matching override.
+
 ## Input activity
 
 * {#s-c5x2vn <arch,m-f7r2hp} Input detection preserves delivery of every keystroke to its normal recipient.

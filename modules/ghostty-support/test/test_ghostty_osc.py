@@ -39,7 +39,43 @@ class GhosttyOscTests(unittest.TestCase):
             os.close(read_fd)
             os.close(write_fd)
 
+    # @proves s-e7yn9b
+    # @proves s-k5z4jc
+    # {#ut-n7k4ms}
+    def test_cursor_shape_uses_each_terminal_style_and_reset(self):
+        for shape, sequence in (
+            ("block", b"\x1b[2 q"),
+            ("bar", b"\x1b[6 q"),
+            ("underline", b"\x1b[4 q"),
+            ("blinking block", b"\x1b[1 q"),
+            ("blinking bar", b"\x1b[5 q"),
+            ("blinking underline", b"\x1b[3 q"),
+            (None, b"\x1b[0 q"),
+        ):
+            with self.subTest(shape=shape), patch.object(
+                macos_ghostty.os, "write"
+            ) as write:
+                macos_ghostty.set_cursor_shape(9, shape)
+                write.assert_called_once_with(9, sequence)
+
+    # @proves s-fw6v2n
+    # @proves s-q8tr6c
+    # @proves s-bv26py
+    # @proves s-kd35qz
+    # {#ut-d3r9kv}
+    def test_cursor_color_has_its_own_osc_set_and_reset(self):
+        with patch.object(macos_ghostty.os, "write") as write:
+            macos_ghostty.set_cursor_color(9, "#ea904a")
+            write.assert_called_once_with(9, b"\x1b]12;#ea904a\x1b\\")
+            write.reset_mock()
+            macos_ghostty.set_cursor_color(9, None)
+            write.assert_called_once_with(9, b"\x1b]112\x1b\\")
+        self.assertFalse(hasattr(macos_ghostty, "set_cursor_font"))
+        self.assertFalse(hasattr(macos_ghostty, "set_selection_background"))
+        self.assertFalse(hasattr(macos_ghostty, "set_selection_foreground"))
+
     # @proves s-q3kd7n
+    # @proves s-r6wb7a
     # {#ut-t7h2vm}
     def test_title_query_uses_the_retained_tty_and_restores_its_mode(self):
         peer, terminal = os.openpty()
@@ -51,11 +87,11 @@ class GhosttyOscTests(unittest.TestCase):
         def respond(fd, query):
             self.assertEqual(fd, terminal)
             self.assertEqual(query, b"\x1b[21t")
-            write_terminal(peer, b"\x1b]lGhostty Window\x1b\\")
+            write_terminal(peer, b"\x1b]lApp Original Title\x1b\\")
             return len(query)
 
         with patch.object(macos_ghostty.os, "write", side_effect=respond) as write:
-            self.assertEqual(macos_ghostty.get_title(terminal), "Ghostty Window")
+            self.assertEqual(macos_ghostty.get_title(terminal), "App Original Title")
         write.assert_called_once()
         restored_mode = termios.tcgetattr(terminal)
         # macOS sets PENDIN when the terminal returns to canonical mode.

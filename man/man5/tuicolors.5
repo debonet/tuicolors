@@ -24,13 +24,31 @@ Place catchalls before exceptions.
 Use an ordered YAML mapping or a sequence of one-key mappings.
 Use the sequence form to repeat a key such as
 .Ic include .
-Directory and app scopes may appear at the top level or inside one another.
-Every enclosing selector must match.
+The canonical hierarchy is directory, application, then status. For example
+.Bd -literal -offset indent
+- include: default
+- dir(*):
+    app(codex):
+      status(working):
+        colors: $theme.lighter
+      status(completed):
+        cursor: $theme.darker
+.Ed
+.Pp
+The corresponding field path is
+.Ql dir(*).app(codex).status(working).colors .
+On writes, omitted directory and status selectors default to
+.Sq * .
+The app defaults to the calling application, or
+.Sq *
+when called from a shell.
+For example,
+.Ql status(working).colors
+selects the same directory and status but uses the calling application's scope.
+Earlier files with legacy nesting remain readable.
 .Bl -tag -width Ds
-.It Ic directory Ns Pq Ar pattern
+.It Ic dir Ns Pq Ar pattern
 Match the working directory relative to this configuration file.
-.Ic dir Ns Pq Ar pattern
-is an alias.
 Use
 .Sq \&.
 for the directory containing the configuration file and
@@ -41,13 +59,15 @@ Match an app name using a shell glob.
 .It Ic status Ns Pq Ar pattern
 Match a state name using a shell glob.
 .It Ic colors
-Set the
-.Ic bg
-and
-.Ic font
-color channels independently.
-Outside a status scope this applies to every status in the containing
-scope.
+Set terminal background with
+.Ic colors.bg
+and foreground with
+.Ic colors.font .
+Assign a theme variant such as
+.Ql $theme.lighter
+to set both channels. Use
+.Ql status(*)
+to supply defaults for all statuses.
 .It Ic include
 Insert an installed theme by name or include a YAML file by path
 relative to the file containing the include.
@@ -67,6 +87,9 @@ provides human-readable text.
 Choose a state file relative to the app's working directory.
 The default is
 .Pa .tuicolors-state .
+Set this field at
+.Ql status(*)
+because the monitor reads it before it determines the active status.
 .It Ic allow-in-git
 Choose whether Git can track the configuration.
 The top-level setting in
@@ -131,6 +154,66 @@ A status may reference an entire palette variant such as
 or sequence both channels through a list of
 .Ql $status(...)
 references.
+.Sh STATUS VISUALS
+A status can set
+.Ic title ,
+.Ic cursor.shape ,
+.Ic cursor.colors.bg ,
+.Ic cursor.colors.font ,
+.Ic selection.colors.bg ,
+.Ic selection.colors.font ,
+.Ic wallpaper ,
+and
+.Ic shader .
+Each field inherits independently. YAML null clears an inherited field.
+The
+.Cm tuicolors clear
+command removes an explicit field so inheritance applies again.
+.Pp
+.Ic cursor.shape
+accepts
+.Ic block ,
+.Ic bar ,
+or
+.Ic underline ,
+optionally preceded by
+.Ic blinking
+for native on-and-off blinking.
+.Ic cursor.colors
+and
+.Ic selection.colors
+use independent
+.Ic bg
+and
+.Ic font
+color expressions, including timed animations.
+Use
+.Ql cursor: $theme.lighter
+or
+.Ql selection: $theme.lighter
+to take both values from a theme variant.
+Use \&\fBstatus(*)\fR to supply defaults for all statuses in the scope.
+Ghostty 1.4 applies cursor fill live. Cursor text and selection colors
+follow Ghostty's own settings.
+.Pp
+.Ic title
+applies one sed-style substitution to the original terminal title.
+For example,
+.Ql s/^/[waiting] /
+prefixes the existing title. An optional
+.Ic g
+flag replaces every match. On macOS, Ghostty 1.4 needs
+.Ql title-report = true
+and permission to use its Automation interface for the override.
+.Pp
+.Ic wallpaper
+is a path relative to the file defining the rule.
+.Ic shader
+names an extension registered with
+.Cm tuicolors shader install .
+Both fields can be described. Ghostty 1.4 applies its wallpapers and shaders
+through Ghostty configuration, so live selection of these two effects is
+unavailable in the adapter.
 .Sh STATE FILES
 Session states use a separate YAML file.
 Each entry records an app, an app-specific session ID, and a state string.
@@ -144,8 +227,15 @@ states:
 .Ed
 .Pp
 Use
-.Cm tuicolors state
-to update entries.
+.Cm tuicolors set
+or
+.Cm tuicolors clear
+with a path such as
+.Ql state.app(codex).session(example-session)
+to update or remove an entry in the app's configured state file.
+An empty
+.Ql session()
+uses the parent process ID.
 The built-in zsh integration reports
 .Ic working- Ns Ar command ,
 .Ic completed- Ns Ar command ,
@@ -170,14 +260,16 @@ is unset, the directory is
 .Sh EXAMPLES
 .Bd -literal -offset indent
 - include: default
-- status(working): $theme.darker
-- status(completed): $theme.lighter
-- app(codex):
-  - status(blocked): [$status(completed), $status(working)]
-- app(zsh):
-  - status(working-telnet):
-      colors:
-        bg: green
+- dir(*):
+    - app(*):
+        status(working): $theme.darker
+        status(completed): $theme.lighter
+    - app(codex):
+        status(blocked): [$status(completed), $status(working)]
+    - app(zsh):
+        status(working-telnet):
+          colors:
+            bg: green
 .Ed
 .Pp
 This assignment overrides the lighter background and preserves the other

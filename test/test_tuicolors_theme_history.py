@@ -96,7 +96,8 @@ class ThemeHistoryTests(unittest.TestCase):
     # @proves s-y5rc8m
     # @proves s-w2gv9n
     # @proves s-f3mn5p
-    # @proves s-j9br3v
+    # @proves s-v6h2nd
+    # @proves s-x4r8kf
     # @proves s-g5kd7x
     # @proves s-u8pb2h
     # {#it-jjicqt}
@@ -107,14 +108,14 @@ class ThemeHistoryTests(unittest.TestCase):
         self.history.write_text("zulu: 30\nbeta: 10\nalpha: 10\nuninstalled: 40\n")
         pick = Mock(return_value="random")
         with patch.dict(sys.modules, {"tuicolors_picker": SimpleNamespace(pick_theme=pick)}):
-            result = self.invoke("--dir", ".", "pick", "theme", "in", str(self.project),
-                                 "--app", "codex")
+            result = self.invoke("pick", "dir(.).app(codex).theme",
+                                 "in", str(self.project))
         self.assertEqual(result, (0, "", ""))
         pick.assert_called_once_with(
             ["zulu", "alpha", "beta", "never", "random", "unused"], self.project
         )
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
-            "directory(.)": [{"app(codex)": [{"include": "random"}]}],
+            "dir(.)": [{"app(codex)": [{"include": "random"}]}],
         })
         self.assertGreater(yaml.safe_load(self.history.read_text())["random"], 30)
 
@@ -129,15 +130,15 @@ class ThemeHistoryTests(unittest.TestCase):
         self.history.write_text("coolors_azure: 30\ncoolors_blue: 10\ncoolors_coral: 60\nother: 50\n")
         pick = Mock(return_value="coolors_amber")
         with patch.dict(sys.modules, {"tuicolors_picker": SimpleNamespace(pick_theme=pick)}):
-            result = self.invoke("--app", "editor", "pick", "theme", "coolors_[ab]*",
-                                 "in", str(self.project), "--dir", ".")
+            result = self.invoke("pick", "dir(.).app(editor).theme",
+                                 "coolors_[ab]*", "in", str(self.project))
         self.assertEqual(result, (0, "", ""))
         pick.assert_called_once_with(
             ["coolors_azure", "coolors_blue", "coolors_alpine", "coolors_amber"],
             self.project,
         )
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
-            "directory(.)": [{"app(editor)": [{"include": "coolors_amber"}]}],
+            "dir(.)": [{"app(editor)": [{"include": "coolors_amber"}]}],
         })
         self.assertGreater(yaml.safe_load(self.history.read_text())["coolors_amber"], 60)
 
