@@ -134,6 +134,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors shader list` | Lists the installed shader extensions. |
 | `tuicolors shader uninstall NAME` | Removes an extension by name. |
 | `tuicolors set THEME-FIELD NAME` | Applies a theme to `theme` or a scoped field such as `app(codex).theme`. `random` selects an installed name. |
+| `tuicolors add THEME-FIELD NAME` | Appends a named theme to the selected scope's theme stack. |
 | `tuicolors pick THEME-FIELD [PATTERN]` | Opens an interactive list of matching installed themes with lighter and darker previews. |
 | `tuicolors describe [FIELD ...]` | Shows the combined configuration or selected effective values. |
 | `tuicolors describe themes` | Lists theme names and descriptions, including the bundled default. |
@@ -143,7 +144,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors allow-in-git [true\|false]` | Sets whether Git can track the selected config. The default argument is `true`. |
 
 Config edits default to the current directory. Append `in DIRECTORY` to
-`set`, `clear`, `pick theme`, `color`, `statefile`, `reset`, or `allow-in-git`
+`set`, `add`, `clear`, `pick theme`, `color`, `statefile`, `reset`, or `allow-in-git`
 to select another directory. Quote paths with spaces. Supply scope in the field
 path, in `dir(pattern).app(pattern).status(pattern)` order. Directory patterns
 are relative to the configuration file. Omitted directory and status patterns
@@ -269,9 +270,9 @@ tuicolors describe 'app(codex).status(blocked).selection.colors'
 `shader` accepts an extension name, such as `pane_glow`. Register a file
 such as `pane_glow.glsl` with `tuicolors shader install`. Extensions live in
 `$XDG_CONFIG_HOME/tuicolors/shaders` or `~/.config/tuicolors/shaders`.
-These two fields can be configured and inspected. Ghostty 1.4 exposes
-wallpaper and shader loading through its own configuration, so the monitor
-reports live requests for either field as unavailable on that adapter.
+Ghostty loads wallpapers and shaders through its own configuration.
+Installing a custom theme or shader that needs an unavailable live effect
+prints a warning once per terminal kind and effect.
 
 ```yaml
 dir(services/*):
@@ -364,13 +365,25 @@ by 180 degrees, invert saturation, and invert value, respectively.
 `contrast` returns white for colors darker than mid-gray (`#808080`)
 and black for colors at or above it, using relative luminance.
 Modifiers closest to the color apply first, so `opposite_brightness 0.8 * blue`
-darkens blue before inverting its value. A comma-separated
-sequence or YAML list repeats, with 500 ms per frame unless a duration in
-milliseconds follows the color. For example, `[blue, 1000, white, 250]`
-shows blue for one second and white for a quarter second. If a comma-separated
-expression also matches a color name, use a YAML list or explicit frame
-durations to select the sequence. A single color stays steady. Presets take
-one base color.
+darkens blue before inverting its value. A comma-separated sequence or
+YAML list repeats. A color in a sequence defaults to 500 ms. A number after
+a color, nested list, or reference gives that item a total playback time in
+milliseconds. Inside that time, a compound pattern follows its own timing,
+repeats as needed, and is cut off at the end of the window.
+
+```yaml
+colors:
+  bg: [['#ff0000', '#00ff00'], 2000, '#0000ff', 1000]
+  font: [[white, yellow, stop], 2000, white, stop]
+```
+
+The background alternates red and green for two seconds, then displays
+blue for one second before repeating. `stop` gives its preceding item an
+unlimited duration. The font example shows white for 500 ms and yellow
+for 1500 ms, then holds white. The enclosing 2000 ms window cuts off the
+inner `stop`. A single unsequenced color stays steady. Presets take one
+base color. Use a YAML list if a comma-separated expression also matches a
+color name.
 Quote hex colors beginning with `#` in shell commands and YAML. For example,
 use `tuicolor set completed '#050505'` or
 `status(completed): {colors: {bg: '#050505'}}`.
@@ -408,16 +421,17 @@ dir(bar):
 
 Use `$status(working).colors.bg` or `$status(working).colors.font` to reuse a color from the same
 app. References use the final matching values after theme and directory
-overrides. A reference to a sequence keeps its timing unless you supply a
-duration after the reference. Quote references on the command line so the
-shell leaves them intact.
+overrides. A reference in a sequence plays one pass at its own timing by
+default. A duration after the reference bounds playback while preserving
+the original frame times. Quote references on the command line so the shell
+leaves them intact.
 
 ## Themes
 
 Setup registers 21 stock palettes, 192 Coolors palettes, and a visual styles
-pack with cursor shapes, title formats, wallpaper images, and combined themes.
-Each color palette includes cursor fill and text colors for its lighter and
-darker variants. [Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md) · [Visual styles pack](theme-packs/visual-styles/README.md)
+pack with cursor shapes, title formats, and combined themes. Each color theme
+includes cursor and ANSI palette colors in its lighter and darker variants.
+[Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md) · [Visual styles pack](theme-packs/visual-styles/README.md)
 
 Search themes by name, description, or setting. Matches ignore case and
 include settings from constituent themes. Quote a shell glob to pass it to
@@ -425,13 +439,13 @@ tuicolors. Results show matching names and descriptions.
 
 ```sh
 tuicolors find themes block
-tuicolors find themes wallpaper
+tuicolors find themes palette
 tuicolors find themes '*denim'
 ```
 
 Open the picker to compare the lighter and darker colors side by side with
-the list. Recent choices from `pick theme` and `set theme` appear first, and
-the rest are alphabetical. Use the up and down arrows to move, Enter to apply
+the list. Recent choices from `pick theme`, `set theme`, and `add theme`
+appear first, and the rest are alphabetical. Use the up and down arrows to move, Enter to apply
 the highlighted theme, and Escape to leave the current settings in place.
 Pass a quoted shell glob to filter the list by theme name. The pattern is
 case-sensitive.
@@ -468,8 +482,19 @@ dir(*):
 To customize the theme afterward, add rules below its include. Remove that
 `include:` entry to stop applying the theme. A directory-scoped theme assignment
 replaces earlier includes for the selected directory scope and adds the
-new include at the end of the file. To layer multiple themes, add their
-includes directly to the config in the order you want them applied.
+new include at the end of the file.
+
+Use `add theme` to layer an installed theme over your existing rules. The new
+include goes last in the selected scope. For example, this keeps the palette
+and title rules from `style_focus` and uses the block cursor.
+
+```sh
+tuicolors set theme style_focus
+tuicolors add theme cursor_block
+```
+
+Use `tuicolors add 'dir(.).app(codex).theme' cursor_block` to apply the
+overlay to Codex in the current directory only.
 
 `tuicolors install codex` adds this default to `~/.tuicolors`. The blocked
 animation uses the effective completed colors first, then the working colors.
@@ -546,9 +571,54 @@ also sets `theme.name` in the same scope. If a named theme includes other
 themes, its own name is the final name for that include. Inspect the name
 with `tuicolors describe theme.name`.
 
-A variant can have `colors`, `cursor`, `selection`, `title`, `wallpaper`, and
-`shader` fields. Set a status to the whole variant to use all its fields.
+A variant can have `colors`, `palette`, `cursor`, `selection`, `title`,
+`wallpaper`, and `shader` fields. Set a status to the whole variant to use all
+its fields.
 Separate includes can supply different fields of the same variant.
+
+### ANSI palettes and variant animation
+
+Under a theme variant or a status, `palette` accepts `black`, `red`, `green`,
+`yellow`, `blue`, `purple`, `cyan`, and `white`. Each entry can define `bg`
+and `font` using the same color expressions as terminal colors.
+
+```yaml
+theme:
+  description: Shades of blue with a muted red accent.
+  lighter:
+    colors: $theme.lighter.palette.black
+    palette:
+      black: {bg: '#202954', font: '#e4e8fc'}
+      red: {bg: '#54293c', font: '#ff9aa6'}
+  darker:
+    palette:
+      black: {bg: '#101838', font: '#ccd7fc'}
+      red: {bg: '#402035', font: '#ed8494'}
+    colors: $theme.darker.palette.black
+```
+
+The `colors` reference copies both channels. Use
+`$theme.lighter.palette.red.font` to reference just one channel. References
+can point to a field declared later and use the final merged settings.
+Ghostty shares each ANSI index between foreground and background. Tuicolors
+sets that index with `font` when supplied and falls back to `bg`.
+
+```sh
+tuicolors set 'dir(*).app(codex).status(working).palette.red.font' '#ff9aa6'
+```
+
+```yaml
+- include: shades_of_blue
+- app(codex):
+    status(completed): $theme.lighter
+    status(working): $theme.darker
+    status(blocked): [$theme.darker, 600, $theme.lighter, 400]
+```
+
+The sequence animates matching terminal, palette, cursor, and selection
+colors with shared frame durations. Each non-color field uses its first
+defined value. Inspect the resulting palette or one leaf with
+`tuicolors describe 'app(codex).status(blocked).palette.red.font'`.
 
 Save the following as `sea_foam_alert.yml` to extend the installed
 `sea_foam` theme.
@@ -575,6 +645,8 @@ blocked Codex sessions yellow text.
 
 Installed themes live in `$XDG_CONFIG_HOME/tuicolors/themes`, which defaults
 to `~/.config/tuicolors/themes` when `XDG_CONFIG_HOME` is unset.
+Setup adds ANSI palette data to installed bundled themes that still match
+their original definitions. It preserves customized settings and custom themes.
 Use `tuicolors theme install --replace sea_foam.yml` to replace a theme and
 `tuicolors theme uninstall sea_foam` to remove it. Remove or replace any
 references to a theme you uninstall.
@@ -758,6 +830,8 @@ name so `tuicolors restart` can select the same adapter from another terminal.
   Accept `None` to restore the adapter default. A title adapter can implement
   `set_title(fd, value, previous)` to update its override only when it still
   owns the previous value and return whether the change applied.
+- Implement `set_palette_color(fd, index, color)` to apply colors to the
+  eight base ANSI slots. A `None` color restores just that slot's default.
 - Optionally implement `watch_input(fd)` to return a callable that reports
   new input activity on that terminal. The callable must leave input available
   to the foreground application. It can provide `close()` to release any

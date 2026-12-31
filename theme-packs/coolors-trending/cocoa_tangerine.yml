@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cocoa and tangerine backgrounds and pearl or onyx text.
   lighter:
+    palette:
+      black: {bg: '#ed6e47', font: '#141110'}
+      red: {bg: '#f6673f', font: '#471c14'}
+      green: {bg: '#e07d3c', font: '#0c3009'}
+      yellow: {bg: '#f6733e', font: '#34270e'}
+      blue: {bg: '#de6e5d', font: '#102558'}
+      purple: {bg: '#f46158', font: '#450e52'}
+      cyan: {bg: '#d98157', font: '#022f29'}
+      white: {bg: '#ed6e47', font: '#2e2724'}
     colors:
       bg: '#ff531f'
       font: '#312519'
@@ -10,6 +19,15 @@ theme:
         bg: '#513d29'
         font: '#f7f9f9'
   darker:
+    palette:
+      black: {bg: '#4d3e31', font: '#afaca9'}
+      red: {bg: '#5d3827', font: '#df9c91'}
+      green: {bg: '#465a26', font: '#7fe774'}
+      yellow: {bg: '#644b29', font: '#dcbd7f'}
+      blue: {bg: '#423f4c', font: '#90abec'}
+      purple: {bg: '#5f334a', font: '#db91ec'}
+      cyan: {bg: '#3d604b', font: '#62f8e4'}
+      white: {bg: '#574738', font: '#f5f5f4'}
     colors:
       bg: '#513d29'
       font: '#f7f9f9'

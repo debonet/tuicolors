@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cocoa and ash backgrounds and lemon or cream text.
   lighter:
+    palette:
+      black: {bg: '#626c78', font: '#f2f3f3'}
+      red: {bg: '#7a6860', font: '#fdf0e7'}
+      green: {bg: '#4e766a', font: '#e1f8e7'}
+      yellow: {bg: '#6b7061', font: '#f6f3dc'}
+      blue: {bg: '#4f648b', font: '#f0f3fc'}
+      purple: {bg: '#6e598b', font: '#faf0fc'}
+      cyan: {bg: '#4d7579', font: '#e0f7f2'}
+      white: {bg: '#626c78', font: '#f5f5f5'}
     colors:
       bg: '#637081'
       font: '#fdf3da'
@@ -10,6 +19,15 @@ theme:
         bg: '#f7c548'
         font: '#514b23'
   darker:
+    palette:
+      black: {bg: '#504b2f', font: '#bbbab5'}
+      red: {bg: '#61451a', font: '#f6a86e'}
+      green: {bg: '#425d2b', font: '#7cdf96'}
+      yellow: {bg: '#635a23', font: '#dfd27c'}
+      blue: {bg: '#424947', font: '#a2b9ef'}
+      purple: {bg: '#613e47', font: '#e1a5ef'}
+      cyan: {bg: '#435e3c', font: '#7cdfc9'}
+      white: {bg: '#575233', font: '#f5f5f4'}
     colors:
       bg: '#514b23'
       font: '#f7c548'

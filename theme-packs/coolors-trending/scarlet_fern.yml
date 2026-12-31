@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with scarlet and fern backgrounds and peach or onyx text.
   lighter:
+    palette:
+      black: {bg: '#6da566', font: '#111311'}
+      red: {bg: '#7e9757', font: '#4d0e08'}
+      green: {bg: '#64b05b', font: '#0e2c0b'}
+      yellow: {bg: '#7dae58', font: '#2d2506'}
+      blue: {bg: '#60a375', font: '#0d2646'}
+      purple: {bg: '#779775', font: '#400d4b'}
+      cyan: {bg: '#60ab75', font: '#0a2934'}
+      white: {bg: '#6da566', font: '#242723'}
     colors:
       bg: '#519d48'
       font: '#480e0a'
@@ -10,6 +19,15 @@ theme:
         bg: '#480e0a'
         font: '#519d48'
   darker:
+    palette:
+      black: {bg: '#9f322a', font: '#dbd5d4'}
+      red: {bg: '#b22217', font: '#f9cbc7'}
+      green: {bg: '#90441c', font: '#a4e69c'}
+      yellow: {bg: '#a23b15', font: '#eed572'}
+      blue: {bg: '#8a323f', font: '#c1d8f3'}
+      purple: {bg: '#a9213f', font: '#eecaf6'}
+      cyan: {bg: '#8a3e3f', font: '#a9deef'}
+      white: {bg: '#9f322a', font: '#f6f4f4'}
     colors:
       bg: '#b42318'
       font: '#eed893'

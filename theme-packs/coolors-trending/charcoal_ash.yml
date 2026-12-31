@@ -2,6 +2,15 @@
 theme:
   description: Soft and earthy, with charcoal and ash backgrounds and pearl or onyx text.
   lighter:
+    palette:
+      black: {bg: '#8e9993', font: '#121212'}
+      red: {bg: '#9c8e85', font: '#45110c'}
+      green: {bg: '#81a68c', font: '#082910'}
+      yellow: {bg: '#9ca385', font: '#272307'}
+      blue: {bg: '#8093a1', font: '#0e204d'}
+      purple: {bg: '#978ba1', font: '#3b0c46'}
+      cyan: {bg: '#83a49a', font: '#0b2721'}
+      white: {bg: '#8e9993', font: '#222322'}
     colors:
       bg: '#7e8d85'
       font: '#181918'
@@ -10,6 +19,15 @@ theme:
         bg: '#f0f7f4'
         font: '#3c493f'
   darker:
+    palette:
+      black: {bg: '#3f4841', font: '#b2b3b2'}
+      red: {bg: '#594035', font: '#ed9f97'}
+      green: {bg: '#34623f', font: '#76e591'}
+      yellow: {bg: '#595e35', font: '#e7d874'}
+      blue: {bg: '#33485c', font: '#9bb3ee'}
+      purple: {bg: '#523d5c', font: '#de9bee'}
+      cyan: {bg: '#365d4f', font: '#80dbc8'}
+      white: {bg: '#465048', font: '#f5f5f5'}
     colors:
       bg: '#3c493f'
       font: '#f0f7f4'

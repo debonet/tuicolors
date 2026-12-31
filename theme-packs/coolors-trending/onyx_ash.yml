@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with onyx and ash backgrounds and pearl or onyx text.
   lighter:
+    palette:
+      black: {bg: '#848a99', font: '#0b0b0b'}
+      red: {bg: '#8f868d', font: '#120905'}
+      green: {bg: '#79998a', font: '#030d02'}
+      yellow: {bg: '#8f918d', font: '#0d0b04'}
+      blue: {bg: '#7685a6', font: '#040a19'}
+      purple: {bg: '#8d7da6', font: '#150419'}
+      cyan: {bg: '#7697a6', font: '#020d0d'}
+      white: {bg: '#848a99', font: '#0b0b0b'}
     colors:
       bg: '#70798c'
       font: '#000000'
@@ -10,6 +19,15 @@ theme:
         bg: '#f5f1ed'
         font: '#252323'
   darker:
+    palette:
+      black: {bg: '#363434', font: '#a6a5a5'}
+      red: {bg: '#452f26', font: '#da9d81'}
+      green: {bg: '#264721', font: '#7fe774'}
+      yellow: {bg: '#453d26', font: '#dac881'}
+      blue: {bg: '#232d47', font: '#7496e7'}
+      purple: {bg: '#422147', font: '#d174e7'}
+      cyan: {bg: '#234647', font: '#74e2e7'}
+      white: {bg: '#363434', font: '#f5f5f5'}
     colors:
       bg: '#252323'
       font: '#f5f1ed'

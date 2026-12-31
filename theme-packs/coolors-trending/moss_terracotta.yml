@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with moss and terracotta backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#b07f58', font: '#0c0b0b'}
+      red: {bg: '#bc784c', font: '#140805'}
+      green: {bg: '#a48d4b', font: '#040e03'}
+      yellow: {bg: '#bd854b', font: '#0e0b03'}
+      blue: {bg: '#a17967', font: '#050b1a'}
+      purple: {bg: '#b87167', font: '#16051a'}
+      cyan: {bg: '#a18c67', font: '#020d0d'}
+      white: {bg: '#b07f58', font: '#0c0b0a'}
     colors:
       bg: '#ac6934'
       font: '#0b0906'
@@ -10,6 +19,15 @@ theme:
         bg: '#0b0906'
         font: '#ac6934'
   darker:
+    palette:
+      black: {bg: '#785b39', font: '#dddbd8'}
+      red: {bg: '#87522a', font: '#f3d4cb'}
+      green: {bg: '#5d6424', font: '#a2ed9a'}
+      yellow: {bg: '#7b5a24', font: '#eed9a3'}
+      blue: {bg: '#63534e', font: '#d0dbf7'}
+      purple: {bg: '#82484e', font: '#f0d1f7'}
+      cyan: {bg: '#5b6448', font: '#94e9ed'}
+      white: {bg: '#785b39', font: '#f5f5f4'}
     colors:
       bg: '#7e592c'
       font: '#f1d8c0'

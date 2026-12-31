@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with plum and scarlet backgrounds and tangerine text.
   lighter:
+    palette:
+      black: {bg: '#90185c', font: '#ccbec6'}
+      red: {bg: '#9f0c3f', font: '#fbb09b'}
+      green: {bg: '#7e2e48', font: '#7fe774'}
+      yellow: {bg: '#a62a42', font: '#f8db62'}
+      blue: {bg: '#770274', font: '#c0bbfc'}
+      purple: {bg: '#910274', font: '#ddb2fc'}
+      cyan: {bg: '#7a2d6e', font: '#74e2e7'}
+      white: {bg: '#90185c', font: '#f6f4f5'}
     colors:
       bg: '#9e0059'
       font: '#ffbd00'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffbd00'
         font: '#9e0059'
   darker:
+    palette:
+      black: {bg: '#42188c', font: '#a39bb0'}
+      red: {bg: '#5d0d70', font: '#f88362'}
+      green: {bg: '#352e76', font: '#7fe774'}
+      yellow: {bg: '#5d2a70', font: '#f8db62'}
+      blue: {bg: '#2e02a0', font: '#948cfa'}
+      purple: {bg: '#400290', font: '#c378f9'}
+      cyan: {bg: '#312d9c', font: '#74e2e7'}
+      white: {bg: '#43188d', font: '#f4f4f6'}
     colors:
       bg: '#390099'
       font: '#ffbd00'

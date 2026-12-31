@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with blush and pearl backgrounds and cocoa or wine text.
   lighter:
+    palette:
+      black: {bg: '#e7ccd4', font: '#131011'}
+      red: {bg: '#f4bec9', font: '#861321'}
+      green: {bg: '#dee0cd', font: '#1d7214'}
+      yellow: {bg: '#f3d9c8', font: '#6e6314'}
+      blue: {bg: '#d5d0e5', font: '#0d588c'}
+      purple: {bg: '#f4bedf', font: '#871272'}
+      cyan: {bg: '#d9dde7', font: '#0b6c78'}
+      white: {bg: '#e7ccd4', font: '#5b4d51'}
     colors:
       bg: '#f7d6e0'
       font: '#6d515f'
@@ -10,6 +19,15 @@ theme:
         bg: '#6d515f'
         font: '#f7d6e0'
   darker:
+    palette:
+      black: {bg: '#e3b4cc', font: '#131012'}
+      red: {bg: '#f1a7c1', font: '#861321'}
+      green: {bg: '#d6c4be', font: '#186011'}
+      yellow: {bg: '#f0c0be', font: '#5c5210'}
+      blue: {bg: '#d4bedf', font: '#0d5689'}
+      purple: {bg: '#f1a6d6', font: '#871272'}
+      cyan: {bg: '#d1c3dd', font: '#095c66'}
+      white: {bg: '#e4b6cd', font: '#5b4d54'}
     colors:
       bg: '#f2b5d4'
       font: '#484a4a'

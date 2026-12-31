@@ -1,7 +1,7 @@
 """Watch the current shell directory and paint the monitor's retained terminal."""
 
 import fcntl
-from itertools import cycle
+from itertools import accumulate, cycle
 import math
 import os
 from pathlib import Path
@@ -12,10 +12,13 @@ import subprocess
 import sys
 import time
 
-from tuicolors_colors import COLOR_CHANNELS, TITLE, resolve
+from tuicolors_colors import (
+    COLOR_CHANNELS, TITLE, ColorWindow, color_expressions, resolve,
+)
 from tuicolors_config import Config, config_sources
 from tuicolors_files import file_stamp
 from tuicolors_state import SHELL_APPS, selected_state
+from tuicolors_visuals import ANSI_PALETTE_NAMES
 
 POLL = 0.05
 REPAINT_GRACE = 0.5
@@ -56,11 +59,52 @@ def log_error(message):
 
 
 class ColorTrack:
+    # @implements s-k8p4vb
+    # @implements s-c2u9mz
+    # @implements s-h8k2vq
+    # @implements s-b9j3xm
+    # @tested-by #ut-c2w7bx
+    # @tested-by #ut-z8f6np
+    # @tested-by #ut-g7m3zs
+    # @tested-by #ut-v5h9mq
+    # #im-d62a1fe3
+    @staticmethod
+    def frame_at(frames, elapsed):
+        ends = tuple(accumulate(duration or math.inf for _, duration in frames))
+        period = ends[-1]
+        if math.isfinite(period):
+            elapsed %= period
+        start = 0.0
+        for (expression, _), end in zip(frames, ends):
+            if elapsed < end:
+                remaining = end - elapsed
+                if isinstance(expression, ColorWindow):
+                    expression, child_remaining = ColorTrack.frame_at(
+                        expression.frames, elapsed - start,
+                    )
+                    remaining = min(remaining, child_remaining)
+                return expression, remaining
+            start = end
+
+    @staticmethod
+    def is_animated(frames):
+        if not frames:
+            return False
+        expression, duration = frames[0]
+        return isinstance(expression, ColorWindow) or (
+            duration != math.inf and (len(frames) > 1 or duration is not None)
+        )
+
     def __init__(self, frames, paint, *, paused=False):
         frames = frames or [(None, None)]
-        self.first = frames[0][0]
-        self.animated = len(frames) > 1 or frames[0][1] is not None
-        self.frames = cycle(frames)
+        self.first = next(color_expressions(frames))
+        self.animated = self.is_animated(frames)
+        self.window = frames if any(
+            isinstance(expression, ColorWindow) for expression, _ in frames
+        ) else None
+        self.window_started = None
+        self.frames = cycle(frames) if self.window is None else None
+        self.expression = NO_COLOR_WRITE
         self.paint = paint
         self.next_frame = self.next_paint = 0.0
         if paused:
@@ -69,17 +113,35 @@ class ColorTrack:
     def freeze(self):
         if self.animated:
             self.frames = cycle([(self.first, None)])
+            self.window = None
             self.next_frame = 0.0
             self.animated = False
 
-    def update(self, fd, now, directory, title):
+    def update(self, fd, now, directory, title, *, write_default=True):
         written = NO_COLOR_WRITE
         if now >= self.next_frame:
-            self.expression, duration = next(self.frames)
-            self.next_frame = now + (duration or math.inf)
-            self.next_paint = 0.0
+            if self.window is None:
+                self.expression, duration = next(self.frames)
+                self.next_paint = 0.0
+            else:
+                if self.window_started is None:
+                    self.window_started = now
+                expression, duration = self.frame_at(
+                    self.window, now - self.window_started,
+                )
+                if expression != self.expression:
+                    self.expression = expression
+                    self.next_paint = 0.0
+            self.next_frame = max(
+                now + (duration or math.inf), math.nextafter(now, math.inf),
+            )
+            if self.next_frame == math.inf:
+                self.animated = False
         if now >= self.next_paint:
             color = resolve(self.expression, directory.name, title) if self.expression else None
+            if color is None and not write_default:
+                self.next_paint = math.inf
+                return self.next_frame, written
             try:
                 self.paint(fd, color)
             except BlockingIOError:
@@ -92,9 +154,9 @@ class ColorTrack:
 
 class StatusVisuals:
     # @implements s-tm2m8j
-    # @implements s-tm2m8k
+    # @implements s-j7p2kw
     # @implements s-w7a9kx
-    # @implements s-t4s9mq
+    # @implements s-c7y2ph
     # @tested-by #ut-v7c4kl
     # @tested-by #ut-j8k6pf
     # @tested-by #ut-p9z3mh
@@ -127,7 +189,8 @@ class StatusVisuals:
                 available = self.supports_cursor_shape(value)
             if paint is not None:
                 self.pending[field] = value if available else None
-            if not available and value is not None:
+            if (field == "cursor.shape" and not available
+                    and value is not None):
                 log_error(f"{field} is unavailable in this terminal: {value}")
 
     def update(self, *, retry=True):
@@ -290,6 +353,12 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tk24dz
     # @implements s-hm56qw
     # @implements s-wm39gt
+    # @implements s-v6p2da
+    # @implements s-w8r3cf
+    # @implements s-n2j8tx
+    # @implements s-f6k2vg
+    # @implements s-y3z7mc
+    # @implements s-q5r8ny
     # @implements s-tm2m8j
     # @implements s-tm2m8l
     # @implements s-tm2m8n
@@ -308,6 +377,10 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @tested-by #ut-c4b6nm
     # @tested-by #ut-s6n2hp
     # @tested-by #ut-a4cm6d
+    # @tested-by #ut-h6b2pq
+    # @tested-by #ut-u8z5df
+    # @tested-by #ut-r7p6zc
+    # @tested-by #ut-b4q8kt
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
     optional_painters = {
         channel: paint
@@ -319,6 +392,16 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
         )
         if (paint := getattr(terminal, method, None)) is not None
     }
+    set_palette_color = getattr(terminal, "set_palette_color", None)
+    palette_painters = {}
+    if set_palette_color is not None:
+        palette_painters = {
+            f"palette.{name}": lambda fd, color, index=index: set_palette_color(
+                fd, index, color,
+            )
+            for index, name in enumerate(ANSI_PALETTE_NAMES)
+        }
+    optional_painters.update(palette_painters)
     painters.update(optional_painters)
     visuals = StatusVisuals(terminal, fd)
     start_repaint = getattr(terminal, "start_repaint", None)
@@ -369,8 +452,12 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                           definitions.color("completed", channel=channel) for channel in COLOR_CHANNELS}
                 read_visuals = getattr(definitions, "visuals", None)
                 settings = read_visuals(state) if read_visuals is not None else {}
-                frames.update((channel, settings.get(channel))
-                              for channel in optional_painters)
+                for channel in optional_painters:
+                    if channel in palette_painters:
+                        frames[channel] = (settings.get(f"{channel}.font")
+                                           or settings.get(f"{channel}.bg"))
+                    else:
+                        frames[channel] = settings.get(channel)
                 current = (directory, app, state, frames, settings)
                 if selection is None or selection[:3] != current[:3]:
                     working = state == "working" or state.startswith("working-")
@@ -401,11 +488,20 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                     paused = False
                 previous_frames = plan[3] if plan is not None else {}
                 frames = selection[3]
+                reset_animations = same_context and not paused and any(
+                    sequence != previous_frames[channel]
+                    and (ColorTrack.is_animated(sequence) or
+                         ColorTrack.is_animated(previous_frames[channel]))
+                    for channel, sequence in frames.items()
+                )
                 for channel, sequence in frames.items():
-                    if same_context and sequence == previous_frames[channel]:
+                    if (same_context and sequence == previous_frames[channel]
+                            and not (reset_animations
+                                     and ColorTrack.is_animated(sequence))):
                         continue
                     managed = channel in managed_colors
-                    if channel in optional_painters and sequence is None and not managed:
+                    if (channel in optional_painters and sequence is None
+                            and not managed):
                         tracks.pop(channel, None)
                         continue
                     if (sequence is not None or managed
@@ -425,7 +521,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                     visuals.update_title(None)
                 uses_title = title_rule is not None or any(
                     TITLE.search(expression) for sequence in frames.values()
-                    for expression, _ in sequence or [] if expression is not None
+                    for expression in color_expressions(sequence or ())
+                    if expression is not None
                 )
                 next_title = 0.0
 
@@ -456,7 +553,11 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
             next_update = min(now + POLL, pending_deadline)
             foreground_changed = False
             for channel, track in tracks.items():
-                next_track, written = track.update(fd, now, plan[0], title)
+                write_default = (channel not in palette_painters
+                                 or channel in managed_colors)
+                next_track, written = track.update(
+                    fd, now, plan[0], title, write_default=write_default,
+                )
                 next_update = min(next_update, next_track)
                 if written is not NO_COLOR_WRITE:
                     wrote = True
@@ -464,7 +565,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                         if written is None:
                             managed_colors.pop(channel, None)
                         else:
-                            managed_colors[channel] = optional_painters[channel]
+                            managed_colors[channel] = painters[channel]
                     if channel == "font" and written != last_foreground:
                         last_foreground = written
                         foreground_changed = True

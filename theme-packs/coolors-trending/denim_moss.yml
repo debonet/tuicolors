@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with denim and moss backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#889a6c', font: '#121211'}
+      red: {bg: '#99905b', font: '#3c1104'}
+      green: {bg: '#85a561', font: '#14230a'}
+      yellow: {bg: '#99a25b', font: '#271e02'}
+      blue: {bg: '#7b9879', font: '#0c1f37'}
+      purple: {bg: '#908c7a', font: '#350b3e'}
+      cyan: {bg: '#7aa17a', font: '#082229'}
+      white: {bg: '#889a6c', font: '#1f1f1d'}
     colors:
       bg: '#758e4f'
       font: '#251a07'
@@ -10,6 +19,15 @@ theme:
         bg: '#251a07'
         font: '#758e4f'
   darker:
+    palette:
+      black: {bg: '#3e6480', font: '#dadcde'}
+      red: {bg: '#575767', font: '#fbd3c7'}
+      green: {bg: '#366865', font: '#c1e6ab'}
+      yellow: {bg: '#4f655d', font: '#f7d980'}
+      blue: {bg: '#2f6290', font: '#cbddf4'}
+      purple: {bg: '#4c5192', font: '#f0d1f7'}
+      cyan: {bg: '#2b6686', font: '#b3e3f0'}
+      white: {bg: '#3e6480', font: '#f4f5f5'}
     colors:
       bg: '#33658a'
       font: '#fbdba0'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with brick and sage backgrounds and cream or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#a69f93', font: '#121212'}
+      red: {bg: '#b69682', font: '#581b08'}
+      green: {bg: '#9aad85', font: '#0e370a'}
+      yellow: {bg: '#b6ab82', font: '#362e05'}
+      blue: {bg: '#9799a1', font: '#122b67'}
+      purple: {bg: '#ae91a1', font: '#4f115e'}
+      cyan: {bg: '#97aba1', font: '#093435'}
+      white: {bg: '#a69f93', font: '#302f2e'}
     colors:
       bg: '#9e9585'
       font: '#322b26'
@@ -10,6 +19,15 @@ theme:
         bg: '#322b26'
         font: '#9e9585'
   darker:
+    palette:
+      black: {bg: '#9d5024', font: '#ece9e7'}
+      red: {bg: '#b14510', font: '#fce5de'}
+      green: {bg: '#896314', font: '#cbf5c6'}
+      yellow: {bg: '#9f570e', font: '#f7eba4'}
+      blue: {bg: '#87493a', font: '#e3eafa'}
+      purple: {bg: '#a63e3a', font: '#f6e5fa'}
+      cyan: {bg: '#87633a', font: '#c3f3f5'}
+      white: {bg: '#9d5024', font: '#f6f5f4'}
     colors:
       bg: '#b04b10'
       font: '#fce6d8'

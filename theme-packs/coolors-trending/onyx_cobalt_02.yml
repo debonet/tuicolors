@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with onyx and cobalt backgrounds and lilac or lavender text.
   lighter:
+    palette:
+      black: {bg: '#195591', font: '#c2c9cf'}
+      red: {bg: '#30477e', font: '#f2bbb5'}
+      green: {bg: '#0d6274', font: '#7fe774'}
+      yellow: {bg: '#2f637b', font: '#e7d874'}
+      blue: {bg: '#0e52a0', font: '#bac9eb'}
+      purple: {bg: '#2944a4', font: '#e8b8f3'}
+      cyan: {bg: '#045596', font: '#7ad3f8'}
+      white: {bg: '#1a5794', font: '#f4f5f6'}
     colors:
       bg: '#0353a4'
       font: '#c6c9d1'
@@ -10,6 +19,15 @@ theme:
         bg: '#c6c9d1'
         font: '#0353a4'
   darker:
+    palette:
+      black: {bg: '#182743', font: '#9ba3b0'}
+      red: {bg: '#2e182d', font: '#e77f74'}
+      green: {bg: '#0c3b2d', font: '#7fe774'}
+      yellow: {bg: '#2e362d', font: '#e7d874'}
+      blue: {bg: '#0c234f', font: '#819dda'}
+      purple: {bg: '#271553', font: '#d174e7'}
+      cyan: {bg: '#033258', font: '#64ccf7'}
+      white: {bg: '#182743', font: '#f4f4f6'}
     colors:
       bg: '#001233'
       font: '#979dac'

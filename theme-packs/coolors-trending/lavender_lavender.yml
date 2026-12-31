@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with two shades of lavender and charcoal or cocoa text.
   lighter:
+    palette:
+      black: {bg: '#bab3c8', font: '#121112'}
+      red: {bg: '#c9a9bb', font: '#822117'}
+      green: {bg: '#afc2ba', font: '#15530f'}
+      yellow: {bg: '#c8beba', font: '#51480e'}
+      blue: {bg: '#b0a9d2', font: '#252574'}
+      purple: {bg: '#bba9d2', font: '#4f2574'}
+      cyan: {bg: '#acc0d6', font: '#0e4f52'}
+      white: {bg: '#bab3c8', font: '#48474b'}
     colors:
       bg: '#bbb2ce'
       font: '#474450'
@@ -10,6 +19,15 @@ theme:
         bg: '#474450'
         font: '#bbb2ce'
   darker:
+    palette:
+      black: {bg: '#b3adc5', font: '#121112'}
+      red: {bg: '#c4a6b9', font: '#7e2016'}
+      green: {bg: '#a8bcb6', font: '#134d0e'}
+      yellow: {bg: '#c2b8b6', font: '#4b430d'}
+      blue: {bg: '#a9a4ce', font: '#252574'}
+      purple: {bg: '#b4a4ce', font: '#4f2574'}
+      cyan: {bg: '#a6bbd2', font: '#0e4a4d'}
+      white: {bg: '#b3adc5', font: '#434246'}
     colors:
       bg: '#b2aac9'
       font: '#3f3b46'

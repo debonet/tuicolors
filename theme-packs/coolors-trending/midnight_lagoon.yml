@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with midnight and lagoon backgrounds and ice text.
   lighter:
+    palette:
+      black: {bg: '#174175', font: '#a5aeb8'}
+      red: {bg: '#30386b', font: '#eb968d'}
+      green: {bg: '#0d5b6b', font: '#7fe774'}
+      yellow: {bg: '#30566b', font: '#e7d874'}
+      blue: {bg: '#043d8c', font: '#81aef9'}
+      purple: {bg: '#283592', font: '#db91ec'}
+      cyan: {bg: '#075994', font: '#6de0ee'}
+      white: {bg: '#1a4882', font: '#f4f5f6'}
     colors:
       bg: '#023e8a'
       font: '#caf0f8'
@@ -10,6 +19,15 @@ theme:
         bg: '#00b4d8'
         font: '#03045e'
   darker:
+    palette:
+      black: {bg: '#1a1b62', font: '#9c9cb0'}
+      red: {bg: '#300e4c', font: '#e77f74'}
+      green: {bg: '#0e314c', font: '#7fe774'}
+      yellow: {bg: '#302c4c', font: '#e7d874'}
+      blue: {bg: '#051877', font: '#649bf7'}
+      purple: {bg: '#290b72', font: '#d174e7'}
+      cyan: {bg: '#082f74', font: '#6de0ee'}
+      white: {bg: '#1a1b62', font: '#f4f4f6'}
     colors:
       bg: '#03045e'
       font: '#caf0f8'

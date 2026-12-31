@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cocoa and caramel backgrounds and linen or cream text.
   lighter:
+    palette:
+      black: {bg: '#7e6548', font: '#efeeed'}
+      red: {bg: '#8d5e3a', font: '#f9ece6'}
+      green: {bg: '#677133', font: '#d6f7d3'}
+      yellow: {bg: '#876733', font: '#f8eed4'}
+      blue: {bg: '#6a5d5c', font: '#eaeffb'}
+      purple: {bg: '#89525c', font: '#f8eafb'}
+      cyan: {bg: '#657057', font: '#d1f5f7'}
+      white: {bg: '#7e6548', font: '#f5f5f4'}
     colors:
       bg: '#886640'
       font: '#f8ede1'
@@ -10,6 +19,15 @@ theme:
         bg: '#eed1b3'
         font: '#744b1b'
   darker:
+    palette:
+      black: {bg: '#6c4e2b', font: '#cbc7c3'}
+      red: {bg: '#79481e', font: '#e9bfac'}
+      green: {bg: '#585d1a', font: '#7fe774'}
+      yellow: {bg: '#724f18', font: '#e8c873'}
+      blue: {bg: '#5c4942', font: '#b7c8f3'}
+      purple: {bg: '#7a3e42', font: '#e7b7f3'}
+      cyan: {bg: '#565d3e', font: '#74e2e7'}
+      white: {bg: '#71512d', font: '#f6f5f4'}
     colors:
       bg: '#744b1b'
       font: '#eed1b3'

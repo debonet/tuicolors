@@ -13,11 +13,15 @@ from tuicolors_apps import APP_NAMES as APPS, app_module
 from tuicolors_bootstrap import ROOT
 from tuicolors_colors import COLOR_CHANNELS, checked_frames, parse_pattern
 from tuicolors_config import (
-    GLOB_TOKENS, clear_scoped_variable, normalize_rules, set_allow_in_git,
-    set_colors, set_palette, set_scoped_variable, set_theme, split_field_path,
+    GLOB_TOKENS, add_theme, clear_scoped_variable, normalize_rules,
+    set_allow_in_git, set_colors, set_palette, set_scoped_variable, set_theme,
+    split_field_path,
 )
 from tuicolors_describe import describe, find_themes
 from tuicolors_files import file_lock, parse_yaml, write_text
+from tuicolors_install_warnings import (
+    installed_theme_effects, warn_install_effects,
+)
 from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
 from tuicolors_platforms import macos_ghostty
 from tuicolors_setup import setup
@@ -32,8 +36,8 @@ SHELL_CALLERS = {
 TERMINAL_ADAPTERS = {"ghostty": macos_ghostty}
 LEGACY_TERMINAL_ADAPTER = "ghostty"
 CONFIG_EDIT_COMMANDS = {
-    "allow-in-git": 1, "clear": 2, "color": 2, "pick": 2, "reset": 1, "set": 3,
-    "statefile": 2,
+    "add": 3, "allow-in-git": 1, "clear": 2, "color": 2, "pick": 2,
+    "reset": 1, "set": 3, "statefile": 2,
 }
 STATE_ADDRESS = re.compile(r"state\.app\(([^()]+)\)\.session\(([^()]*)\)")
 COLOR_SETTINGS = {"color", "colors"}
@@ -68,6 +72,7 @@ def parse_args(argv):
     # @implements s-k8q3zn
     # @implements s-j6w2pb
     # @implements s-c7m4rg
+    # @implements s-e6p9nv
     # @tested-by #ut-9j4cx8
     # #im-a1c346de
     cli = argparse.ArgumentParser(
@@ -141,11 +146,22 @@ def parse_args(argv):
             "Use 'set colors' as an alias for 'set color' with a plain color. "
             "Values use YAML syntax. Example: tuicolors set "
             "'app(codex).colors' '$theme.lighter'. "
+            "Scoped color fields accept nested YAML patterns with millisecond "
+            "durations and 'stop'. "
             + CONFIG_TARGET_HELP + " " + STATE_TARGET_HELP
         ),
     )
     setting.add_argument("setting", help=argparse.SUPPRESS)
     setting.add_argument("parts", nargs="+", help=argparse.SUPPRESS)
+
+    adding = add_command(
+        sub, "add", "Append a theme to the selected scope.",
+        usage="%(prog)s THEME-FIELD NAME [in DIRECTORY]",
+        epilog="Use 'theme' or a scoped field such as 'app(codex).theme'. "
+        + CONFIG_TARGET_HELP,
+    )
+    adding.add_argument("item", metavar="THEME-FIELD", help="theme scope")
+    adding.add_argument("name", metavar="NAME", help="installed theme name")
 
     clearing = add_command(
         sub, "clear", "Remove a local configuration field or a session state.",
@@ -553,6 +569,15 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
         elif args.command == "color":
             set_colors(directory, "*", configuration_app(current_app()), "bg",
                        {args.state: " ".join(args.color)})
+        elif args.command == "add":
+            # @implements s-ad9v4k
+            # @implements s-j7m2fq
+            # @implements s-y4q8vz
+            # @implements s-t9e6bh
+            # @tested-by #ut-w9p6ak
+            # #im-cbd20f3a
+            directory_glob, app = theme_scope(*split_field_path(args.item))
+            add_theme(directory, directory_glob, app, args.name)
         elif args.command in ("set", "clear"):
             if args.setting.startswith("state."):
                 edit_session_state(directory, args.setting, args.parts)
@@ -590,15 +615,28 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
                           resolve_random=False)
         elif args.command == "theme":
             if args.action == "install":
-                install_theme(args.file, replace=args.replace, normalize=normalize_rules)
+                # @implements s-p7t4j2
+                # @tested-by #ut-b7q4fw
+                # @tested-by #ut-gf7n4q
+                # #im-dd1bc054
+                names = install_theme(
+                    args.file, replace=args.replace, normalize=normalize_rules,
+                )
+                warn_install_effects(current_terminal_adapter(),
+                                     installed_theme_effects(names))
             elif args.action == "uninstall":
                 uninstall_theme(args.name)
             else:
                 for name in installed_themes():
                     print(name)
         elif args.command == "shader":
+            # @implements s-y6h9v2
+            # @tested-by #ut-x5n7px
+            # #im-074e21be
             from tuicolors_shaders import shader_command
             shader_command(args)
+            if args.action == "install":
+                warn_install_effects(current_terminal_adapter(), ("shader",))
         elif args.command == "describe":
             print(describe(directory, args.fields, current_app()), end="")
         elif args.command == "find":

@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with denim and ash backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#8a938a', font: '#121212'}
+      red: {bg: '#958c7f', font: '#29120c'}
+      green: {bg: '#7fa17c', font: '#071d05'}
+      yellow: {bg: '#97997e', font: '#1e1807'}
+      blue: {bg: '#7d8d98', font: '#0a1737'}
+      purple: {bg: '#938598', font: '#2c0934'}
+      cyan: {bg: '#7d9f98', font: '#051c1d'}
+      white: {bg: '#8a938a', font: '#181918'}
     colors:
       bg: '#798478'
       font: '#171614'
@@ -10,6 +19,15 @@ theme:
         bg: '#171614'
         font: '#798478'
   darker:
+    palette:
+      black: {bg: '#52686a', font: '#e2e3e3'}
+      red: {bg: '#615f5b', font: '#f4ded8'}
+      green: {bg: '#3c6f4e', font: '#b6f1b0'}
+      yellow: {bg: '#5c6853', font: '#efe2b9'}
+      blue: {bg: '#40607d', font: '#d9e3f9'}
+      purple: {bg: '#5e547d', font: '#f3dbf9'}
+      cyan: {bg: '#3a6d70', font: '#aceef1'}
+      white: {bg: '#52686a', font: '#f5f5f5'}
     colors:
       bg: '#4d6a6d'
       font: '#ebe2cf'

@@ -128,7 +128,6 @@ class TuicolorsTests(unittest.TestCase):
     # @proves s-tc0043
     # @proves s-tc0044
     # @proves s-tc0045
-    # @proves s-tc0051
     # @proves s-tc0052
     # {#it-h7ifjh}
     def test_documented_color_forms_and_sequence(self):
@@ -204,7 +203,7 @@ class TuicolorsTests(unittest.TestCase):
     # @proves s-tc0048
     # @proves s-tc0049
     # @proves s-tc0060
-    # @proves s-tc0061
+    # @proves s-h6p4k8
     # {#it-60fa3v}
     def test_hsv_opposites_apply_inside_out_and_to_referenced_frames(self):
         self.assertEqual(resolve("opposite_hue (64,128,192)"), "#c08040")
@@ -485,15 +484,21 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("set", "app(codex).cursor.colors", "{bg: red, font: black}",
                  "in", target.name)
         self.cli("set", "app(codex).cursor.shape", "bar", "in", target.name)
+
+        def cursor_settings():
+            visuals = self.theme_config(target).for_app("codex").visuals("working")
+            return {field: value for field, value in visuals.items()
+                    if field.startswith("cursor.")}
+
         self.assertEqual(
-            self.theme_config(target).for_app("codex").visuals("working"),
+            cursor_settings(),
             {"cursor.colors.bg": [("red", None)],
              "cursor.colors.font": [("black", None)], "cursor.shape": "bar"},
         )
 
         self.cli("clear", "cursor.colors", "in", target.name, caller="codex")
         self.assertEqual(
-            self.theme_config(target).for_app("codex").visuals("working"),
+            cursor_settings(),
             {"cursor.colors.bg": [("blue", None)],
              "cursor.colors.font": [("white", None)], "cursor.shape": "bar"},
         )
@@ -1350,7 +1355,7 @@ class TuicolorsTests(unittest.TestCase):
                 self.assertEqual(home_config.read_bytes(), migrated)
 
     # @proves s-tc0062
-    # @proves s-tc0064
+    # @proves s-w8f4n3
     # @proves s-tc0066
     # @proves s-tc0063
     # {#it-7oam5y}
@@ -1555,7 +1560,8 @@ class TuicolorsTests(unittest.TestCase):
 
     # @proves s-tc0057
     # @proves s-tc0060
-    # @proves s-tc0061
+    # @proves s-h6p4k8
+    # @proves s-j9f4m6
     # {#it-0y6023}
     def test_color_references_expand_sequences_and_keep_explicit_timing(self):
         self.cli("set", "app(codex).status(working).colors.font", "yellow, 1000, white, 250")
@@ -1564,7 +1570,10 @@ class TuicolorsTests(unittest.TestCase):
                  "dark $status(completed).colors.bg, 700, blue")
         app = self.theme_config().for_app("codex")
         self.assertEqual(app.color("completed"), [("yellow", 1.0), ("white", 0.25)])
-        self.assertEqual(app.color("blocked"), [("0.8 * yellow", 0.7), ("dark white", 0.7), ("blue", 0.5)])
+        blocked = self.cli("describe", "app(codex).status(blocked).colors.bg")
+        self.assertEqual(yaml.safe_load(blocked.stdout), [
+            ["#cccc00", 1000, "#cccccc", 250], 700, "#0000ff", 500,
+        ])
 
     # @proves s-tc0067
     # @proves s-tc0062
@@ -2042,7 +2051,7 @@ class TuicolorsTests(unittest.TestCase):
         output = self.cli("--help").stdout
         for command in (
             "run", "restart", "color", "statefile", "state",
-            "set", "clear", "pick", "theme", "describe", "find", "reset",
+            "set", "add", "clear", "pick", "theme", "describe", "find", "reset",
             "allow-in-git", "install", "uninstall", "setup",
         ):
             with self.subTest(command=command):
@@ -2071,6 +2080,7 @@ class TuicolorsTests(unittest.TestCase):
                 "state.app(APP).session(ID)",
             ),
             ("clear",): ("FIELD", "state.app(APP).session(ID)", "in DIRECTORY"),
+            ("add",): ("THEME-FIELD", "NAME", "in DIRECTORY"),
             ("pick",): ("THEME-FIELD", "in DIRECTORY"),
             ("theme",): ("install", "list", "uninstall"),
             ("theme", "install"): ("--replace", "FILE"),

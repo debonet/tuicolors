@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with onyx and scarlet backgrounds and salmon or linen text.
   lighter:
+    palette:
+      black: {bg: '#9a3a33', font: '#dbd5d5'}
+      red: {bg: '#aa2d23', font: '#f5cdca'}
+      green: {bg: '#884f22', font: '#92eb89'}
+      yellow: {bg: '#a23c1d', font: '#f4d19d'}
+      blue: {bg: '#853448', font: '#c9d6f6'}
+      purple: {bg: '#a32948', font: '#eecaf6'}
+      cyan: {bg: '#854e48', font: '#85e5ea'}
+      white: {bg: '#9a3a33', font: '#f6f4f4'}
     colors:
       bg: '#ad2e24'
       font: '#f7d1bb'
@@ -10,6 +19,15 @@ theme:
         bg: '#f7d1bb'
         font: '#ad2e24'
   darker:
+    palette:
+      black: {bg: '#5a1e1b', font: '#af9d9c'}
+      red: {bg: '#6a120c', font: '#e58076'}
+      green: {bg: '#48340b', font: '#7fe774'}
+      yellow: {bg: '#6d2508', font: '#efba6c'}
+      blue: {bg: '#451931', font: '#7496e7'}
+      purple: {bg: '#620e31', font: '#d174e7'}
+      cyan: {bg: '#453231', font: '#74e2e7'}
+      white: {bg: '#5a1e1b', font: '#f6f4f4'}
     colors:
       bg: '#540804'
       font: '#ea8c55'

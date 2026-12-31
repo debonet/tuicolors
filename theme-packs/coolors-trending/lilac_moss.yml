@@ -2,6 +2,15 @@
 theme:
   description: Fresh and earthy, with lilac and moss backgrounds and onyx text.
   lighter:
+    palette:
+      black: {bg: '#61a240', font: '#111310'}
+      red: {bg: '#709534', font: '#3a0f0a'}
+      green: {bg: '#59b032', font: '#0b2204'}
+      yellow: {bg: '#70ab34', font: '#221e06'}
+      blue: {bg: '#549a50', font: '#0b1b40'}
+      purple: {bg: '#65954d', font: '#2d113a'}
+      cyan: {bg: '#54ad50', font: '#062122'}
+      white: {bg: '#61a240', font: '#1b1e19'}
     colors:
       bg: '#409714'
       font: '#191919'
@@ -10,6 +19,15 @@ theme:
         bg: '#fafafa'
         font: '#000000'
   darker:
+    palette:
+      black: {bg: '#9a7fb1', font: '#0d0c0d'}
+      red: {bg: '#a874a3', font: '#190604'}
+      green: {bg: '#9290a1', font: '#050f02'}
+      yellow: {bg: '#a88aa3', font: '#0d0c02'}
+      blue: {bg: '#8c7abf', font: '#050c1b'}
+      purple: {bg: '#9e75bc', font: '#14071a'}
+      cyan: {bg: '#8c8cbf', font: '#030e0e'}
+      white: {bg: '#9a7fb1', font: '#0d0c0d'}
     colors:
       bg: '#8f6aae'
       font: '#000000'

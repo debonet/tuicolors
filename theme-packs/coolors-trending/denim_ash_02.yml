@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with denim and ash backgrounds and pearl or onyx text.
   lighter:
+    palette:
+      black: {bg: '#8596b1', font: '#111212'}
+      red: {bg: '#948ba3', font: '#41100c'}
+      green: {bg: '#7ba4a3', font: '#0a2707'}
+      yellow: {bg: '#94a1a3', font: '#262207'}
+      blue: {bg: '#7b93bb', font: '#12213d'}
+      purple: {bg: '#8f88bf', font: '#390c44'}
+      cyan: {bg: '#79a3bc', font: '#082624'}
+      white: {bg: '#8596b1', font: '#202123'}
     colors:
       bg: '#7389ae'
       font: '#161617'
@@ -10,6 +19,15 @@ theme:
         bg: '#161617'
         font: '#7389ae'
   darker:
+    palette:
+      black: {bg: '#49657e', font: '#dee0e1'}
+      red: {bg: '#5d566a', font: '#f8d9d5'}
+      green: {bg: '#366d60', font: '#b0f0a9'}
+      yellow: {bg: '#54685f', font: '#ede297'}
+      blue: {bg: '#3b618c', font: '#d7e0f3'}
+      purple: {bg: '#565290', font: '#f2d7f8'}
+      cyan: {bg: '#326a7d', font: '#a9ece9'}
+      white: {bg: '#49657e', font: '#f4f5f5'}
     colors:
       bg: '#416788'
       font: '#e0e0e2'

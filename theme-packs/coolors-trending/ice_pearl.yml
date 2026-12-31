@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with ice and pearl backgrounds and cocoa or ash text.
   lighter:
+    palette:
+      black: {bg: '#e1e0dc', font: '#121212'}
+      red: {bg: '#f1cfcc', font: '#8e0b0b'}
+      green: {bg: '#e1f3dc', font: '#207d16'}
+      yellow: {bg: '#f6ead5', font: '#936006'}
+      blue: {bg: '#cfd8ee', font: '#092f90'}
+      purple: {bg: '#e9d2eb', font: '#6e1782'}
+      cyan: {bg: '#daedec', font: '#1c747d'}
+      white: {bg: '#e1e0dc', font: '#565553'}
     colors:
       bg: '#f0efeb'
       font: '#666d7e'
@@ -10,6 +19,15 @@ theme:
         bg: '#666d7e'
         font: '#f0efeb'
   darker:
+    palette:
+      black: {bg: '#c5cfec', font: '#101114'}
+      red: {bg: '#d8bfd9', font: '#8e0b0b'}
+      green: {bg: '#bfdfdd', font: '#1c6e14'}
+      yellow: {bg: '#dcd9da', font: '#845605'}
+      blue: {bg: '#b5c9fb', font: '#092f90'}
+      purple: {bg: '#d0c2f8', font: '#6e1782'}
+      cyan: {bg: '#bcdcf6', font: '#196870'}
+      white: {bg: '#c5cfec', font: '#4b505d'}
     colors:
       bg: '#cddafd'
       font: '#595450'

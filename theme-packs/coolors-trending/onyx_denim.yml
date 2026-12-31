@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with onyx and denim backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#487381', font: '#f7f7f7'}
+      red: {bg: '#5e736c', font: '#fdf6ef'}
+      green: {bg: '#377d66', font: '#ebfbe9'}
+      yellow: {bg: '#577864', font: '#fbf7e1'}
+      blue: {bg: '#367493', font: '#f3f8fd'}
+      purple: {bg: '#555f93', font: '#fcf5fd'}
+      cyan: {bg: '#387b86', font: '#eefaf9'}
+      white: {bg: '#487381', font: '#f6f7f7'}
     colors:
       bg: '#40798c'
       font: '#faf7e6'
@@ -10,6 +19,15 @@ theme:
         bg: '#f6f1d1'
         font: '#0b2027'
   darker:
+    palette:
+      black: {bg: '#213339', font: '#a0a9ac'}
+      red: {bg: '#383223', font: '#ebae70'}
+      green: {bg: '#144524', font: '#7fe774'}
+      yellow: {bg: '#384123', font: '#ebda70'}
+      blue: {bg: '#10344a', font: '#75b2e6'}
+      purple: {bg: '#2f1f4a', font: '#d174e7'}
+      cyan: {bg: '#154044', font: '#82d9d4'}
+      white: {bg: '#213339', font: '#f4f5f5'}
     colors:
       bg: '#0b2027'
       font: '#f6f1d1'

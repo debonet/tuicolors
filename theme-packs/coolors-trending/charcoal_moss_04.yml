@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with charcoal and moss backgrounds and gold or cream text.
   lighter:
+    palette:
+      black: {bg: '#6d6834', font: '#e7e6e3'}
+      red: {bg: '#7f5723', font: '#f9e2df'}
+      green: {bg: '#557020', font: '#c2f3bc'}
+      yellow: {bg: '#71681f', font: '#f0e8ac'}
+      blue: {bg: '#595f49', font: '#dfe7f9'}
+      purple: {bg: '#735746', font: '#f1e1f7'}
+      cyan: {bg: '#526e43', font: '#baf0f3'}
+      white: {bg: '#6d6834', font: '#f5f5f4'}
     colors:
       bg: '#706925'
       font: '#eeebcc'
@@ -10,6 +19,15 @@ theme:
         bg: '#eeebcc'
         font: '#706925'
   darker:
+    palette:
+      black: {bg: '#453840', font: '#a8a4a6'}
+      red: {bg: '#552a2e', font: '#e88378'}
+      green: {bg: '#3d5134', font: '#7fe774'}
+      yellow: {bg: '#604d34', font: '#e6d875'}
+      blue: {bg: '#363354', font: '#7f9ee9'}
+      purple: {bg: '#4d2a50', font: '#c886e0'}
+      cyan: {bg: '#3a505a', font: '#74e2e7'}
+      white: {bg: '#4d3e47', font: '#f5f5f5'}
     colors:
       bg: '#45313d'
       font: '#bdad34'

@@ -144,12 +144,26 @@ returns white below the relative luminance of
 .Ql #808080
 and black at or above it.
 .Pp
-A comma-separated expression or YAML sequence can repeat a series of
-colors.
-After each color, an optional duration in milliseconds overrides the
-500 ms default.
-Use a YAML sequence or give a frame duration to disambiguate a
-comma-separated expression that also matches a named color.
+A comma-separated expression or YAML sequence repeats at the top level.
+Each untimed color in a sequence has a 500 ms default.
+A duration in milliseconds sets the total play time of the preceding pattern.
+For a nested sequence or reference, a duration
+preserves the pattern's internal frame timing.
+The pattern repeats as needed and is cut short when its budget ends.
+An unsuffixed nested sequence or reference plays one pass within its enclosing
+sequence.
+Use a YAML sequence or give a duration to disambiguate a comma-separated
+expression that also matches a named color.
+.Pp
+Use the suffix
+.Ic stop
+for unlimited play time.
+It holds a single color or repeats a compound pattern indefinitely.
+An enclosing duration still limits that playback.
+.Bd -literal -offset indent
+[[red, lime, stop], 2000, blue, stop]
+.Ed
+This shows red for 500 ms, green for 1500 ms, then blue indefinitely.
 .Pp
 An ordinary key can store a YAML value.
 To assign a named value or change one field from the shell, use
@@ -162,9 +176,45 @@ to reference another status's color.
 References resolve after the cascade and theme expansion.
 A status may reference an entire palette variant such as
 .Ql $theme.darker ,
-or sequence both channels through a list of
+or sequence corresponding color fields through a list of
 .Ql $status(...)
-references.
+or whole theme variant references.
+.Bd -literal -offset indent
+status(blocked): [$theme.darker, 600, $theme.lighter, 400]
+.Ed
+Each step applies the same total play time to terminal colors, ANSI palette
+entries, and the color channels of cursor and selection settings.
+Each non-color field uses its first defined value.
+.Sh ANSI PALETTE
+.Ic palette
+is available under a status or theme variant. The base ANSI slots, in
+index order, are
+.Ic black , red , green , yellow , blue , purple , cyan ,
+and
+.Ic white .
+Each entry can set
+.Ic bg
+and
+.Ic font
+to color expressions, including timed animations and references.
+Use a paired reference such as
+.Ql colors: $theme.lighter.palette.black
+to take both channels, or
+.Ql $theme.lighter.palette.black.bg
+to take one value.
+References may point to fields declared later in the theme.
+.Pp
+Each indexed ANSI color is shared by foreground and background.
+Ghostty displays the resolved
+.Ic font
+color for an index when supplied, with
+.Ic bg
+as its fallback.
+Use
+.Cm tuicolors describe
+with a scoped field such as
+.Ql app(codex).status(blocked).palette.red.font
+to inspect a single value.
 .Sh STATUS VISUALS
 A status can set
 .Ic title ,
@@ -238,9 +288,9 @@ is a path relative to the file defining the rule.
 .Ic shader
 names an extension registered with
 .Cm tuicolors shader install .
-Both fields can be described. Ghostty 1.4 applies its wallpapers and shaders
-through Ghostty configuration, so live selection of these two effects is
-unavailable in the adapter.
+Both fields can be described. Ghostty applies wallpapers and shaders through
+its own configuration. Installing an extension that uses an unavailable live
+effect prints one warning per terminal kind and effect.
 .Sh STATE FILES
 Session states use a separate YAML file.
 Each entry records an app, an app-specific session ID, and a state string.

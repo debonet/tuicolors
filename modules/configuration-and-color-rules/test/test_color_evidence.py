@@ -84,7 +84,7 @@ class ColorEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0041
     # @proves s-tc0042
-    # @proves s-tc0051
+    # @proves s-g3d9u6
     # {#ut-k9fp7q}
     def test_catalog_precedence_and_unambiguous_sequences(self):
         named_shade = colors.parse_pattern("dark red")
@@ -103,22 +103,67 @@ class ColorEvidenceTests(unittest.TestCase):
     # @proves s-tc0056
     # @proves s-tc0057
     # @proves s-tc0060
-    # @proves s-tc0061
+    # @proves s-h6p4k8
     # {#ut-c6kp5t}
-    def test_expansion_preserves_or_overrides_referenced_frame_durations(self):
+    def test_references_keep_frame_timing_inside_the_total_window(self):
         available = {
             "accent": [("red", 0.3), ("blue", 0.4)],
-            "status(working).colors.bg": [("green", 0.9)],
+            "status(working).colors.bg": [("green", 0.9), ("cyan", 0.3)],
             "status(working).colors.font": [("white", 0.8)],
         }
         pattern = colors.parse_pattern([
             "2 * $accent", "$status(working).colors.bg", 700,
             "$status(working).colors.font", "gray",
         ])
-        self.assertEqual(pattern.expand(available.__getitem__), [
-            ("2 * red", 0.3), ("2 * blue", 0.4), ("green", 0.7),
-            ("white", 0.8), ("gray", 0.5),
+        frames = pattern.expand(available.__getitem__)
+        self.assertEqual(frames[:2], [("2 * red", 0.3), ("2 * blue", 0.4)])
+        self.assertEqual(
+            frames[2][0].frames, tuple(available["status(working).colors.bg"])
+        )
+        self.assertEqual(frames[2][1], 0.7)
+        self.assertEqual(frames[3:], [("white", 0.8), ("gray", 0.5)])
+
+    # @proves s-q9v4e2
+    # @proves s-v5q2n4
+    # @proves s-n8z3m7
+    # {#ut-v6m2qr}
+    def test_parser_accepts_nested_lists_and_rejects_recursive_lists(self):
+        pattern = colors.parse_pattern([["red", 200], 100, "blue", "STOP"])
+        nested, duration = pattern.frames[0]
+        self.assertEqual(nested.frames, [("red", .2)])
+        self.assertEqual(duration, .1)
+        self.assertEqual(pattern.frames[1], ("blue", float("inf")))
+        recursive = ["red"]
+        recursive.append(recursive)
+        with self.assertRaisesRegex(ValueError, "circular color pattern"):
+            colors.parse_pattern(recursive)
+
+    # @proves s-m3c7y8
+    # @proves s-j9f4m6
+    # @proves s-n9e2k6
+    # @proves s-k4a9r2
+    # @proves s-c7h2f4
+    # {#ut-p4m7x2}
+    def test_nested_patterns_keep_one_compact_pass_and_resolve_stop(self):
+        natural = colors.checked_frames([["red", 300, "green"], "blue"])
+        self.assertEqual(natural, [("red", .3), ("green", .5), ("blue", .5)])
+
+        budget = colors.checked_frames([
+            [["red", 300], 100, "green", "STOP"], 10**12,
+            "blue", "stop",
         ])
+        self.assertEqual(budget[0][1], 10**9)
+        outer = budget[0][0].frames
+        self.assertEqual(len(outer), 2)
+        self.assertEqual(outer[0][0].frames, (("red", .3),))
+        self.assertEqual(outer[0][1], .1)
+        self.assertEqual(outer[1], ("green", float("inf")))
+        self.assertEqual(budget[1], ("blue", float("inf")))
+        self.assertEqual(colors.checked_frames("red"), [("red", None)])
+
+        held = colors.checked_frames([["red", "green"], "stop"])
+        self.assertEqual(held[0][0].frames, (("red", .5), ("green", .5)))
+        self.assertEqual(held[0][1], float("inf"))
 
     # @proves s-tc0192
     # @proves s-tc0193
@@ -138,3 +183,8 @@ class ColorEvidenceTests(unittest.TestCase):
                 "font": ["$status(working).colors.bg", 700, "white"]
             }}),
         )
+        self.assertEqual(colors.structured_color_rule("colors", {
+            "bg": [["$color-bg-working", 700, "white"], 1000],
+        }), ("colors", {
+            "bg": [["$status(working).colors.bg", 700, "white"], 1000],
+        }))

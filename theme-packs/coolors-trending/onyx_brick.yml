@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with onyx and brick backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#944260', font: '#ddd9db'}
+      red: {bg: '#ab2b47', font: '#fdd0d0'}
+      green: {bg: '#80554b', font: '#9fed97'}
+      yellow: {bg: '#9b4544', font: '#f5d798'}
+      blue: {bg: '#7f3c73', font: '#d0dbf7'}
+      purple: {bg: '#9e3073', font: '#efd0f7'}
+      cyan: {bg: '#7c5371', font: '#94e9ed'}
+      white: {bg: '#944260', font: '#f5f4f5'}
     colors:
       bg: '#a53860'
       font: '#f9dbbd'
@@ -10,6 +19,15 @@ theme:
         bg: '#f9dbbd'
         font: '#a53860'
   darker:
+    palette:
+      black: {bg: '#4f1f32', font: '#ae9ea4'}
+      red: {bg: '#5f0817', font: '#f86362'}
+      green: {bg: '#3d351f', font: '#7fe774'}
+      yellow: {bg: '#64291c', font: '#f1c569'}
+      blue: {bg: '#3a1a45', font: '#7496e7'}
+      purple: {bg: '#590f45', font: '#d174e7'}
+      cyan: {bg: '#3a3345', font: '#74e2e7'}
+      white: {bg: '#4f1f32', font: '#f6f4f5'}
     colors:
       bg: '#450920'
       font: '#f9dbbd'

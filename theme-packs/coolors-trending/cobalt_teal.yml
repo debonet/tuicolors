@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cobalt and teal backgrounds and cream or onyx text.
   lighter:
+    palette:
+      black: {bg: '#4798a3', font: '#101313'}
+      red: {bg: '#5b8e8f', font: '#280c02'}
+      green: {bg: '#3da594', font: '#061704'}
+      yellow: {bg: '#5aa48f', font: '#171401'}
+      blue: {bg: '#3693b4', font: '#02142f'}
+      purple: {bg: '#5189b0', font: '#23072a'}
+      cyan: {bg: '#39a3b1', font: '#031618'}
+      white: {bg: '#4798a3', font: '#121415'}
     colors:
       bg: '#1d8a99'
       font: '#0c0c0a'
@@ -10,6 +19,15 @@ theme:
         bg: '#f9e6c6'
         font: '#0066cc'
   darker:
+    palette:
+      black: {bg: '#1865b1', font: '#e5e8ea'}
+      red: {bg: '#345995', font: '#fde2d8'}
+      green: {bg: '#0b7090', font: '#c3f4be'}
+      yellow: {bg: '#306d8a', font: '#f9e981'}
+      blue: {bg: '#0260c7', font: '#dbe9fd'}
+      purple: {bg: '#2752c1', font: '#f5e2fa'}
+      cyan: {bg: '#066bb1', font: '#baf1f5'}
+      white: {bg: '#1865b1', font: '#f4f5f6'}
     colors:
       bg: '#0066cc'
       font: '#f9e6c6'

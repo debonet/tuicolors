@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with charcoal and brick backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#8b5a37', font: '#e9e8e6'}
+      red: {bg: '#9d4926', font: '#fae3e2'}
+      green: {bg: '#746824', font: '#c4f4bf'}
+      yellow: {bg: '#905d1c', font: '#fbe79f'}
+      blue: {bg: '#76534c', font: '#e0e8fa'}
+      purple: {bg: '#95474c', font: '#f5e2fa'}
+      cyan: {bg: '#716849', font: '#bef1f4'}
+      white: {bg: '#8b5a37', font: '#f5f5f4'}
     colors:
       bg: '#99582a'
       font: '#ffe6a7'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffe6a7'
         font: '#99582a'
   darker:
+    palette:
+      black: {bg: '#4d372b', font: '#aba4a1'}
+      red: {bg: '#552316', font: '#e87973'}
+      green: {bg: '#3c4b19', font: '#7fe774'}
+      yellow: {bg: '#644614', font: '#f8d862'}
+      blue: {bg: '#362e3c', font: '#7496e7'}
+      purple: {bg: '#50223a', font: '#d174e7'}
+      cyan: {bg: '#38493f', font: '#74e2e7'}
+      white: {bg: '#4d372b', font: '#f5f5f4'}
     colors:
       bg: '#432818'
       font: '#ffe6a7'

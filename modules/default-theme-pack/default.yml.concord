@@ -1,9 +1,12 @@
 --- a/default.yml
 +++ b/default.yml
-@@ -2,0 +3,6 @@
+@@ -2,0 +3,9 @@
 +@implements s-tc0083
 +@implements s-j4mt7k
 +@implements s-k3t6d9
++@implements s-ak72db
++@implements s-h4d9cv
 +#im-c95e2b8f
 +@tested-by #ut-q5w9hr
 +@tested-by #ut-h5q2g8
++@tested-by #ut-a7m5n2

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with lagoon and denim backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#4b748d', font: '#fdfdfd'}
+      red: {bg: '#635e76', font: '#fffcfc'}
+      green: {bg: '#3e7f74', font: '#fafefa'}
+      yellow: {bg: '#5b7c73', font: '#fefdf7'}
+      blue: {bg: '#3b6f9e', font: '#fcfdfe'}
+      purple: {bg: '#59619f', font: '#fefcff'}
+      cyan: {bg: '#397c95', font: '#fafefe'}
+      white: {bg: '#4b748d', font: '#fcfdfd'}
     colors:
       bg: '#457b9d'
       font: '#fbfefa'
@@ -10,6 +19,15 @@ theme:
         bg: '#f1faee'
         font: '#1d3557'
   darker:
+    palette:
+      black: {bg: '#2b3c55', font: '#a0a5ab'}
+      red: {bg: '#462b44', font: '#f07878'}
+      green: {bg: '#245447', font: '#89e576'}
+      yellow: {bg: '#434f47', font: '#e7d874'}
+      blue: {bg: '#1b3560', font: '#789ee3'}
+      purple: {bg: '#382b66', font: '#d37ae8'}
+      cyan: {bg: '#1f516b', font: '#7bdce0'}
+      white: {bg: '#2e415b', font: '#f4f5f5'}
     colors:
       bg: '#1d3557'
       font: '#f1faee'

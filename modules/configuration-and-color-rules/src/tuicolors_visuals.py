@@ -13,10 +13,17 @@ CURSOR_SHAPE = re.compile(r"(?:blinking )?(?:block|box|bar|underline)")
 VARIANT = re.compile(r"\$theme\.[^\s.,$\[\]*?]+")
 VISUAL_FIELDS = frozenset({"wallpaper", "title", "shader"})
 PAIRED_VISUALS = frozenset({"cursor", "selection"})
+ANSI_PALETTE_NAMES = (
+    "black", "red", "green", "yellow", "blue", "purple", "cyan", "white",
+)
+ANSI_COLOR_FIELDS = frozenset(
+    f"palette.{name}.{channel}"
+    for name in ANSI_PALETTE_NAMES for channel in COLOR_CHANNELS
+)
 VISUAL_COLOR_FIELDS = frozenset(
     f"{section}.colors.{channel}"
     for section in PAIRED_VISUALS for channel in COLOR_CHANNELS
-)
+) | ANSI_COLOR_FIELDS
 
 
 # @implements s-8a7c4t
@@ -143,6 +150,8 @@ def visual_fields(rule, scope):
     if rule.key in VISUAL_FIELDS:
         return {rule.key: visual_rule(rule.key, rule, scope)}
     section = rule.key
+    if section == "palette":
+        return ansi_palette_fields(rule, scope)
     if section not in PAIRED_VISUALS:
         return {}
     colors_prefix = f"{section}.colors"
@@ -191,4 +200,28 @@ def visual_pair_colors(rule, scope, prefix):
         if channel not in COLOR_CHANNELS:
             raise origin.error(f"{scope}.{field}: expected bg or font")
         fields[field] = visual_rule(field, origin, scope)
+    return fields
+
+
+# @implements s-qp8s6k
+# @implements s-jbr72v
+# @implements s-lf7zp4
+# @tested-by #ut-p7d3fw
+# @tested-by #ut-q8d4kx
+# #im-a9c8f32b
+def ansi_palette_fields(rule, scope):
+    if not isinstance(rule.value, dict):
+        raise rule.error(f"{scope}.palette: expected a mapping of ANSI colors")
+    fields = {}
+    for name, value, node, value_node in rule_entries(
+        rule.value, rule.source, rule.value_node, rule.chain
+    ):
+        entry = replace(rule, value=value, node=node or rule.node,
+                        value_node=value_node)
+        path = f"palette.{name}"
+        if name not in ANSI_PALETTE_NAMES:
+            raise entry.error(f"{scope}.{path}: expected an ANSI color name")
+        if not isinstance(value, dict):
+            raise entry.error(f"{scope}.{path}: expected a mapping of bg and font")
+        fields.update(visual_pair_colors(entry, scope, path))
     return fields

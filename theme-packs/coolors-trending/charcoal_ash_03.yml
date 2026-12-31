@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with charcoal and ash backgrounds and lavender or onyx text.
   lighter:
+    palette:
+      black: {bg: '#989691', font: '#121212'}
+      red: {bg: '#a68b83', font: '#44110c'}
+      green: {bg: '#8ca483', font: '#0a2807'}
+      yellow: {bg: '#a6a183', font: '#272307'}
+      blue: {bg: '#8b939d', font: '#0f2242'}
+      purple: {bg: '#a0889f', font: '#3b0c46'}
+      cyan: {bg: '#8b9a9d', font: '#0c2532'}
+      white: {bg: '#989691', font: '#232222'}
     colors:
       bg: '#8b8982'
       font: '#1e2327'
@@ -10,6 +19,15 @@ theme:
         bg: '#373f47'
         font: '#c3c9e9'
   darker:
+    palette:
+      black: {bg: '#393f44', font: '#a7a9aa'}
+      red: {bg: '#533739', font: '#ea9187'}
+      green: {bg: '#335c3b', font: '#7fe774'}
+      yellow: {bg: '#56573b', font: '#e7d874'}
+      blue: {bg: '#2e3f58', font: '#88aae3'}
+      purple: {bg: '#4d345f', font: '#d98ceb'}
+      cyan: {bg: '#304b5b', font: '#7bbfe0'}
+      white: {bg: '#42494f', font: '#f5f5f5'}
     colors:
       bg: '#373f47'
       font: '#c3c9e9'

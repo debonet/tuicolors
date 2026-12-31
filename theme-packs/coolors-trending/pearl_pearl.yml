@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with two shades of pearl and moss text.
   lighter:
+    palette:
+      black: {bg: '#dbe0df', font: '#121212'}
+      red: {bg: '#e9d4d1', font: '#822117'}
+      green: {bg: '#dff3e0', font: '#207d16'}
+      yellow: {bg: '#eeeedb', font: '#796c15'}
+      blue: {bg: '#cddaed', font: '#173782'}
+      purple: {bg: '#e4d2ed', font: '#6e1782'}
+      cyan: {bg: '#d6f0f0', font: '#16767a'}
+      white: {bg: '#dbe0df', font: '#535655'}
     colors:
       bg: '#e9efee'
       font: '#5f6463'
@@ -10,6 +19,15 @@ theme:
         bg: '#5f6463'
         font: '#e9efee'
   darker:
+    palette:
+      black: {bg: '#cbd4d3', font: '#121212'}
+      red: {bg: '#d9c9c5', font: '#822117'}
+      green: {bg: '#c4e4c8', font: '#1c7014'}
+      yellow: {bg: '#d9dec5', font: '#6d6113'}
+      blue: {bg: '#bdcee1', font: '#173782'}
+      purple: {bg: '#d4c6e1', font: '#6e1782'}
+      cyan: {bg: '#c1e3e3', font: '#146c70'}
+      white: {bg: '#cbd4d3', font: '#535655'}
     colors:
       bg: '#d3dfdd'
       font: '#595959'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with mulberry and scarlet backgrounds and tangerine text.
   lighter:
+    palette:
+      black: {bg: '#9b182c', font: '#d2c6c8'}
+      red: {bg: '#ad0217', font: '#fcb7ba'}
+      green: {bg: '#882e1b', font: '#7fe774'}
+      yellow: {bg: '#b12b15', font: '#f8dc62'}
+      blue: {bg: '#831843', font: '#aecbf4'}
+      purple: {bg: '#a80344', font: '#f6b1fa'}
+      cyan: {bg: '#842c41', font: '#74e1e7'}
+      white: {bg: '#9b182c', font: '#f6f4f4'}
     colors:
       bg: '#ad001a'
       font: '#ffc91a'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffc91a'
         font: '#ad001a'
   darker:
+    palette:
+      black: {bg: '#622142', font: '#ae9da6'}
+      red: {bg: '#640825', font: '#f86a70'}
+      green: {bg: '#513630', font: '#7fe774'}
+      yellow: {bg: '#79332a', font: '#f8dc62'}
+      blue: {bg: '#4c1f57', font: '#6fa2ec'}
+      purple: {bg: '#670a4f', font: '#ee66f5'}
+      cyan: {bg: '#4d3456', font: '#74e1e7'}
+      white: {bg: '#632143', font: '#f6f4f5'}
     colors:
       bg: '#600b37'
       font: '#ffc91a'

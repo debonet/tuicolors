@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with plum and cobalt backgrounds and mint or ice text.
   lighter:
+    palette:
+      black: {bg: '#5d5fb1', font: '#efeff1'}
+      red: {bg: '#72519c', font: '#fbecea'}
+      green: {bg: '#4c6e96', font: '#d7f8d4'}
+      yellow: {bg: '#6c6894', font: '#f6f0c9'}
+      blue: {bg: '#4b5cc3', font: '#e8f0fb'}
+      purple: {bg: '#6947c8', font: '#f9ebfe'}
+      cyan: {bg: '#456bb4', font: '#ccf7f7'}
+      white: {bg: '#5d5fb1', font: '#f4f4f5'}
     colors:
       bg: '#5e60ce'
       font: '#acffe8'
@@ -10,6 +19,15 @@ theme:
         bg: '#80ffdb'
         font: '#7400b8'
   darker:
+    palette:
+      black: {bg: '#7018a3', font: '#c2b8c7'}
+      red: {bg: '#820b8d', font: '#efaba3'}
+      green: {bg: '#5f2e8d', font: '#7fe774'}
+      yellow: {bg: '#82298d', font: '#e7d874'}
+      blue: {bg: '#5b16b4', font: '#9ebdf0'}
+      purple: {bg: '#7502b3', font: '#e3a4fb'}
+      cyan: {bg: '#5b2eb4', font: '#71e8ea'}
+      white: {bg: '#7018a3', font: '#f5f4f6'}
     colors:
       bg: '#7400b8'
       font: '#80ffdb'

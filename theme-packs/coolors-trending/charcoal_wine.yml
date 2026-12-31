@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with charcoal and wine backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#684249', font: '#c0bcbd'}
+      red: {bg: '#7f3638', font: '#f3aca3'}
+      green: {bg: '#5e5a3b', font: '#7fe774'}
+      yellow: {bg: '#78523d', font: '#dad781'}
+      blue: {bg: '#5a3f61', font: '#a7bdf0'}
+      purple: {bg: '#793461', font: '#e2a9f0'}
+      cyan: {bg: '#5a5861', font: '#74e2e7'}
+      white: {bg: '#6e464d', font: '#f5f4f5'}
     colors:
       bg: '#723d46'
       font: '#ffe1a8'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffe1a8'
         font: '#723d46'
   darker:
+    palette:
+      black: {bg: '#493638', font: '#a8a3a4'}
+      red: {bg: '#582624', font: '#ec7d6f'}
+      green: {bg: '#3f4f2b', font: '#7fe774'}
+      yellow: {bg: '#5d492f', font: '#dad781'}
+      blue: {bg: '#37304b', font: '#7a9ae8'}
+      purple: {bg: '#502448', font: '#d278e8'}
+      cyan: {bg: '#3b4d51', font: '#74e2e7'}
+      white: {bg: '#4f3b3d', font: '#f5f5f5'}
     colors:
       bg: '#472d30'
       font: '#ffe1a8'

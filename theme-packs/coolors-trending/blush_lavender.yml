@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with blush and lavender backgrounds and charcoal or cocoa text.
   lighter:
+    palette:
+      black: {bg: '#d8bde9', font: '#121014'}
+      red: {bg: '#e8aedd', font: '#8d0c27'}
+      green: {bg: '#c8cedd', font: '#0d661c'}
+      yellow: {bg: '#e6cad8', font: '#625810'}
+      blue: {bg: '#c7bef8', font: '#0b4c8e'}
+      purple: {bg: '#dfaef7', font: '#670d8c'}
+      cyan: {bg: '#c7c9f8', font: '#095f76'}
+      white: {bg: '#d8bde9', font: '#564c5c'}
     colors:
       bg: '#e4c1f9'
       font: '#4a574f'
@@ -10,6 +19,15 @@ theme:
         bg: '#4a574f'
         font: '#e4c1f9'
   darker:
+    palette:
+      black: {bg: '#e79cbe', font: '#141012'}
+      red: {bg: '#f695b9', font: '#8c0c27'}
+      green: {bg: '#d5adb4', font: '#0a5016'}
+      yellow: {bg: '#f3a9b0', font: '#4e460c'}
+      blue: {bg: '#d5a1d0', font: '#0a4581'}
+      purple: {bg: '#ec8dcf', font: '#670d8c'}
+      cyan: {bg: '#d4a8cf', font: '#074c5e'}
+      white: {bg: '#e79cbe', font: '#504147'}
     colors:
       bg: '#f694c1'
       font: '#353e38'

@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with onyx and lagoon backgrounds and gold text.
   lighter:
+    palette:
+      black: {bg: '#234e56', font: '#afb9bb'}
+      red: {bg: '#3c4849', font: '#eea697'}
+      green: {bg: '#186548', font: '#7fe774'}
+      yellow: {bg: '#3d6149', font: '#e9d371'}
+      blue: {bg: '#104c74', font: '#93b8fa'}
+      purple: {bg: '#354270', font: '#e0a2ef'}
+      cyan: {bg: '#14616c', font: '#71deea'}
+      white: {bg: '#27565f', font: '#f4f5f6'}
     colors:
       bg: '#13505b'
       font: '#d8b74b'
@@ -10,6 +19,15 @@ theme:
         bg: '#d4af37'
         font: '#040404'
   darker:
+    palette:
+      black: {bg: '#1e1e1e', font: '#a6a6a6'}
+      red: {bg: '#32110a', font: '#e88773'}
+      green: {bg: '#0f310b', font: '#7fe774'}
+      yellow: {bg: '#322b0a', font: '#e9d371'}
+      blue: {bg: '#051737', font: '#6298f8'}
+      purple: {bg: '#2a0b31', font: '#d174e7'}
+      cyan: {bg: '#0a2e32', font: '#71deea'}
+      white: {bg: '#1e1e1e', font: '#f5f5f5'}
     colors:
       bg: '#040404'
       font: '#d4af37'

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with charcoal and terracotta backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#824f58', font: '#dad7d8'}
+      red: {bg: '#923f47', font: '#f5cfcf'}
+      green: {bg: '#6a5d41', font: '#97ec8e'}
+      yellow: {bg: '#84503f', font: '#ecd69d'}
+      blue: {bg: '#6e496b', font: '#ccd8f6'}
+      purple: {bg: '#8c3d6b', font: '#eeccf6'}
+      cyan: {bg: '#665b64', font: '#8ae7eb'}
+      white: {bg: '#824f58', font: '#f5f4f5'}
     colors:
       bg: '#8d4a55'
       font: '#f5ebdd'
@@ -10,6 +19,15 @@ theme:
         bg: '#f5ebdd'
         font: '#8d4a55'
   darker:
+    palette:
+      black: {bg: '#3a4741', font: '#aeb1b0'}
+      red: {bg: '#533e37', font: '#ea9c9c'}
+      green: {bg: '#326235', font: '#7fe774'}
+      yellow: {bg: '#545736', font: '#e4c677'}
+      blue: {bg: '#2e465b', font: '#97b0ed'}
+      purple: {bg: '#4d3c5c', font: '#dc97ed'}
+      cyan: {bg: '#2e605c', font: '#74e2e7'}
+      white: {bg: '#415049', font: '#f5f5f5'}
     colors:
       bg: '#35483f'
       font: '#f5ebdd'

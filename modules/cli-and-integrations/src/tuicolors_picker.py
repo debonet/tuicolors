@@ -8,7 +8,7 @@ import sys
 import termios
 import tty
 
-from tuicolors_colors import COLOR_CHANNELS, resolve
+from tuicolors_colors import COLOR_CHANNELS, color_expressions, resolve
 from tuicolors_config import AppConfig, AppRules, rule_color, scope_selector
 from tuicolors_themes import ThemeResolver
 
@@ -62,7 +62,10 @@ def theme_preview(name, directory):
             settings.add(rule)
         elif selector[0] == "status":
             settings.add_status(rule, selector[1], directory)
-    config = AppConfig("theme preview", source, settings.colors, settings.values)
+    config = AppConfig(
+        "theme preview", source, settings.colors, settings.values,
+        visual_variants=settings.visual_variants,
+    )
     palette = {}
     for variant in VARIANTS:
         colors = {}
@@ -70,7 +73,7 @@ def theme_preview(name, directory):
             key = f"theme.{variant}.colors.{channel}"
             if origin := settings.values.get(key):
                 frames = config.expand_color(key, rule_color(origin), origin, ())
-                expression = frames[0][0] if frames else None
+                expression = next(color_expressions(frames), None)
                 if expression is not None:
                     colors[channel] = resolve(expression, directory.name)
         palette[variant] = colors

@@ -34,7 +34,8 @@ colors. With the Codex defaults, blocked alternates between the active
 working and completed colors for both channels.
 
 Each lighter and darker variant includes a coordinated cursor fill and text
-pair. A status can use the whole variant to apply its terminal and cursor colors.
+pair and a matching ANSI palette. A status can use the whole variant to apply
+its terminal colors, cursor colors, and palette together.
 
 The source palettes are the iTerm2 exports at revision `7f9d673`. The
 collection's license index identifies the selected palettes as MIT-licensed.

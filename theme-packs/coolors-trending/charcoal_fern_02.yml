@@ -2,6 +2,15 @@
 theme:
   description: Soft and earthy, with charcoal and fern backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#729172', font: '#070707'}
+      red: {bg: '#818564', font: '#110403'}
+      green: {bg: '#679e64', font: '#020902'}
+      yellow: {bg: '#819b64', font: '#080701'}
+      blue: {bg: '#658b80', font: '#030711'}
+      purple: {bg: '#7c8280', font: '#0f0312'}
+      cyan: {bg: '#659d80', font: '#010808'}
+      white: {bg: '#729172', font: '#070707'}
     colors:
       bg: '#588157'
       font: '#000000'
@@ -10,6 +19,15 @@ theme:
         bg: '#dad7cd'
         font: '#344e41'
   darker:
+    palette:
+      black: {bg: '#3a4c43', font: '#b4b8b6'}
+      red: {bg: '#544437', font: '#eea49c'}
+      green: {bg: '#306436', font: '#7fe774'}
+      yellow: {bg: '#546137', font: '#e7d874'}
+      blue: {bg: '#2e4b5d', font: '#9fb7ee'}
+      purple: {bg: '#4c405d', font: '#e0a0ef'}
+      cyan: {bg: '#2d635b', font: '#74e2e7'}
+      white: {bg: '#40544a', font: '#f5f5f5'}
     colors:
       bg: '#344e41'
       font: '#dad7cd'

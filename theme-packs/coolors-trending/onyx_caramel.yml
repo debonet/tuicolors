@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with onyx and caramel backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#80595d', font: '#e4e2e3'}
+      red: {bg: '#8f4c4d', font: '#f6dedc'}
+      green: {bg: '#766249', font: '#d1ebb7'}
+      yellow: {bg: '#805e46', font: '#e5e7a7'}
+      blue: {bg: '#664d76', font: '#dbe3fd'}
+      purple: {bg: '#7f4176', font: '#eedefe'}
+      cyan: {bg: '#665c76', font: '#cbe6fd'}
+      white: {bg: '#80595d', font: '#f5f5f5'}
     colors:
       bg: '#8b575c'
       font: '#e2e6ce'
@@ -10,6 +19,15 @@ theme:
         bg: '#adbdff'
         font: '#0b0033'
   darker:
+    palette:
+      black: {bg: '#211843', font: '#a09bb0'}
+      red: {bg: '#330d30', font: '#de837d'}
+      green: {bg: '#232b30', font: '#addc7f'}
+      yellow: {bg: '#322b30', font: '#d9dc7f'}
+      blue: {bg: '#0a0e59', font: '#6287f8'}
+      purple: {bg: '#230259', font: '#ac62f8'}
+      cyan: {bg: '#0a1d59', font: '#62b4f8'}
+      white: {bg: '#211843', font: '#f4f4f6'}
     colors:
       bg: '#0b0033'
       font: '#d2d8b3'

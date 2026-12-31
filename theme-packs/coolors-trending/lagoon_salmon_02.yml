@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with lagoon and salmon backgrounds and pearl or pine text.
   lighter:
+    palette:
+      black: {bg: '#ed7e7e', font: '#141010'}
+      red: {bg: '#fd6f6e', font: '#6b0904'}
+      green: {bg: '#da936e', font: '#053c02'}
+      yellow: {bg: '#fd8d6e', font: '#3c3302'}
+      blue: {bg: '#dd838e', font: '#0f3650'}
+      purple: {bg: '#f4738f', font: '#561265'}
+      cyan: {bg: '#dd8c8e', font: '#0b383d'}
+      white: {bg: '#ed7e7e', font: '#3d3030'}
     colors:
       bg: '#ff6b6b'
       font: '#11363c'
@@ -10,6 +19,15 @@ theme:
         bg: '#1a535c'
         font: '#f7fff7'
   darker:
+    palette:
+      black: {bg: '#285157', font: '#b5bdbe'}
+      red: {bg: '#474044', font: '#fba5a1'}
+      green: {bg: '#176e43', font: '#69f862'}
+      yellow: {bg: '#476844', font: '#f8e262'}
+      blue: {bg: '#185265', font: '#88c3ea'}
+      purple: {bg: '#3a4470', font: '#e2a7f0'}
+      cyan: {bg: '#195f68', font: '#75dbe6'}
+      white: {bg: '#2c585f', font: '#f4f5f5'}
     colors:
       bg: '#1a535c'
       font: '#f7fff7'

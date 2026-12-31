@@ -75,6 +75,15 @@ The value
 .Cm random
 chooses an installed theme and prints the name it saved.
 .It Xo
+.Cm add Ar theme-field name
+.Xc
+Append an installed theme to the end of the selected scope's rule list.
+Existing rules and theme includes keep their order.
+Use
+.Ql theme
+or a scoped theme field as with
+.Cm set .
+.It Xo
 .Cm pick Ar theme-field
 .Op Ar pattern
 .Op Cm in Ar directory
@@ -126,6 +135,8 @@ Register a named GLSL shader extension from a nonempty
 .Pa .glsl
 file. Replacing an installed name requires
 .Fl Fl replace .
+If the current terminal cannot apply shaders live, installation warns once
+for that terminal kind.
 .It Cm shader list
 List the installed shader names alphabetically.
 .It Cm shader uninstall Ar name
@@ -184,6 +195,8 @@ Each installed name comes from the corresponding filename stem.
 Use
 .Fl Fl replace
 to replace existing themes with the same names.
+A theme that uses a wallpaper or shader unavailable on the current terminal
+produces one installation warning per terminal kind and effect.
 .It Cm theme list
 List installed theme names.
 .It Cm theme uninstall Ar name
@@ -225,6 +238,7 @@ Configuration and session paths use the current directory unless followed by
 .Cm in Ar directory .
 This form is available for
 .Cm set ,
+.Cm add ,
 .Cm clear ,
 .Cm pick theme ,
 .Cm color ,
@@ -253,11 +267,13 @@ tuicolors clear 'app(codex).cursor.colors'
 tuicolors set "state.app(codex).session($CODEX_SESSION_ID)" blocked
 tuicolors clear "state.app(codex).session($CODEX_SESSION_ID)"
 tuicolors set 'dir(.).app(codex).status(working).colors.bg' blue
+tuicolors set 'status(blocked).colors.bg' '[[red, lime, stop], 2000, blue, stop]'
 tuicolors set theme.lighter.colors.bg '#123456'
 tuicolors color --state 'working-telnet' green
 tuicolors set theme random in ~/
+tuicolors add theme cursor_block
 tuicolors describe 'app(codex).status(*).colors.bg'
-tuicolors find themes wallpaper
+tuicolors find themes palette
 tuicolors theme install --help
 .Ed
 .Sh SEE ALSO

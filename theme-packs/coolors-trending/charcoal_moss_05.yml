@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with charcoal and moss backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#6d5f5c', font: '#dedede'}
+      red: {bg: '#804f4a', font: '#f8d7d4'}
+      green: {bg: '#566847', font: '#b2edb1'}
+      yellow: {bg: '#716041', font: '#ece090'}
+      blue: {bg: '#595b70', font: '#cfe0f7'}
+      purple: {bg: '#784c70', font: '#f1d5f8'}
+      cyan: {bg: '#56646d', font: '#bde4f4'}
+      white: {bg: '#6d5f5c', font: '#f5f5f5'}
     colors:
       bg: '#715e5b'
       font: '#eeeeee'
@@ -10,6 +19,15 @@ theme:
         bg: '#c3e7c4'
         font: '#715e5b'
   darker:
+    palette:
+      black: {bg: '#3d3d3d', font: '#a7a7a7'}
+      red: {bg: '#563431', font: '#ea8e85'}
+      green: {bg: '#375836', font: '#7de07b'}
+      yellow: {bg: '#5a5534', font: '#e7d874'}
+      blue: {bg: '#2f3e54', font: '#7da9ea'}
+      purple: {bg: '#513257', font: '#d88aeb'}
+      cyan: {bg: '#334f5a', font: '#73c6e8'}
+      white: {bg: '#474747', font: '#f5f5f5'}
     colors:
       bg: '#3d3d3d'
       font: '#eeeeee'

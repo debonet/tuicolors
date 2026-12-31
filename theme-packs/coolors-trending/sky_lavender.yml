@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with sky and lavender backgrounds and midnight or cocoa text.
   lighter:
+    palette:
+      black: {bg: '#b5b5ed', font: '#101014'}
+      red: {bg: '#cfb6dc', font: '#902906'}
+      green: {bg: '#adc6dd', font: '#175a10'}
+      yellow: {bg: '#cabed9', font: '#684704'}
+      blue: {bg: '#a6abfd', font: '#061993'}
+      purple: {bg: '#b6a6fd', font: '#460693'}
+      cyan: {bg: '#aac5f9', font: '#105658'}
+      white: {bg: '#b7b7ee', font: '#4a4a5e'}
     colors:
       bg: '#b8b8ff'
       font: '#4a4a4d'
@@ -10,6 +19,15 @@ theme:
         bg: '#4a4a4d'
         font: '#b8b8ff'
   darker:
+    palette:
+      black: {bg: '#9b8eed', font: '#101014'}
+      red: {bg: '#b087d9', font: '#541803'}
+      green: {bg: '#929edd', font: '#0d3409'}
+      yellow: {bg: '#b097d9', font: '#3c2902'}
+      blue: {bg: '#8c84fd', font: '#06188a'}
+      purple: {bg: '#9c7ffd', font: '#3c057e'}
+      cyan: {bg: '#8f9df9', font: '#093133'}
+      white: {bg: '#9b8eed', font: '#2d2b37'}
     colors:
       bg: '#9381ff'
       font: '#252526'

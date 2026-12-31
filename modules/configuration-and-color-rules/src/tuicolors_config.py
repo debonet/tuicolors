@@ -8,13 +8,18 @@ from random import choice
 import re
 
 from tuicolors_colors import (
-    COLOR_CHANNELS, STATUS_COLOR_REFERENCE, STATUS_REFERENCE,
-    add_color_modifiers, legacy_color, parse_pattern, status_color_key, structured_color_rule,
+    COLOR_CHANNELS, DURATION, STATUS_COLOR_REFERENCE, STATUS_REFERENCE,
+    ColorPattern, add_color_modifiers, color_expressions, is_stop,
+    legacy_color, parse_pattern, status_color_key, structured_color_rule,
+    window_frames,
 )
 from tuicolors_files import DEFAULT_STATE_FILE, ignore_project_config, read_yaml, update_yaml
 from tuicolors_theme_history import record_theme_use
-from tuicolors_themes import ThemeResolver, installed_themes, rule_entries, rules, theme_name
-from tuicolors_visuals import PAIRED_VISUALS, VARIANT, VISUAL_COLOR_FIELDS, VISUAL_FIELDS, visual_fields
+from tuicolors_themes import Rule, ThemeResolver, installed_themes, rule_entries, rules, theme_name
+from tuicolors_visuals import (
+    ANSI_COLOR_FIELDS, ANSI_PALETTE_NAMES, PAIRED_VISUALS, VARIANT,
+    VISUAL_COLOR_FIELDS, VISUAL_FIELDS, visual_fields,
+)
 from tuicolors_visuals import shader_name as shader_name
 
 GLOB_TOKENS = re.compile(r"\[[^\]]+\]|[*?]")
@@ -22,13 +27,17 @@ SCOPE = re.compile(r"(app|dir|directory|status)\((.*)\)")
 FIELD_SCOPE = re.compile(r"(dir|directory|app|status)\(([^)]*)\)(?=\.|$)")
 SCOPE_ORDER = ("dir", "app", "status")
 THEME_FIELDS = frozenset({"theme", "include", "colorset"})
+ANSI_ENTRY = re.compile(rf"({VARIANT.pattern})\.palette\.([^.]+)")
 SHELL_APPS = frozenset({"bash", "fish", "tcsh", "zsh"})
 REMOVED_FIELD = object()
 
 
 def status_sequence(value):
     return isinstance(value, list) and any(
-        isinstance(frame, str) and STATUS_REFERENCE.fullmatch(frame) for frame in value
+        isinstance(frame, str) and (
+            STATUS_REFERENCE.fullmatch(frame) or VARIANT.fullmatch(frame)
+        )
+        for frame in value
     )
 
 
@@ -175,6 +184,75 @@ def rule_color(rule):
         raise rule.error(f"{rule.key}: {exc}") from exc
 
 
+def color_pair(value):
+    if isinstance(value, str):
+        palette_entry = ANSI_ENTRY.fullmatch(value)
+        if VARIANT.fullmatch(value):
+            prefix = f"{value}.colors"
+        elif palette_entry and palette_entry[2] in ANSI_PALETTE_NAMES:
+            prefix = value
+        else:
+            return value
+        return {channel: f"{prefix}.{channel}" for channel in COLOR_CHANNELS}
+    return value
+
+
+@dataclass(frozen=True)
+class ScopedColorSequence:
+    origin: Rule
+    pattern: ColorPattern
+    theme: bool
+
+    @classmethod
+    def parse(cls, rule):
+        values = rule.value if isinstance(rule.value, list) else [rule.value]
+        references = [
+            value for value in values if isinstance(value, str)
+            and not is_stop(value) and not DURATION.fullmatch(value)
+        ]
+        theme = all(VARIANT.fullmatch(value) for value in references)
+        status = all(STATUS_REFERENCE.fullmatch(value) for value in references)
+        if (not references or not (theme or status)
+                or any(isinstance(value, list) for value in values)):
+            raise rule.error(
+                f"{rule.key}: expected references to theme variants or to named"
+                " statuses, with optional durations in milliseconds"
+            )
+        if status:
+            value = [
+                f"{frame}.colors.bg"
+                if isinstance(frame, str) and STATUS_REFERENCE.fullmatch(frame)
+                else frame
+                for frame in values
+            ]
+            rule_for_pattern = replace(rule, value=value)
+        else:
+            rule_for_pattern = rule
+        pattern = rule_color(rule_for_pattern)
+        return cls(rule, pattern, theme)
+
+    @property
+    def targets(self):
+        return (
+            reference.key if self.theme else reference.key.removesuffix(".colors.bg")
+            for reference, _ in self.pattern.frames
+        )
+
+    def combine(self, sequences):
+        fallback = next((frames for frames in sequences if frames is not None),
+                        None)
+        if fallback is None:
+            return None
+        default = 0.5 if self.pattern.repeat else None
+        return [
+            frame
+            for (_, duration), frames in zip(self.pattern.frames, sequences)
+            for frame in window_frames(
+                fallback if frames is None else frames, duration, default,
+            )
+        ]
+
+
 @dataclass
 class AppRules:
     path: Path | None = None
@@ -196,7 +274,7 @@ class AppRules:
         if rule.key == "colors":
             self.add_colors(rule, "*")
             return
-        if rule.key in PAIRED_VISUALS:
+        if rule.key in PAIRED_VISUALS or rule.key == "palette":
             if fields := visual_fields(rule, "scope"):
                 self.visual_rules.append(("*", fields))
             return
@@ -205,14 +283,12 @@ class AppRules:
     def add_colors(self, rule, pattern):
         # @implements s-tc0036
         # @implements s-h8g4t5
+        # @implements s-vm2g9x
         # @tested-by #ut-k9c5bf
         # #im-450ef627
-        colors = rule.value
-        if isinstance(colors, str) and VARIANT.fullmatch(colors):
-            colors = {channel: f"{colors}.colors.{channel}"
-                      for channel in COLOR_CHANNELS}
+        colors = color_pair(rule.value)
         if not isinstance(colors, dict):
-            raise rule.error("colors must be a mapping of bg and font or a theme variant")
+            raise rule.error("colors must use bg and font, a theme variant, or a palette entry")
         for channel, value in colors.items():
             if channel not in COLOR_CHANNELS:
                 raise rule.error(f"expected bg or font in colors, got {channel}")
@@ -221,28 +297,29 @@ class AppRules:
 
     def add_status(self, rule, pattern, directory):
         # @implements s-tc0063
-        # @implements s-tc0064
         # @implements s-tc0079
         # @implements s-t4b6w8
         # @implements s-b5j6q2
         # @tested-by #ut-c3v9dx
         # #im-34d2a7e1
-        if isinstance(rule.value, str) and VARIANT.fullmatch(rule.value):
-            colors = {channel: f"{rule.value}.colors.{channel}" for channel in COLOR_CHANNELS}
-            self.add_colors(replace(rule, value=colors), pattern)
-            self.visual_rules.append((pattern, rule.value[1:]))
-            return
-        if status_sequence(rule.value):
-            for frame in rule.value:
-                if type(frame) not in (int, float) and not (
-                    isinstance(frame, str) and STATUS_REFERENCE.fullmatch(frame)
-                ):
-                    raise rule.error(f"{rule.key}: expected a $status(name) reference or a duration in milliseconds")
-            colors = {
-                channel: [f"{frame}.colors.{channel}" if isinstance(frame, str) else frame for frame in rule.value]
-                for channel in COLOR_CHANNELS
-            }
-            self.add_colors(replace(rule, value=colors), pattern)
+        variant = isinstance(rule.value, str) and VARIANT.fullmatch(rule.value)
+        if variant or status_sequence(rule.value):
+            sequence = ScopedColorSequence.parse(rule)
+            if sequence.theme:
+                for channel in COLOR_CHANNELS:
+                    self.colors[channel].append((pattern, sequence, rule))
+            else:
+                colors = {
+                    channel: [
+                        f"{frame}.colors.{channel}"
+                        if isinstance(frame, str) and STATUS_REFERENCE.fullmatch(frame)
+                        else frame
+                        for frame in rule.value
+                    ]
+                    for channel in COLOR_CHANNELS
+                }
+                self.add_colors(replace(rule, value=colors), pattern)
+            self.visual_rules.append((pattern, sequence))
             return
         for option in rules(rule.value, rule.source, rule.value_node, rule.chain):
             if option.key == "colors":
@@ -266,6 +343,7 @@ class AppRules:
         # @implements s-tc0080
         # @implements s-nh2f6k
         # @implements s-nv5d9m
+        # @implements s-vm2g9x
         # @tested-by #ut-h5c7pq
         # @tested-by #ut-q8mv9r
         # #im-ee7176a3
@@ -282,12 +360,16 @@ class AppRules:
                 continue
             if not isinstance(name, str) or not VARIANT.fullmatch(f"$theme.{name}") or not isinstance(variant, dict):
                 raise rule.error(f"each {rule.key} variant needs a name and a mapping")
-            colors = variant if rule.key == "colorset" else variant.get("colors", {})
+            colors = variant if rule.key == "colorset" else color_pair(
+                variant.get("colors", {})
+            )
             if not isinstance(colors, dict):
-                raise rule.error(f"{rule.key}.{name}.colors must be a mapping of bg and font")
+                raise rule.error(
+                    f"{rule.key}.{name}.colors must use bg and font or a palette entry"
+                )
+            scope = f"theme.{name}"
+            visuals = self.visual_variants.setdefault(scope, {})
             if rule.key == "theme":
-                scope = f"theme.{name}"
-                visuals = {}
                 for key, value, option_node, value_node in rule_entries(
                     variant, rule.source, variant_node, rule.chain
                 ):
@@ -295,16 +377,23 @@ class AppRules:
                         option = replace(rule, key=key, value=value,
                                          node=option_node or node or rule.node,
                                          value_node=value_node)
-                        path = f"{scope}.{key}"
-                        self.values[path] = replace(option, key=path)
-                        visuals.update(visual_fields(option, scope))
-                if visuals:
-                    self.visual_variants[scope] = visuals
+                        fields = visual_fields(option, scope)
+                        visuals.update(fields)
+                        if key == "palette":
+                            for field, visual in fields.items():
+                                _, name_key, channel = field.split(".")
+                                self.values[visual.key] = replace(
+                                    visual, value=value[name_key][channel]
+                                )
+                        else:
+                            path = f"{scope}.{key}"
+                            self.values[path] = replace(option, key=path)
             for channel, value in colors.items():
                 if channel not in COLOR_CHANNELS:
                     raise rule.error(f"expected bg or font in {rule.key}, got {name}.{channel}")
                 key = f"theme.{name}.colors.{channel}"
-                entry = replace(rule, key=key, value=value)
+                entry = replace(rule, key=key,
+                                value="default" if value is None else value)
                 rule_color(entry)
                 self.values[key] = entry
                 self.values[f"{name}.{channel}"] = entry
@@ -327,9 +416,11 @@ class AppConfig:
         if definition is None:
             return None
         frames = self.expand_color(*definition, ())
-        return frames if any(expression is not None for expression, _ in frames) else None
+        return frames if any(
+            expression is not None for expression in color_expressions(frames)
+        ) else None
 
-    def find_color(self, channel, state):
+    def find_color(self, channel, state, *, exact_pattern=False):
         # @implements s-tc0014
         # @implements s-tc0024
         # @implements s-tc0127
@@ -337,8 +428,18 @@ class AppConfig:
         # @tested-by #ut-p9g5bc
         # #im-b8572fde
         for pattern, value, origin in reversed(self.colors[channel]):
-            if fnmatchcase(state, pattern):
-                return status_color_key(state, channel), value, origin
+            matches = state == pattern if exact_pattern else fnmatchcase(state, pattern)
+            if not matches:
+                continue
+            if isinstance(value, ScopedColorSequence) and all(
+                target in self.visual_variants
+                and f"{target}.colors.{channel}" not in self.values
+                for target in value.targets
+            ):
+                continue
+            return status_color_key(state, channel), value, origin
+        if exact_pattern:
+            return None
         fallback = "working" if state == "active" else state_family(self.app, state)
         if fallback != state:
             return self.find_color(channel, fallback)
@@ -352,13 +453,17 @@ class AppConfig:
         # @implements s-tc0062
         # @implements s-tc0065
         # @implements s-tc0067
+        # @implements s-r3j7vf
+        # @implements s-h5n7t9
         # @tested-by #ut-n4x7zk
+        # @tested-by #ut-x8j5zp
         # #im-71a52df9
         if key in chain:
             path = " -> ".join(f"${name}" for name in (*chain, key))
             raise origin.error(f"circular color reference for {self.app}: {path}")
 
         def lookup(reference):
+            reference = theme_palette_reference(reference)
             if status_reference := STATUS_COLOR_REFERENCE.fullmatch(reference):
                 state, channel = status_reference.groups()
                 definition = self.find_color(channel, state)
@@ -370,19 +475,39 @@ class AppConfig:
                     self.find_color(other, state) is not None for other in COLOR_CHANNELS
                 ):
                     return [(None, None)]
-            elif reference in self.values:
-                rule = self.values[reference]
-                definition = reference, rule_color(rule), rule
             else:
-                definition = None
+                theme, variant, field = reference.split(".", 2) if (
+                    reference.startswith("theme.") and reference.count(".") >= 2
+                ) else ("", "", "")
+                visual = self.visual_variants.get(f"{theme}.{variant}", {}).get(field)
+                if field in VISUAL_COLOR_FIELDS and visual is not None:
+                    resolved = self.visual_color_origin(visual)
+                    if resolved is not None:
+                        if resolved.value is None:
+                            return [(None, None)]
+                        return self.expand_color(
+                            resolved.key, resolved.value, resolved, (*chain, key)
+                        )
+                rule = self.values.get(reference)
+                definition = (reference, rule_color(rule), rule) if rule else None
             if definition is None:
                 raise origin.error(f"{origin.key}: undefined color reference ${reference} for {self.app}")
             return self.expand_color(*definition, (*chain, key))
 
+        if isinstance(value, ScopedColorSequence):
+            field = key.rsplit(".", 2)[-2:]
+            leaf = ".".join(field)
+            sequences = [
+                lookup(f"{target}.{leaf}")
+                if f"{target}.{leaf}" in self.values or target not in self.visual_variants
+                else None
+                for target in value.targets
+            ]
+            return value.combine(sequences) or []
         return value.expand(lookup)
 
     def visuals(self, state, *, exact_pattern=False):
-        # @implements s-u8qw6b
+        # @implements s-gb3d4v
         # @implements s-hj7w4d
         # @implements s-k5uf2c
         # @implements s-7t3nkq
@@ -394,9 +519,16 @@ class AppConfig:
         # @implements s-n4ga8p
         # @implements s-t6qp3h
         # @implements s-z3dr9v
+        # @implements s-un4f58
+        # @implements s-hqp5x6
+        # @implements s-y4aj86
         # @tested-by #ut-w8p3h9
         # @tested-by #ut-r4c9kh
+        # @tested-by #ut-m5g8q2
         # #im-ae7a97c5
+        return self.select_visuals(state, exact_pattern=exact_pattern)
+
+    def select_visuals(self, state, *, exact_pattern=False, fields=None, chain=()):
         if exact_pattern:
             states = (state,)
         else:
@@ -404,29 +536,97 @@ class AppConfig:
             states = dict.fromkeys((state, family, "completed"))
         selected = {}
         for candidate in states:
-            for pattern, fields in reversed(self.visual_rules):
+            for pattern, options in reversed(self.visual_rules):
                 matches = (candidate == pattern if exact_pattern
                            else fnmatchcase(candidate, pattern))
                 if not matches:
                     continue
-                if isinstance(fields, str):
-                    fields = self.visual_variants.get(fields, {})
-                for key, origin in fields.items():
-                    if key in selected:
-                        continue
-                    if key in VISUAL_COLOR_FIELDS and isinstance(origin.value, str):
-                        palette = self.values.get(origin.value)
-                        if palette is None:
-                            continue
-                        origin = replace(palette, value=rule_color(palette))
-                    selected[key] = origin
+                if isinstance(options, ScopedColorSequence):
+                    options = self.sequence_visuals(
+                        options, fields, selected.keys(), (*chain, state)
+                    )
+                else:
+                    options = self.resolve_visuals(options, fields, selected.keys())
+                selected.update(options)
+        return selected
+
+    def visual_color_origin(self, origin):
+        if isinstance(origin.value, str):
+            palette = self.values.get(origin.value)
+            return replace(palette, value=rule_color(palette)) if palette else None
+        return origin
+
+    def resolve_visuals(self, options, fields, excluded):
         result = {}
-        for key, origin in selected.items():
-            value = origin.value
-            if key in VISUAL_COLOR_FIELDS and value is not None:
-                value = self.expand_color(origin.key, value, origin, ())
+        for key, origin in options.items():
+            if key in excluded or fields is not None and key not in fields:
+                continue
+            if key in VISUAL_COLOR_FIELDS:
+                origin = self.visual_color_origin(origin)
+                if origin is None:
+                    continue
+                value = origin.value
+                if value is not None:
+                    value = self.expand_color(origin.key, value, origin, ())
+            else:
+                value = origin.value
             result[key] = value
         return result
+
+    def sequence_visuals(self, sequence, fields, excluded, chain):
+        # @implements s-p3k7x5
+        # @implements s-dh5qx8
+        # @implements s-w8f4n3
+        # @implements s-gj8w2q
+        # @implements s-rx6v92
+        # @implements s-e5qj9v
+        # @tested-by #ut-j2w5qm
+        # @tested-by #ut-y9z3wx
+        # #im-41a856fd
+        if sequence.theme:
+            variants = [
+                self.resolve_visuals(self.visual_variants.get(target, {}), fields, excluded)
+                for target in sequence.targets
+            ]
+        else:
+            palette = (ANSI_COLOR_FIELDS if fields is None else fields) - excluded
+            if not palette:
+                return {}
+            variants = []
+            for target in sequence.targets:
+                state = STATUS_REFERENCE.fullmatch(f"${target}")[1]
+                if state in chain:
+                    path = " -> ".join((*chain, state))
+                    raise sequence.origin.error(f"circular palette status reference: {path}")
+                variants.append(self.select_visuals(state, fields=palette, chain=chain))
+        if not sequence.pattern.repeat:
+            return variants[0]
+        return sequence_leaves(sequence, variants)
+
+
+def theme_palette_reference(reference):
+    parts = reference.split(".")
+    if (len(parts) == 4 and parts[0] == "theme"
+            and parts[2] in ANSI_PALETTE_NAMES and parts[3] in COLOR_CHANNELS):
+        parts.insert(2, "palette")
+        return ".".join(parts)
+    return reference
+
+
+def sequence_leaves(sequence, variants):
+    result = {}
+    for variant in variants:
+        for key, value in variant.items():
+            if key in result:
+                continue
+            if key in VISUAL_COLOR_FIELDS:
+                value = sequence.combine([
+                    (step[key] if step[key] is not None else [(None, None)])
+                    if key in step else None
+                    for step in variants
+                ])
+            result[key] = value
+    return result
 
 
 class Config:
@@ -681,13 +881,16 @@ def edit_named_field(body, field, value):
     if not path:
         return edit_tail_section(body, key, lambda _: value)
     rows = ordered_rows(body)
-    mergeable = key in {"theme", "colorset", "colors", *PAIRED_VISUALS}
+    mergeable = key in {"theme", "colorset", "colors", "palette", *PAIRED_VISUALS}
     if rows and entry_matches(rows[-1], key) and isinstance(rows[-1][key], dict):
         try:
             updated = assign_field(rows[-1][key], path, value)
         except ValueError:
-            if not (key in PAIRED_VISUALS
-                    or key == "theme" and len(path) > 1 and path[1] in PAIRED_VISUALS):
+            if not (
+                key in PAIRED_VISUALS
+                or key == "theme" and len(path) > 1
+                and path[1] in {"colors", *PAIRED_VISUALS}
+            ):
                 raise
         else:
             return edit_tail_section(body, key, lambda _: updated)
@@ -761,12 +964,11 @@ def without_field(key, value, path):
 
     original = value
     child, *remaining = path
-    if isinstance(value, str) and VARIANT.fullmatch(value):
-        if key in PAIRED_VISUALS and child == "colors" and not remaining:
-            return REMOVED_FIELD
-        if key == "colors":
-            value = {channel: f"{value}.colors.{channel}"
-                     for channel in COLOR_CHANNELS}
+    if key == "colors":
+        value = color_pair(value)
+    elif (isinstance(value, str) and VARIANT.fullmatch(value)
+          and key in PAIRED_VISUALS and child == "colors" and not remaining):
+        return REMOVED_FIELD
     elif value is None and key in PAIRED_VISUALS:
         value = {"colors": None}
         if key == "cursor":
@@ -859,6 +1061,45 @@ def set_variable(directory, directory_glob, app_glob, field, value):
                         selectors.get("status", "*"), field, value)
 
 
+def validate_theme_target(directory_glob, app_glob, name):
+    theme_name(name)
+    if (Path(directory_glob).is_absolute() or not directory_glob
+            or app_glob == ""):
+        raise ValueError(
+            "provide a relative directory pattern and a non-empty app pattern"
+        )
+
+
+def add_theme(directory, directory_glob, app_glob, name):
+    # @implements s-a6u3kv
+    # @implements s-w9e5qn
+    # @implements s-v8k4jx
+    # @implements s-m9z2pt
+    # @implements s-r8x6wd
+    # @implements s-j5k7yn
+    # @tested-by #ut-j6w3zx
+    # @tested-by #ut-x4m2df
+    # #im-3e9bc7a4
+    validate_theme_target(directory_glob, app_glob, name)
+
+    def append_reference(body):
+        return [*ordered_rows(body), {"include": name}]
+
+    def edit(document):
+        directory_key = f"dir({directory_glob})"
+        if app_glob is None:
+            return edit_tail_section(document, directory_key, append_reference)
+        return edit_tail_section(
+            document, directory_key, lambda body: edit_tail_section(
+                body, f"app({app_glob})", append_reference,
+            ),
+        )
+
+    with record_theme_use(name):
+        update_config(directory, edit)
+    return name
+
+
 def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True):
     # @implements s-c4s7m2
     # @implements s-tc0091
@@ -873,9 +1114,7 @@ def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True)
         if not candidates:
             raise ValueError("no themes are installed")
         name = choice(candidates)
-    theme_name(name)
-    if Path(directory_glob).is_absolute() or not directory_glob or app_glob == "":
-        raise ValueError("provide a relative directory pattern and a non-empty app pattern")
+    validate_theme_target(directory_glob, app_glob, name)
 
     def edit(document):
         key = f"dir({directory_glob})"

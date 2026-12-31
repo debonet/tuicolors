@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with charcoal and sage backgrounds and pearl or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#adadab', font: '#121212'}
+      red: {bg: '#b8aaa0', font: '#5c341c'}
+      green: {bg: '#a2bb9d', font: '#12480d'}
+      yellow: {bg: '#b8b3a0', font: '#493d17'}
+      blue: {bg: '#9fa7b9', font: '#173782'}
+      purple: {bg: '#b8a2bb', font: '#67167a'}
+      cyan: {bg: '#9fbab9', font: '#0d4548'}
+      white: {bg: '#adadab', font: '#3e3e3e'}
     colors:
       bg: '#a9a9a6'
       font: '#2b2b2b'
@@ -10,6 +19,15 @@ theme:
         bg: '#2b2b2b'
         font: '#a9a9a6'
   darker:
+    palette:
+      black: {bg: '#3a3a3a', font: '#a6a6a6'}
+      red: {bg: '#49362c', font: '#d9a282'}
+      green: {bg: '#2b4d27', font: '#7fe774'}
+      yellow: {bg: '#48412c', font: '#d8c383'}
+      blue: {bg: '#26304b', font: '#7496e7'}
+      purple: {bg: '#45264b', font: '#d174e7'}
+      cyan: {bg: '#274b4d', font: '#74e2e7'}
+      white: {bg: '#3a3a3a', font: '#f5f5f5'}
     colors:
       bg: '#2b2b2b'
       font: '#f5f3ef'

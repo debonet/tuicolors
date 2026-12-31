@@ -39,6 +39,25 @@ class GhosttyOscTests(unittest.TestCase):
             os.close(read_fd)
             os.close(write_fd)
 
+    # @proves s-d9x2kb
+    # @proves s-a8m4fw
+    # {#ut-j4f8qs}
+    def test_ansi_palette_colors_set_and_restore_individual_indexes(self):
+        for index in range(8):
+            with self.subTest(index=index), patch.object(
+                macos_ghostty.os, "write"
+            ) as write:
+                macos_ghostty.set_palette_color(9, index, "#203050")
+                write.assert_called_once_with(
+                    9, f"\x1b]4;{index};#203050\x1b\\".encode("ascii")
+                )
+                write.reset_mock()
+
+                macos_ghostty.set_palette_color(9, index, None)
+                write.assert_called_once_with(
+                    9, f"\x1b]104;{index}\x1b\\".encode("ascii")
+                )
+
     # @proves s-e7yn9b
     # @proves s-k5z4jc
     # @proves s-r4b7mw

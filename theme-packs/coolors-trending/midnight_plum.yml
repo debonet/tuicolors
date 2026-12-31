@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with midnight and plum backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#592f85', font: '#b6b0bc'}
+      red: {bg: '#771d72', font: '#fa9893'}
+      green: {bg: '#4f4779', font: '#7fe774'}
+      yellow: {bg: '#774174', font: '#f8d563'}
+      blue: {bg: '#4f2f99', font: '#9eb3e1'}
+      purple: {bg: '#69199b', font: '#eb91fa'}
+      cyan: {bg: '#4d459e', font: '#78e1e3'}
+      white: {bg: '#5f328e', font: '#f5f4f6'}
     colors:
       bg: '#5e239d'
       font: '#ffc7c7'
@@ -10,6 +19,15 @@ theme:
         bg: '#f0a202'
         font: '#390040'
   darker:
+    palette:
+      black: {bg: '#47184d', font: '#ae9bb0'}
+      red: {bg: '#5d0430', font: '#f86962'}
+      green: {bg: '#352e36', font: '#7fe774'}
+      yellow: {bg: '#5d2831', font: '#f8d563'}
+      blue: {bg: '#361658', font: '#829dd9'}
+      purple: {bg: '#560262', font: '#e362f8'}
+      cyan: {bg: '#322c5b', font: '#78e1e3'}
+      white: {bg: '#47184d', font: '#f6f4f6'}
     colors:
       bg: '#390040'
       font: '#ffc7c7'

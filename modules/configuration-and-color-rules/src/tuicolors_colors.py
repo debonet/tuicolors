@@ -78,11 +78,12 @@ def canonical_reference(key):
     return key
 
 
-def canonical_references(value):
+def canonical_references(value, ancestors=()):
     if isinstance(value, str):
         return REFERENCE.sub(lambda match: "$" + canonical_reference(match[1]), value)
-    if isinstance(value, list):
-        return [canonical_references(item) if isinstance(item, str) else item for item in value]
+    if isinstance(value, list) and id(value) not in ancestors:
+        nested_ancestors = (*ancestors, id(value))
+        return [canonical_references(item, nested_ancestors) for item in value]
     return value
 
 
@@ -226,6 +227,43 @@ class ColorReference:
     modifiers: str
 
 
+@dataclass(frozen=True)
+class ColorWindow:
+    frames: tuple
+
+
+def color_expressions(frames):
+    for expression, _ in frames:
+        if isinstance(expression, ColorWindow):
+            yield from color_expressions(expression.frames)
+        else:
+            yield expression
+
+
+def window_frames(frames, duration, default):
+    if duration is None:
+        return [(expression, inherited if inherited is not None else default)
+                for expression, inherited in frames]
+    frames = tuple(frames)
+    if not frames:
+        return []
+    if len(frames) == 1 and frames[0][1] is None:
+        return [(frames[0][0], duration)]
+    return [(ColorWindow(frames), duration)]
+
+
+def modified_frames(frames, modifiers):
+    for expression, duration in frames:
+        if isinstance(expression, ColorWindow):
+            expression = ColorWindow(tuple(modified_frames(
+                expression.frames, modifiers,
+            )))
+        elif expression is not None:
+            expression = add_color_modifiers(modifiers, expression)
+            resolve(expression)
+        yield expression, duration
+
+
 @dataclass
 class ColorPattern:
     frames: list
@@ -236,22 +274,29 @@ class ColorPattern:
         # @implements s-tc0056
         # @implements s-tc0057
         # @implements s-tc0060
-        # @implements s-tc0061
+        # @implements s-h6p4k8
+        # @implements s-m3c7y8
+        # @implements s-j9f4m6
+        # @implements s-n9e2k6
+        # @implements s-k4a9r2
+        # @implements s-c7h2f4
         # @tested-by #ut-c6kp5t
+        # @tested-by #ut-p4m7x2
         # #im-44c54a65
         result = []
         default = 0.5 if self.repeat else None
         for color, duration in self.frames:
-            if not isinstance(color, ColorReference):
-                result.append((color, duration or default))
-                continue
-            if lookup is None:
-                raise ValueError("color references require a state rule")
-            for expression, inherited in lookup(color.key):
-                if color.modifiers and expression is not None:
-                    expression = add_color_modifiers(color.modifiers, expression)
-                    resolve(expression)
-                result.append((expression, duration or inherited or default))
+            if isinstance(color, ColorPattern):
+                frames = color.expand(lookup)
+            elif isinstance(color, ColorReference):
+                if lookup is None:
+                    raise ValueError("color references require a state rule")
+                frames = lookup(color.key)
+                if color.modifiers:
+                    frames = list(modified_frames(frames, color.modifiers))
+            else:
+                frames = [(color, None)]
+            result.extend(window_frames(frames, duration, default))
         return result
 
 
@@ -266,11 +311,31 @@ def parse_expression(value):
     return value if resolve(value) is not None else None
 
 
-def parse_pattern(value):
+def is_stop(value):
+    return isinstance(value, str) and value.strip().casefold() == "stop"
+
+
+def timing_suffix(value):
+    if is_stop(value):
+        return math.inf
+    number = DURATION.fullmatch(value) if isinstance(value, str) else None
+    if type(value) not in (int, float) and number is None:
+        return None
+    duration = float(number[1] if number else value) / 1000
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("duration must be a positive finite number of milliseconds")
+    return duration
+
+
+def parse_pattern(value, ancestors=()):
     # @implements s-tc0041
     # @implements s-tc0042
-    # @implements s-tc0051
+    # @implements s-g3d9u6
+    # @implements s-q9v4e2
+    # @implements s-v5q2n4
+    # @implements s-n8z3m7
     # @tested-by #ut-k9fp7q
+    # @tested-by #ut-v6m2qr
     # #im-c1f8fa5a
     if isinstance(value, str):
         # A comma inside an RGB tuple is followed by its closing parenthesis.
@@ -278,6 +343,9 @@ def parse_pattern(value):
         if len(parts) == 1 or named_color(split_modifiers(value)[0]) is not None:
             return ColorPattern([(parse_expression(value), None)])
     elif isinstance(value, list):
+        if id(value) in ancestors:
+            raise ValueError("circular color pattern")
+        ancestors = (*ancestors, id(value))
         parts = value
     else:
         raise ValueError("expected a color or a sequence")
@@ -286,18 +354,16 @@ def parse_pattern(value):
     while index < len(parts):
         color = parts[index]
         index += 1
-        if not isinstance(color, str) or not color.strip() or DURATION.fullmatch(color):
-            raise ValueError("each sequence frame must begin with a color")
-        duration = None
-        if index < len(parts):
-            following = parts[index]
-            override = DURATION.fullmatch(following) if isinstance(following, str) else None
-            if type(following) in (int, float) or override:
-                duration = float(override[1] if override else following)
-                index += 1
-        if duration is not None and (not math.isfinite(duration) or duration <= 0):
-            raise ValueError("duration must be a positive finite number of milliseconds")
-        result.append((parse_expression(color), duration / 1000 if duration is not None else None))
+        if isinstance(color, list):
+            expression = parse_pattern(color, ancestors)
+        elif isinstance(color, str) and color.strip() and timing_suffix(color) is None:
+            expression = parse_expression(color)
+        else:
+            raise ValueError("each sequence item must begin with a color or pattern")
+        duration = timing_suffix(parts[index]) if index < len(parts) else None
+        if duration is not None:
+            index += 1
+        result.append((expression, duration))
     if not result:
         raise ValueError("color sequences must contain at least one color")
     return ColorPattern(result, repeat=True)
@@ -307,10 +373,13 @@ def checked_frames(value):
     return parse_pattern(value).expand()
 
 
-def legacy_color(value):
+def legacy_color(value, ancestors=()):
     """Translate v2 shade expressions and trailing multipliers to v3 syntax."""
     if isinstance(value, list):
-        return [legacy_color(part) for part in value]
+        if id(value) in ancestors:
+            raise ValueError("circular color pattern")
+        nested_ancestors = (*ancestors, id(value))
+        return [legacy_color(part, nested_ancestors) for part in value]
     if not isinstance(value, str):
         return value
     value = value.lower()

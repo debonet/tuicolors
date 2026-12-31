@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with midnight and lagoon backgrounds and ash or lavender text.
   lighter:
+    palette:
+      black: {bg: '#176365', font: '#c7d3d3'}
+      red: {bg: '#2e5352', font: '#f4c5c0'}
+      green: {bg: '#0a6547', font: '#7fe774'}
+      yellow: {bg: '#2a684b', font: '#e7d874'}
+      blue: {bg: '#0b5e74', font: '#c1d1ef'}
+      purple: {bg: '#255375', font: '#e8c5f1'}
+      cyan: {bg: '#026d70', font: '#62f4f8'}
+      white: {bg: '#186668', font: '#f4f6f6'}
     colors:
       bg: '#006466'
       font: '#d4d4d9'
@@ -10,6 +19,15 @@ theme:
         bg: '#d4d4d9'
         font: '#006466'
   darker:
+    palette:
+      black: {bg: '#36364a', font: '#a3a3a8'}
+      red: {bg: '#4a2736', font: '#e77f74'}
+      green: {bg: '#284a36', font: '#7fe774'}
+      yellow: {bg: '#4a4536', font: '#e7d874'}
+      blue: {bg: '#273259', font: '#7e9fdd'}
+      purple: {bg: '#412659', font: '#ca7cdf'}
+      cyan: {bg: '#1e4e62', font: '#62f4f8'}
+      white: {bg: '#36364a', font: '#f5f4f5'}
     colors:
       bg: '#272640'
       font: '#599a9c'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with plum and sky backgrounds and tangerine or midnight text.
   lighter:
+    palette:
+      black: {bg: '#8788e0', font: '#101013'}
+      red: {bg: '#9a80cc', font: '#3a1003'}
+      green: {bg: '#7d98d0', font: '#092306'}
+      yellow: {bg: '#9b95cc', font: '#231d01'}
+      blue: {bg: '#797eee', font: '#0a1558'}
+      purple: {bg: '#877deb', font: '#291048'}
+      cyan: {bg: '#7a97ec', font: '#062223'}
+      white: {bg: '#8788e0', font: '#1d1d23'}
     colors:
       bg: '#7678ed'
       font: '#1b173f'
@@ -10,6 +19,15 @@ theme:
         bg: '#1b173f'
         font: '#7678ed'
   darker:
+    palette:
+      black: {bg: '#403975', font: '#adacb5'}
+      red: {bg: '#5a3162', font: '#f89272'}
+      green: {bg: '#38546c', font: '#7fe774'}
+      yellow: {bg: '#604f66', font: '#f8db63'}
+      blue: {bg: '#313195', font: '#9ba8f4'}
+      purple: {bg: '#452f91', font: '#bf9fe9'}
+      cyan: {bg: '#345292', font: '#74e2e7'}
+      white: {bg: '#463f81', font: '#f4f4f5'}
     colors:
       bg: '#3d348b'
       font: '#f7b801'

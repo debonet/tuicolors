@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with midnight and lagoon backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#4a5055', font: '#c0c1c1'}
+      red: {bg: '#634547', font: '#f0b1aa'}
+      green: {bg: '#3c6142', font: '#7fe774'}
+      yellow: {bg: '#5f5f44', font: '#e7d874'}
+      blue: {bg: '#3d4d6d', font: '#acc0f1'}
+      purple: {bg: '#5b426d', font: '#e4aef1'}
+      cyan: {bg: '#396066', font: '#74e2e7'}
+      white: {bg: '#4f555a', font: '#f5f5f5'}
     colors:
       bg: '#495057'
       font: '#f8f9fa'
@@ -10,6 +19,15 @@ theme:
         bg: '#ced4da'
         font: '#495057'
   darker:
+    palette:
+      black: {bg: '#333639', font: '#a5a6a7'}
+      red: {bg: '#462626', font: '#e77f74'}
+      green: {bg: '#244926', font: '#7fe774'}
+      yellow: {bg: '#464426', font: '#e7d874'}
+      blue: {bg: '#202e4c', font: '#7496e7'}
+      purple: {bg: '#3f234c', font: '#d174e7'}
+      cyan: {bg: '#20474c', font: '#74e2e7'}
+      white: {bg: '#333639', font: '#f5f5f5'}
     colors:
       bg: '#212529'
       font: '#f8f9fa'

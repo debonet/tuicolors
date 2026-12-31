@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with wine and brick backgrounds and linen or cream text.
   lighter:
+    palette:
+      black: {bg: '#935e2c', font: '#f3f2f0'}
+      red: {bg: '#a6561a', font: '#fcf0eb'}
+      green: {bg: '#7e6e1b', font: '#dff9dc'}
+      yellow: {bg: '#9a6215', font: '#fcf2cd'}
+      blue: {bg: '#786848', font: '#e3f6fe'}
+      purple: {bg: '#9d4b42', font: '#faf0fc'}
+      cyan: {bg: '#727144', font: '#c6fcfc'}
+      white: {bg: '#935e2c', font: '#f6f5f4'}
     colors:
       bg: '#a45d1b'
       font: '#fff2d2'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffe5a4'
         font: '#770833'
   darker:
+    palette:
+      black: {bg: '#6d1c3b', font: '#b2a0a8'}
+      red: {bg: '#7b1728', font: '#ec946e'}
+      green: {bg: '#61342d', font: '#7fe774'}
+      yellow: {bg: '#892f28', font: '#f5d766'}
+      blue: {bg: '#582b59', font: '#62cbf8'}
+      purple: {bg: '#700d4b', font: '#d785ea'}
+      cyan: {bg: '#583a59', font: '#62f8f8'}
+      white: {bg: '#741e3f', font: '#f6f4f5'}
     colors:
       bg: '#770833'
       font: '#ffe5a4'

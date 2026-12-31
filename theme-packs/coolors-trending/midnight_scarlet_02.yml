@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with midnight and scarlet backgrounds and linen or cream text.
   lighter:
+    palette:
+      black: {bg: '#b73636', font: '#f5f3f3'}
+      red: {bg: '#ca2524', font: '#fdf0ef'}
+      green: {bg: '#a64b25', font: '#e3fae0'}
+      yellow: {bg: '#c44424', font: '#f8f4da'}
+      blue: {bg: '#9c3851', font: '#ebf4fe'}
+      purple: {bg: '#c1254b', font: '#faf0fc'}
+      cyan: {bg: '#9c4751', font: '#e0f8fe'}
+      white: {bg: '#b73636', font: '#f6f4f4'}
     colors:
       bg: '#d62828'
       font: '#f7f3e2'
@@ -10,6 +19,15 @@ theme:
         bg: '#fcbf49'
         font: '#003049'
   darker:
+    palette:
+      black: {bg: '#183f53', font: '#9ba9b0'}
+      red: {bg: '#302b3b', font: '#eb7570'}
+      green: {bg: '#0c513d', font: '#7fe774'}
+      yellow: {bg: '#2e4b3d', font: '#e5d575'}
+      blue: {bg: '#023d69', font: '#62acf8'}
+      purple: {bg: '#272b63', font: '#d174e7'}
+      cyan: {bg: '#024d69', font: '#62daf8'}
+      white: {bg: '#183f53', font: '#f4f5f6'}
     colors:
       bg: '#003049'
       font: '#eae2b7'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with pine and tangerine backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#ea7531', font: '#141110'}
+      red: {bg: '#fa6c21', font: '#4f1603'}
+      green: {bg: '#da8722', font: '#093103'}
+      yellow: {bg: '#f57b26', font: '#352809'}
+      blue: {bg: '#d57746', font: '#042b4a'}
+      purple: {bg: '#f06842', font: '#460f53'}
+      cyan: {bg: '#d58346', font: '#032f36'}
+      white: {bg: '#ea7531', font: '#2f2825'}
     colors:
       bg: '#fa5c00'
       font: '#092f01'
@@ -10,6 +19,15 @@ theme:
         bg: '#092f01'
         font: '#fa5c00'
   darker:
+    palette:
+      black: {bg: '#276619', font: '#c9d3c8'}
+      red: {bg: '#425904', font: '#fcc4b2'}
+      green: {bg: '#157004', font: '#78f665'}
+      yellow: {bg: '#37640a', font: '#eacd8a'}
+      blue: {bg: '#116735', font: '#a8d6fb'}
+      purple: {bg: '#355330', font: '#ebc2f4'}
+      cyan: {bg: '#0f682f', font: '#63e2f8'}
+      white: {bg: '#28691a', font: '#f4f6f4'}
     colors:
       bg: '#146803'
       font: '#e9ceae'

@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with lavender and linen backgrounds and lagoon or plum text.
   lighter:
+    palette:
+      black: {bg: '#edc1d2', font: '#141011'}
+      red: {bg: '#fdb1c6', font: '#93061c'}
+      green: {bg: '#e1d4c7', font: '#1b6c13'}
+      yellow: {bg: '#f9cec5', font: '#695e13'}
+      blue: {bg: '#d9c0e5', font: '#064193'}
+      purple: {bg: '#f0b8de', font: '#602079'}
+      cyan: {bg: '#ded3e8', font: '#076588'}
+      white: {bg: '#edc1d2', font: '#5e4a52'}
     colors:
       bg: '#ffc8dd'
       font: '#5c5163'
@@ -10,6 +19,15 @@ theme:
         bg: '#5c5163'
         font: '#ffc8dd'
   darker:
+    palette:
+      black: {bg: '#c7b4d2', font: '#121113'}
+      red: {bg: '#dba7c6', font: '#93061c'}
+      green: {bg: '#bcc3c3', font: '#165810'}
+      yellow: {bg: '#d5bfc3', font: '#564d0f'}
+      blue: {bg: '#b5b2e3', font: '#064193'}
+      purple: {bg: '#cca9dd', font: '#602079'}
+      cyan: {bg: '#b5bde3', font: '#05536f'}
+      white: {bg: '#c8b6d3', font: '#4f4b52'}
     colors:
       bg: '#cdb4db'
       font: '#424e59'

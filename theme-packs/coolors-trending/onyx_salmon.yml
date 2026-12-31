@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with onyx and salmon backgrounds and sky or onyx text.
   lighter:
+    palette:
+      black: {bg: '#e78698', font: '#141011'}
+      red: {bg: '#f6778a', font: '#72090e'}
+      green: {bg: '#e1968c', font: '#1d3e0d'}
+      yellow: {bg: '#f48f8b', font: '#44340a'}
+      blue: {bg: '#d687ae', font: '#0a2f84'}
+      purple: {bg: '#e87eaf', font: '#520c87'}
+      cyan: {bg: '#d393ac', font: '#033c4c'}
+      white: {bg: '#e78698', font: '#3f3336'}
     colors:
       bg: '#f7768e'
       font: '#15161e'
@@ -10,6 +19,15 @@ theme:
         bg: '#1a1b26'
         font: '#f7768e'
   darker:
+    palette:
+      black: {bg: '#2a2a31', font: '#a4a4a8'}
+      red: {bg: '#42131c', font: '#f4676f'}
+      green: {bg: '#243d1f', font: '#9ae377'}
+      yellow: {bg: '#3e341d', font: '#eac871'}
+      blue: {bg: '#132248', font: '#6793f4'}
+      purple: {bg: '#2d1448', font: '#b669f2'}
+      cyan: {bg: '#11394a', font: '#62d8f8'}
+      white: {bg: '#2a2a31', font: '#f5f5f5'}
     colors:
       bg: '#15161e'
       font: '#7dcfff'

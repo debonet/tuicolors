@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with two shades of moss and pearl text.
   lighter:
+    palette:
+      black: {bg: '#657556', font: '#fdfdfd'}
+      red: {bg: '#776a44', font: '#fefdfc'}
+      green: {bg: '#518040', font: '#fafef9'}
+      yellow: {bg: '#757944', font: '#fefdfb'}
+      blue: {bg: '#526d69', font: '#fcfdff'}
+      purple: {bg: '#706169', font: '#fefcff'}
+      cyan: {bg: '#4e7f64', font: '#f8fefe'}
+      white: {bg: '#657556', font: '#fdfdfd'}
     colors:
       bg: '#667c52'
       font: '#fefdfc'
@@ -10,6 +19,15 @@ theme:
         bg: '#f3e8dd'
         font: '#6c6258'
   darker:
+    palette:
+      black: {bg: '#69625a', font: '#e0e0e0'}
+      red: {bg: '#7b5749', font: '#f6dbd3'}
+      green: {bg: '#526a41', font: '#b0f0a9'}
+      yellow: {bg: '#726144', font: '#f0dfbc'}
+      blue: {bg: '#565a6e', font: '#d7e1f8'}
+      purple: {bg: '#754f6e', font: '#f2d8f8'}
+      cyan: {bg: '#4d6863', font: '#a6ecf0'}
+      white: {bg: '#69625a', font: '#f5f5f5'}
     colors:
       bg: '#6c6258'
       font: '#f3e8dd'

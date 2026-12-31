@@ -9,19 +9,17 @@ named includes after the palette in `.tuicolors`.
 | `title_working` | Adds a working label while work is in progress |
 | `title_app_status` | Adds the current app and an activity label |
 | `title_directory` | Adds the current working directory |
-| `wallpaper_blocked`, `wallpaper_error` | Show large amber **BLOCKED** or rose **ERROR** text in the corresponding state |
 | `style_focus` | Nord, bar cursor, and app and activity titles |
-| `style_alert` | GitHub Dark Default, underline cursor, working and blocked titles, and the blocked wallpaper |
 
 ```sh
 tuicolors theme install theme-packs/visual-styles
 tuicolors set theme style_focus
 ```
 
-The combined themes reference `nord` and `github_dark_default` from
+The `style_focus` theme references `nord` from
 the [Default Theme Pack](../../modules/default-theme-pack/README.md). Tuicolors
 setup registers both packs. If you install the Visual Styles pack separately,
-install the Default Theme Pack to use the combined themes.
+install the Default Theme Pack to use `style_focus`.
 
 ```yaml
 - include: nord
@@ -29,7 +27,6 @@ install the Default Theme Pack to use the combined themes.
 - include: title_directory
 ```
 
-Wallpaper themes carry their PNG files alongside their YAML. Live wallpaper
-and hollow cursor support depend on the terminal adapter. Ghostty's live
+Live hollow cursor support depends on the terminal adapter. Ghostty's live
 terminal controls support the bar, filled block, and underline shapes.
-Its hollow block and wallpaper are configuration options.
+Ghostty applies the hollow block as a configuration option.

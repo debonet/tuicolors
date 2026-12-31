@@ -2,6 +2,15 @@
 theme:
   description: Fresh and earthy, with pine and teal backgrounds and lemon or onyx text.
   lighter:
+    palette:
+      black: {bg: '#3e98b6', font: '#101314'}
+      red: {bg: '#5086a6', font: '#340409'}
+      green: {bg: '#34a5a6', font: '#071b05'}
+      yellow: {bg: '#52a1a1', font: '#1d1701'}
+      blue: {bg: '#2f98c4', font: '#04192a'}
+      purple: {bg: '#4889c2', font: '#290930'}
+      cyan: {bg: '#2fa2c4', font: '#03191d'}
+      white: {bg: '#3e98b6', font: '#151819'}
     colors:
       bg: '#118ab2'
       font: '#03181e'
@@ -10,6 +19,15 @@ theme:
         bg: '#073b4c'
         font: '#ffd166'
   darker:
+    palette:
+      black: {bg: '#1b424f', font: '#9daaaf'}
+      red: {bg: '#372f3f', font: '#f37a84'}
+      green: {bg: '#11593f', font: '#7fe774'}
+      yellow: {bg: '#395339', font: '#f8d762'}
+      blue: {bg: '#0a4564', font: '#6ab3f1'}
+      purple: {bg: '#2b3263', font: '#d47ce8'}
+      cyan: {bg: '#0a5569', font: '#69ddf1'}
+      white: {bg: '#1d4755', font: '#f4f5f6'}
     colors:
       bg: '#073b4c'
       font: '#ffd166'

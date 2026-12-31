@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and ash backgrounds and gold or onyx text.
   lighter:
+    palette:
+      black: {bg: '#848e92', font: '#101010'}
+      red: {bg: '#928384', font: '#220906'}
+      green: {bg: '#799c84', font: '#051403'}
+      yellow: {bg: '#96a080', font: '#121101'}
+      blue: {bg: '#7286a4', font: '#020e2f'}
+      purple: {bg: '#8d80a0', font: '#1f0624'}
+      cyan: {bg: '#749ca2', font: '#021315'}
+      white: {bg: '#848e92', font: '#101010'}
     colors:
       bg: '#707e83'
       font: '#000104'
@@ -10,6 +19,15 @@ theme:
         bg: '#d9f002'
         font: '#000104'
   darker:
+    palette:
+      black: {bg: '#181a21', font: '#9ba0b0'}
+      red: {bg: '#2e0c0b', font: '#e77f74'}
+      green: {bg: '#0c2f0b', font: '#7fe774'}
+      yellow: {bg: '#343405', font: '#f8f763'}
+      blue: {bg: '#021037', font: '#628bf8'}
+      purple: {bg: '#270931', font: '#d174e7'}
+      cyan: {bg: '#052e34', font: '#6be5f0'}
+      white: {bg: '#181a21', font: '#f4f4f6'}
     colors:
       bg: '#000104'
       font: '#d9f002'

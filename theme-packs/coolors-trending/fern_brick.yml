@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with fern and brick backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#a44d4e', font: '#f2f1f1'}
+      red: {bg: '#b43e3e', font: '#fcefef'}
+      green: {bg: '#9b5e40', font: '#e6f7e0'}
+      yellow: {bg: '#ad553a', font: '#f8f2d9'}
+      blue: {bg: '#8f4663', font: '#eef2fc'}
+      purple: {bg: '#ae3b63', font: '#f9eefc'}
+      cyan: {bg: '#8f6063', font: '#d9f7f9'}
+      white: {bg: '#a44d4e', font: '#f5f4f4'}
     colors:
       bg: '#bc4749'
       font: '#f7f1e2'
@@ -10,6 +19,15 @@ theme:
         bg: '#f2e8cf'
         font: '#386641'
   darker:
+    palette:
+      black: {bg: '#426448', font: '#d2d5d2'}
+      red: {bg: '#555439', font: '#f3cbc9'}
+      green: {bg: '#356735', font: '#abe399'}
+      yellow: {bg: '#4d6330', font: '#e9d485'}
+      blue: {bg: '#305d5d', font: '#c7d5f5'}
+      purple: {bg: '#4f525d', font: '#edc9f6'}
+      cyan: {bg: '#296550', font: '#7ee4e9'}
+      white: {bg: '#436549', font: '#f4f5f5'}
     colors:
       bg: '#386641'
       font: '#f2e8cf'

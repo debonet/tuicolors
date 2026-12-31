@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with wine and denim backgrounds and lilac or pearl text.
   lighter:
+    palette:
+      black: {bg: '#3e6480', font: '#dadcde'}
+      red: {bg: '#575367', font: '#fbd2cb'}
+      green: {bg: '#2b6b60', font: '#a3ee9b'}
+      yellow: {bg: '#4a6568', font: '#eadab1'}
+      blue: {bg: '#2f6290', font: '#cbddf4'}
+      purple: {bg: '#4b558d', font: '#efd3f2'}
+      cyan: {bg: '#2c6687', font: '#b8e2f0'}
+      white: {bg: '#3e6480', font: '#f4f5f5'}
     colors:
       bg: '#33658a'
       font: '#eadaea'
@@ -10,6 +19,15 @@ theme:
         bg: '#eadaea'
         font: '#33658a'
   darker:
+    palette:
+      black: {bg: '#63281a', font: '#afa09c'}
+      red: {bg: '#701908', font: '#f4826f'}
+      green: {bg: '#5c410d', font: '#7fe774'}
+      yellow: {bg: '#7a3511', font: '#dcc27f'}
+      blue: {bg: '#5a2c32', font: '#79a8e2'}
+      purple: {bg: '#6b1c2a', font: '#d287dc'}
+      cyan: {bg: '#5a3732', font: '#79c8e2'}
+      white: {bg: '#6e2c1d', font: '#f6f4f4'}
     colors:
       bg: '#6f1a07'
       font: '#c295c4'

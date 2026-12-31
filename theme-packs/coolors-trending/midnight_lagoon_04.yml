@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with midnight and lagoon backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#485a60', font: '#cbcdcd'}
+      red: {bg: '#5e4d4f', font: '#f3c2bc'}
+      green: {bg: '#336145', font: '#7fe774'}
+      yellow: {bg: '#566148', font: '#e7d874'}
+      blue: {bg: '#32517b', font: '#baccfc'}
+      purple: {bg: '#564a75', font: '#e9bef4'}
+      cyan: {bg: '#2e6e71', font: '#62f8f0'}
+      white: {bg: '#4a5d63', font: '#f5f5f5'}
     colors:
       bg: '#425b63'
       font: '#ffffff'
@@ -10,6 +19,15 @@ theme:
         bg: '#4dffe6'
         font: '#425b63'
   darker:
+    palette:
+      black: {bg: '#182d6c', font: '#9ba0b0'}
+      red: {bg: '#2e1f55', font: '#e77f74'}
+      green: {bg: '#0c4255', font: '#7fe774'}
+      yellow: {bg: '#2e3d55', font: '#e7d874'}
+      blue: {bg: '#021f73', font: '#628bf8'}
+      purple: {bg: '#271c7b', font: '#d174e7'}
+      cyan: {bg: '#02487e', font: '#62f8f0'}
+      white: {bg: '#182d6c', font: '#f4f4f6'}
     colors:
       bg: '#001b6b'
       font: '#ffffff'

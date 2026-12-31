@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with lagoon and teal backgrounds and lemon or midnight text.
   lighter:
+    palette:
+      black: {bg: '#50a69b', font: '#111313'}
+      red: {bg: '#61998b', font: '#4b1309'}
+      green: {bg: '#46b38c', font: '#0b2c08'}
+      yellow: {bg: '#61ad8b', font: '#2f2605'}
+      blue: {bg: '#46a5a6', font: '#10283e'}
+      purple: {bg: '#5a97a8', font: '#410e4d'}
+      cyan: {bg: '#44b3a7', font: '#082b29'}
+      white: {bg: '#50a69b', font: '#222827'}
     colors:
       bg: '#2a9d8f'
       font: '#15272e'
@@ -10,6 +19,15 @@ theme:
         bg: '#264653'
         font: '#e9c46a'
   darker:
+    palette:
+      black: {bg: '#2f454e', font: '#a9aeb1'}
+      red: {bg: '#4c3e41', font: '#f19686'}
+      green: {bg: '#276144', font: '#7fe774'}
+      yellow: {bg: '#4c5a42', font: '#eed26d'}
+      blue: {bg: '#22455c', font: '#82b2df'}
+      purple: {bg: '#423b6a', font: '#db93ec'}
+      cyan: {bg: '#236168', font: '#74e7e1'}
+      white: {bg: '#354e58', font: '#f4f5f5'}
     colors:
       bg: '#264653'
       font: '#e9c46a'

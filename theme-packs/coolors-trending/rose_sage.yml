@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with rose and sage backgrounds and onyx or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#91a8b2', font: '#111212'}
+      red: {bg: '#9d9da7', font: '#621d20'}
+      green: {bg: '#86b6a4', font: '#103e0b'}
+      yellow: {bg: '#a0b3a4', font: '#3c350b'}
+      blue: {bg: '#84a2c0', font: '#143174'}
+      purple: {bg: '#9b9ac0', font: '#591369'}
+      cyan: {bg: '#84b5c0', font: '#0b3b3d'}
+      white: {bg: '#91a8b2', font: '#333535'}
     colors:
       bg: '#83a2af'
       font: '#3f292d'
@@ -10,6 +19,15 @@ theme:
         bg: '#3f292d'
         font: '#83a2af'
   darker:
+    palette:
+      black: {bg: '#b5888f', font: '#121111'}
+      red: {bg: '#bf7d86', font: '#3c1213'}
+      green: {bg: '#a99682', font: '#0a2607'}
+      yellow: {bg: '#c29382', font: '#242006'}
+      blue: {bg: '#a6839e', font: '#0c1e46'}
+      purple: {bg: '#bd7a9e', font: '#370c41'}
+      cyan: {bg: '#a6959e', font: '#062324'}
+      white: {bg: '#b5888f', font: '#211f1f'}
     colors:
       bg: '#b37680'
       font: '#1a2023'

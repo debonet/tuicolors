@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with charcoal and scarlet backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#9f2929', font: '#d8d0d0'}
+      red: {bg: '#b31816', font: '#f9c6c4'}
+      green: {bg: '#9b4314', font: '#a8f368'}
+      yellow: {bg: '#b14314', font: '#eaf368'}
+      blue: {bg: '#8a243f', font: '#c3d2f5'}
+      purple: {bg: '#a61345', font: '#ebc5fc'}
+      cyan: {bg: '#8a3d3f', font: '#77e3e7'}
+      white: {bg: '#9f2929', font: '#f6f4f4'}
     colors:
       bg: '#b41717'
       font: '#e7f9a9'
@@ -10,6 +19,15 @@ theme:
         bg: '#e7f9a9'
         font: '#b41717'
   darker:
+    palette:
+      black: {bg: '#47373e', font: '#a8a4a5'}
+      red: {bg: '#582529', font: '#f07a75'}
+      green: {bg: '#4a542c', font: '#a8f368'}
+      yellow: {bg: '#60542c', font: '#eaf368'}
+      blue: {bg: '#353151', font: '#7b9be8'}
+      purple: {bg: '#512257', font: '#d178f9'}
+      cyan: {bg: '#394e57', font: '#74e2e7'}
+      white: {bg: '#4d3c43', font: '#f5f5f5'}
     colors:
       bg: '#442f38'
       font: '#e7f9a9'

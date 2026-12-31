@@ -137,7 +137,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-8a7c4t
     # @proves s-7t3nkq
     # @proves s-6crx8k
-    # @proves s-u8qw6b
+    # @proves s-gb3d4v
     # @proves s-hj7w4d
     # @proves s-k5uf2c
     # @proves s-x8bp6t
@@ -174,7 +174,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         })
         self.assertEqual(self.app().visuals("other"), {"shader": "7-mono_tint"})
 
-    # @proves s-u8qw6b
+    # @proves s-gb3d4v
     # @proves s-hj7w4d
     # @proves s-7t3nkq
     # @proves s-6crx8k
@@ -575,11 +575,16 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0036
     # @proves s-h8g4t5
+    # @proves s-vm2g9x
     # {#ut-k9c5bf}
     def test_each_color_declaration_only_updates_its_channel(self):
         self.write(self.local, {
-            "theme": {"lighter": {"colors": {"bg": "red", "font": "pink"}}},
+            "theme": {"lighter": {
+                "colors": {"bg": "red", "font": "pink"},
+                "palette": {"black": {"bg": "navy", "font": "white"}},
+            }},
             "status(working)": {"colors": "$theme.lighter"},
+            "status(completed)": {"colors": "$theme.lighter.palette.black"},
         })
         self.write(self.child / ".tuicolors", {
             "theme": {"lighter": {"colors": {"bg": "teal"}}},
@@ -589,9 +594,11 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(nested.color("working"), [("teal", None)])
         self.assertEqual(nested.color("working", channel="font"), [("white", None)])
         self.assertEqual(self.app().color("working", channel="font"), [("pink", None)])
+        self.assertEqual(nested.color("completed"), [("navy", None)])
+        self.assertEqual(nested.color("completed", channel="font"),
+                         [("white", None)])
 
     # @proves s-tc0063
-    # @proves s-tc0064
     # @proves s-tc0079
     # @proves s-t4b6w8
     # @proves s-b5j6q2
@@ -605,37 +612,259 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 "bg": ["teal", 900, "blue"], "font": ["$accent", 800, "green"],
             }},
             "status(blocked)": ["$status(working)", 250, "$status(completed)"],
+            "status(alarm)": [
+                "$status(completed)", "250ms", "$status(working)", "stop",
+            ],
         })
         app = self.app()
         self.assertEqual(app.color("blocked"),
                          [("navy", .25), ("teal", .9), ("blue", .5)])
         self.assertEqual(app.color("blocked", channel="font"),
                          [("white", .25), ("pink", .8), ("green", .5)])
+        alarm = app.color("alarm")
+        self.assertEqual(alarm[0][0].frames, (("teal", .9), ("blue", .5)))
+        self.assertEqual(alarm[0][1], .25)
+        self.assertEqual(alarm[1], ("navy", float("inf")))
         self.assertEqual(app.path, self.project / "active.yml")
+
+    # @proves s-qp8s6k
+    # @proves s-jbr72v
+    # @proves s-un4f58
+    # @proves s-hqp5x6
+    # @proves s-y4aj86
+    # @proves s-d3j8q5
+    # @proves s-j6m3c8
+    # {#ut-m5g8q2}
+    def test_ansi_palette_channels_follow_their_own_cascade(self):
+        names = ("black", "red", "green", "yellow", "blue", "purple", "cyan",
+                 "white")
+        self.write(self.home_config, {
+            "theme": {"day": {"palette": {
+                name: {"bg": name, "font": ["white", 150, "default"]}
+                for name in names
+            }}},
+            "status(working)": "$theme.day",
+            "status(completed)": {"palette": {"red": {"font": "yellow"}}},
+        })
+        self.write(self.local, {"app(zsh)": [
+            {"theme": {"day": {"palette": {"red": {"font": "pink"}}}}},
+            {"status(working)": {"palette": {"red": {"bg": "gold"}}}},
+            {"status(working-lint)": {"palette": {"red": {"font": None}}}},
+        ]})
+        app = self.app("zsh")
+        expected = {
+            **{f"palette.{name}.bg": [(name, None)] for name in names},
+            **{f"palette.{name}.font": [("white", .15), (None, .5)]
+               for name in names},
+            "palette.red.bg": [("gold", None)],
+            "palette.red.font": [("pink", None)],
+        }
+        self.assertEqual(app.visuals("working-test"), expected)
+        self.assertEqual(app.visuals("working-lint"), {
+            **expected, "palette.red.font": None,
+        })
+        self.assertEqual(app.visuals("working-lint", exact_pattern=True), {
+            "palette.red.font": None,
+        })
+        write, clear = (
+            configuration.set_scoped_variable,
+            configuration.clear_scoped_variable,
+        )
+        write(self.project, "*", "zsh", "working", "palette.red.font", "blue")
+        self.assertEqual(self.app("zsh").visuals("working"), {
+            **expected, "palette.red.font": [("blue", None)],
+        })
+        clear(self.project, "*", "zsh", "working", "palette.red.font")
+        self.assertEqual(self.app("zsh").visuals("working"), expected)
+
+    # @proves s-qp8s6k
+    # @proves s-jbr72v
+    # {#ut-p7d3fw}
+    def test_ansi_palette_accepts_base_roles_as_paired_patterns(self):
+        names = ("black", "red", "green", "yellow", "blue", "purple", "cyan",
+                 "white")
+        rule = Rule("palette", {
+            name: {"bg": name, "font": ["$accent", 350, "default"]}
+            for name in names
+        }, self.local, None, (), None)
+        fields = visual_fields(rule, "status(working)")
+        self.assertEqual(set(fields), {
+            f"palette.{name}.{channel}"
+            for name in names for channel in ("bg", "font")
+        })
+        for name in names:
+            self.assertEqual(fields[f"palette.{name}.bg"].value.expand(),
+                             [(name, None)])
+            font = fields[f"palette.{name}.font"].value
+            self.assertEqual(font.expand(lambda ref: [(ref, None)]),
+                             [("accent", .35), (None, .5)])
+
+    # @proves s-lf7zp4
+    # {#ut-q8d4kx}
+    def test_invalid_ansi_palette_reports_the_yaml_location_and_path(self):
+        for body, field in (
+            ("orange: {font: red}", "palette.orange"),
+            ("red: {foreground: white}", "palette.red.foreground"),
+            ("red: {bg: [blue, -20]}", "palette.red.bg"),
+            ("black: false", "palette.black"),
+        ):
+            with self.subTest(body=body):
+                self.local.write_text(
+                    f"status(working):\n  palette: {{{body}}}\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(
+                    ValueError,
+                    rf"\.tuicolors:2: status\(working\)\.{field}",
+                ):
+                    self.app()
+
+    # @proves s-vm2g9x
+    # @proves s-r3j7vf
+    # @proves s-h5n7t9
+    # {#ut-x8j5zp}
+    def test_ansi_pairs_and_leaves_resolve_after_theme_cascade(self):
+        self.write(self.home_config, {
+            "status(working)": "$theme.day",
+            "status(completed)": {
+                "colors": "$theme.day.palette.black",
+                "palette": {"blue": {"font": "$theme.day.red.font"}},
+            },
+            "theme": {"day": {
+                "colors": "$theme.day.palette.black",
+                "palette": {
+                    "red": {"font": "$theme.day.colors.font"},
+                    "black": {"bg": "$theme.day.blue.bg", "font": "white"},
+                    "blue": {"bg": "navy"},
+                },
+            }},
+        })
+        self.write(self.local, {"theme": {"day": {"palette": {
+            "black": {"font": "yellow"},
+        }}}})
+        app = self.app()
+        for status in ("working", "completed"):
+            self.assertEqual(app.color(status), [("navy", None)])
+            self.assertEqual(app.color(status, channel="font"),
+                             [("yellow", None)])
+        self.assertEqual(app.visuals("working")["palette.red.font"],
+                         [("yellow", None)])
+        self.assertEqual(app.visuals("completed")["palette.blue.font"],
+                         [("yellow", None)])
+        configuration.set_scoped_variable(
+            self.home, "*", None, "*", "theme.day.colors.bg", "black",
+        )
+        app = self.app()
+        self.assertEqual(app.color("working"), [("black", None)])
+        self.assertEqual(app.color("working", channel="font"), [("yellow", None)])
+        self.write(self.local, {"theme": {"day": {"palette": {
+            "black": {"font": "$theme.day.red.font"},
+        }}}})
+        with self.assertRaisesRegex(ValueError, r"circular color reference"):
+            self.app().color("working", channel="font")
+
+    # @proves s-p3k7x5
+    # @proves s-w8f4n3
+    # @proves s-gj8w2q
+    # @proves s-rx6v92
+    # @proves s-e5qj9v
+    # {#ut-j2w5qm}
+    def test_variant_sequence_combines_corresponding_leaves(self):
+        self.write(self.local, {
+            "theme": {
+                "darker": {
+                    "colors": {"bg": "navy"},
+                    "cursor": {"shape": "bar", "colors": {"bg": "gold"}},
+                    "selection": {"colors": {"font": "green"}},
+                    "palette": {"red": {
+                        "bg": None, "font": ["pink", 300, "cyan"],
+                    }},
+                    "title": None,
+                },
+                "lighter": {
+                    "colors": {"bg": "blue"},
+                    "cursor": {"shape": "block"},
+                    "selection": {"colors": {"font": "black"}},
+                    "palette": {"red": {"bg": "red", "font": "yellow"}},
+                    "title": "s/^/Busy: /",
+                },
+            },
+            "status(*)": {
+                "colors": {"font": "white"},
+                "palette": {"purple": {"font": "purple"}},
+                "title": "s/^/Inherited: /",
+            },
+            "status(blocked)": ["$theme.darker", 200, "$theme.lighter", 750],
+        })
+        app = self.app()
+        self.assertEqual(app.color("blocked"), [("navy", .2), ("blue", .75)])
+        self.assertEqual(app.color("blocked", channel="font"), [("white", None)])
+        visuals = app.visuals("blocked")
+        palette_font = visuals.pop("palette.red.font")
+        self.assertEqual(palette_font[0][0].frames, (("pink", .3), ("cyan", .5)))
+        self.assertEqual(palette_font[0][1], .2)
+        self.assertEqual(palette_font[1], ("yellow", .75))
+        self.assertEqual(visuals, {
+            "palette.red.bg": [(None, .2), ("red", .75)],
+            "palette.purple.font": [("purple", None)],
+            "cursor.shape": "bar",
+            "cursor.colors.bg": [("gold", .2), ("gold", .75)],
+            "selection.colors.font": [("green", .2), ("black", .75)],
+            "title": None,
+        })
+
+    # @proves s-dh5qx8
+    # @proves s-w8f4n3
+    # {#ut-y9z3wx}
+    def test_named_status_sequence_animates_the_effective_ansi_palette(self):
+        self.write(self.local, {
+            "status(*)": {"palette": {"red": {"bg": "red"}}},
+            "status(working)": "$theme.day",
+            "status(completed)": {"palette": {
+                "blue": {"bg": ["blue", 200, "light blue"], "font": "white"},
+            }},
+            "status(blocked)": ["$status(working)", 400, "$status(completed)"],
+            "status(alert)": ["$status(*)", 300],
+            "theme": {"day": {"palette": {"blue": {"bg": "navy"}}}},
+        })
+        self.assertEqual(self.app().visuals("blocked"), {
+            "palette.red.bg": [("red", .4), ("red", .5)],
+            "palette.blue.bg": [("navy", .4), ("blue", .2), ("light blue", .5)],
+            "palette.blue.font": [("white", .4), ("white", .5)],
+        })
+        self.assertEqual(self.app().visuals("alert")["palette.red.bg"],
+                         [("red", .3)])
 
     # @proves s-tc0076
     # @proves s-tc0077
     # @proves s-tc0078
     # @proves s-tc0080
+    # @proves s-vm2g9x
     # {#ut-h5c7pq}
     def test_palette_description_named_variants_and_channel_fields(self):
         palette = {
             "description": "A dim workspace",
-            "darker": {"colors": {"bg": "navy", "font": "white"}},
+            "darker": {
+                "colors": "$theme.darker.palette.black",
+                "palette": {"black": {"bg": "navy", "font": "white"}},
+            },
             "lighter": {"colors": {"bg": "teal", "font": "yellow"}},
         }
         self.write(self.local, {
             "theme": palette,
             "colors": {"bg": "$theme.darker.colors.bg",
                        "font": "$theme.lighter.colors.font"},
+            "status(completed)": "$theme.darker",
         })
         app = self.app()
         self.assertEqual(app.values["theme.description"].value,
                          palette["description"])
-        self.assertEqual(app.values["theme.darker.colors.font"].value, "white")
+        self.assertEqual(app.values["theme.darker.colors.font"].value,
+                         "$theme.darker.palette.black.font")
         self.assertEqual(app.values["theme.lighter.colors.bg"].value, "teal")
         self.assertEqual(app.color("working"), [("navy", None)])
         self.assertEqual(app.color("working", channel="font"), [("yellow", None)])
+        self.assertEqual(app.color("completed", channel="font"), [("white", None)])
 
     # @proves s-nh2f6k
     # @proves s-nv5d9m
@@ -1051,3 +1280,66 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "app(editor)": [{"dir(child)": {"colors": {"bg": "teal"}}}],
             "dir(*)": [{"app(editor)": [{"include": "profile"}]}],
         })
+
+    # @proves s-a6u3kv
+    # @proves s-w9e5qn
+    # @proves s-v8k4jx
+    # @proves s-m9z2pt
+    # {#ut-j6w3zx}
+    def test_add_theme_keeps_existing_layers_and_appends_in_scope(self):
+        self.write(self.themes / "base.yml", {
+            "colors": {"bg": "navy"}, "cursor": {"shape": "bar"},
+        })
+        self.write(self.themes / "overlay.yml", {"cursor": {"shape": "block"}})
+        existing = [
+            {"include": "base"},
+            {"app(editor)": [{"label": "editor"}]},
+            {"cursor": {"shape": "underline"}},
+        ]
+        self.write(self.local, {"dir(*)": existing})
+
+        configuration.add_theme(self.project, "*", "editor", "overlay")
+        configuration.add_theme(self.project, "*", "editor", "overlay")
+        configuration.add_theme(self.project, "child", None, "overlay")
+
+        self.assertEqual(yaml.safe_load(self.local.read_text()), {
+            "dir(*)": [*existing, {"app(editor)": [
+                {"include": "overlay"}, {"include": "overlay"},
+            ]}],
+            "dir(child)": [{"include": "overlay"}],
+        })
+        self.assertEqual(self.app().color("working"), [("navy", None)])
+        self.assertEqual(self.app().values["label"].value, "editor")
+        self.assertEqual(self.app().visuals("working")["cursor.shape"], "block")
+        self.assertEqual(self.app("shell").visuals("working")["cursor.shape"],
+                         "underline")
+        self.assertEqual(self.app("shell", directory=self.child)
+                         .visuals("working")["cursor.shape"], "block")
+
+    # @proves s-r8x6wd
+    # @proves s-j5k7yn
+    # {#ut-x4m2df}
+    def test_add_theme_validates_and_applies_git_policy_before_replacing(self):
+        (self.project / ".git").mkdir()
+        ignore = self.project / ".gitignore"
+        ignore.write_bytes(b"# Existing\ncache/\n")
+        self.write(self.home_config, {"allow-in-git": True})
+        self.write(self.local, {"allow-in-git": False})
+        self.write(self.themes / "overlay.yml", {"cursor": {"shape": "block"}})
+
+        previous_inode = self.local.stat().st_ino
+        configuration.add_theme(self.project, "*", None, "overlay")
+        self.assertNotEqual(self.local.stat().st_ino, previous_inode)
+        self.assertEqual(yaml.safe_load(self.local.read_text()), {
+            "allow-in-git": False,
+            "dir(*)": [{"include": "overlay"}],
+        })
+        saved = self.local.read_bytes()
+        ignored = ignore.read_bytes()
+        self.assertTrue(ignored.startswith(b"# Existing\ncache/\n"))
+        self.assertIn(b"/.tuicolors\n", ignored)
+
+        with self.assertRaisesRegex(ValueError, "unknown"):
+            configuration.add_theme(self.project, "child", None, "unknown")
+        self.assertEqual(self.local.read_bytes(), saved)
+        self.assertEqual(ignore.read_bytes(), ignored)

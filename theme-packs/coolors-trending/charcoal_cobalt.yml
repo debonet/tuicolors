@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with charcoal and cobalt backgrounds and sage or pearl text.
   lighter:
+    palette:
+      black: {bg: '#5459a3', font: '#dddee0'}
+      red: {bg: '#694790', font: '#f8d6d8'}
+      green: {bg: '#416685', font: '#abefa3'}
+      yellow: {bg: '#5e5e81', font: '#ece090'}
+      blue: {bg: '#4654b1', font: '#d6def3'}
+      purple: {bg: '#6147b5', font: '#f1d5f8'}
+      cyan: {bg: '#465db1', font: '#cce1f1'}
+      white: {bg: '#5459a3', font: '#f4f4f5'}
     colors:
       bg: '#5158bb'
       font: '#e2e2da'
@@ -10,6 +19,15 @@ theme:
         bg: '#e2e2da'
         font: '#5158bb'
   darker:
+    palette:
+      black: {bg: '#3c3c39', font: '#a6a6a5'}
+      red: {bg: '#492525', font: '#e87379'}
+      green: {bg: '#2c4f26', font: '#7fe774'}
+      yellow: {bg: '#4f4a26', font: '#e7d874'}
+      blue: {bg: '#2a3346', font: '#8099db'}
+      purple: {bg: '#442749', font: '#d174e7'}
+      cyan: {bg: '#2c3e49', font: '#80b4db'}
+      white: {bg: '#3c3c39', font: '#f5f5f5'}
     colors:
       bg: '#2d2d2a'
       font: '#acad94'

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with cocoa and peach backgrounds and pearl or cocoa text.
   lighter:
+    palette:
+      black: {bg: '#cab69e', font: '#131211'}
+      red: {bg: '#d5b293', font: '#77371d'}
+      green: {bg: '#bec491', font: '#16560f'}
+      yellow: {bg: '#d4bb94', font: '#57491b'}
+      blue: {bg: '#bbb0ad', font: '#173782'}
+      purple: {bg: '#d2a8ad', font: '#6e1782'}
+      cyan: {bg: '#bbc2ad', font: '#0f5254'}
+      white: {bg: '#cab69e', font: '#4d4946'}
     colors:
       bg: '#d0b595'
       font: '#573c26'
@@ -10,6 +19,15 @@ theme:
         bg: '#573c26'
         font: '#d0b595'
   darker:
+    palette:
+      black: {bg: '#513e2f', font: '#b2adaa'}
+      red: {bg: '#5e3822', font: '#e19e84'}
+      green: {bg: '#4a5923', font: '#7fe774'}
+      yellow: {bg: '#684e28', font: '#d9c582'}
+      blue: {bg: '#473f4a', font: '#93adec'}
+      purple: {bg: '#633148', font: '#db93ec'}
+      cyan: {bg: '#47584a', font: '#74e2e7'}
+      white: {bg: '#5b4635', font: '#f5f5f4'}
     colors:
       bg: '#573c26'
       font: '#dedfdc'

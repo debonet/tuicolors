@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with wine and scarlet backgrounds and ice or pearl text.
   lighter:
+    palette:
+      black: {bg: '#bd394f', font: '#fdfcfc'}
+      red: {bg: '#d1253b', font: '#fffcfc'}
+      green: {bg: '#ab4f3d', font: '#f7fef7'}
+      yellow: {bg: '#cb493c', font: '#fefdf7'}
+      blue: {bg: '#a74064', font: '#fbfdfe'}
+      purple: {bg: '#c62963', font: '#fefcff'}
+      cyan: {bg: '#a74c64', font: '#f8fdfe'}
+      white: {bg: '#bd394f', font: '#fdfcfc'}
     colors:
       bg: '#dd2d4a'
       font: '#fafdfe'
@@ -10,6 +19,15 @@ theme:
         bg: '#cbeef3'
         font: '#880d1e'
   darker:
+    palette:
+      black: {bg: '#7d212e', font: '#bbacad'}
+      red: {bg: '#870d1a', font: '#f59497'}
+      green: {bg: '#6e381e', font: '#7fe774'}
+      yellow: {bg: '#90331e', font: '#e7d874'}
+      blue: {bg: '#692944', font: '#72bae9'}
+      purple: {bg: '#821041', font: '#dc95ed'}
+      cyan: {bg: '#693544', font: '#72dee9'}
+      white: {bg: '#80222f', font: '#f6f4f4'}
     colors:
       bg: '#880d1e'
       font: '#cbeef3'

@@ -31,6 +31,19 @@ Statement ids: complete
 
 * {#s-tc0012 <m-n2h9f4} The monitor leaves terminal colors alone when no configuration applies.
 * {#s-tc0053 <arch} Background and foreground sequence frames use independent timing.
+* {#s-k8p4vb <m-k6r4yp} The monitor plays a bounded color pattern on its own frame schedule until its time budget expires, then advances to the next pattern at that boundary.
+* {#s-c2u9mz <m-k6r4yp} A held color continues to display until its enclosing time budget expires or the monitor applies a different color plan.
+* {#s-h8k2vq <m-k6r4yp,arch} Playback of a repeated pattern uses storage independent of how many times the pattern fits within its time budget.
+* {#s-b9j3xm <m-k6r4yp} The monitor continues playing a repeating pattern with an infinite duration until an enclosing time budget expires or the monitor applies a different color plan.
+
+## ANSI palette
+
+* {#s-v6p2da <m-p7k2za,arch} The monitor applies the effective status palette through the adapter's optional `set_palette_color(fd, index, color)` operation.
+* {#s-w8r3cf <m-p7k2za,arch} The monitor maps black, red, green, yellow, blue, purple, cyan, and white to indices 0 through 7 in that order.
+* {#s-n2j8tx <m-p7k2za,arch} Each index uses the resolved `palette.<name>.font` pattern when supplied and otherwise uses `palette.<name>.bg`.
+* {#s-f6k2vg <m-p7k2za,arch} Palette sequences play with the applied status' other color sequences and hold their first values on user input.
+* {#s-y3z7mc <m-p7k2za,arch} When an applied palette slot ceases to apply, including when a monitor exits for restart, the monitor passes `None` for that slot to restore the adapter's default.
+* {#s-q5r8ny <arch,m-p7k2za} The monitor leaves palette slots that it has never changed untouched.
 
 ## Status visuals
 
@@ -47,9 +60,9 @@ Statement ids: complete
 * {#s-hm56qw <m-p9q6jf,arch} Each selection color channel animates on its own timeline when the adapter provides its operation.
 * {#s-wm39gt <m-p9q6jf,arch} When an applied selection color channel clears, including during monitor restart, the monitor passes `None` only to the corresponding adapter operation to restore its default.
 * {#s-tm2m8j <m-h6m4vs,arch} When a supported cursor, wallpaper, or shader setting ceases to apply after the monitor set it, the monitor asks the adapter to restore its default for that setting.
-* {#s-tm2m8k <m-h6m4vs,arch} When the active configuration supplies a wallpaper or shader that the adapter cannot apply, the monitor logs that unavailable effect once per consecutive selection and continues applying the available visual settings.
+* {#s-j7p2kw <m-p7k2za} The monitor silently skips wallpaper and shader settings that the adapter cannot apply.
 * {#s-w7a9kx <m-v7q9jm,arch} The monitor treats a configured cursor shape as unavailable if the adapter lacks a shape setter or its optional `supports_cursor_shape(shape)` operation returns false.
-* {#s-t4s9mq <m-v7q9jm,s-tm2m8k} When the active configuration supplies an unavailable cursor shape, the monitor logs it once per consecutive selection and continues applying the available visual settings.
+* {#s-c7y2ph <m-v7q9jm,arch} When the active configuration supplies an unavailable cursor shape, the monitor logs it once per consecutive selection and continues applying the available visual settings.
 * {#s-tm2m8l <m-h6m4vs} A status title substitution takes the current unmodified terminal title as input whenever the monitor has that title available.
 * {#s-n2gv5h <m-v7q9jm,s-tm2m8e} A status title substitution receives the effective application name of the applied status as its `app` argument.
 * {#s-c6p8qx <m-v7q9jm,s-tm2m8e} A status title substitution receives the absolute working directory of the applied status as its `directory` argument.

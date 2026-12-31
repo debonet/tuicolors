@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cocoa and lagoon backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#3d5b63', font: '#c8cccc'}
+      red: {bg: '#534c52', font: '#f4c0be'}
+      green: {bg: '#2a6348', font: '#7fe774'}
+      yellow: {bg: '#556b49', font: '#f8e362'}
+      blue: {bg: '#2f5c71', font: '#afd0e9'}
+      purple: {bg: '#4c4a78', font: '#e9bcf3'}
+      cyan: {bg: '#2b5d68', font: '#90d7e1'}
+      white: {bg: '#3f5e66', font: '#f4f5f5'}
     colors:
       bg: '#335c67'
       font: '#fff3b0'
@@ -10,6 +19,15 @@ theme:
         bg: '#fff3b0'
         font: '#335c67'
   darker:
+    palette:
+      black: {bg: '#5a2123', font: '#ae9e9e'}
+      red: {bg: '#641011', font: '#e77874'}
+      green: {bg: '#483612', font: '#7fe774'}
+      yellow: {bg: '#71350c', font: '#f8e362'}
+      blue: {bg: '#482535', font: '#7eb3dc'}
+      purple: {bg: '#601036', font: '#d174e7'}
+      cyan: {bg: '#482f35', font: '#7ed0dc'}
+      white: {bg: '#5a2123', font: '#f6f4f4'}
     colors:
       bg: '#540b0e'
       font: '#fff3b0'

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with midnight and denim backgrounds and linen or pearl text.
   lighter:
+    palette:
+      black: {bg: '#626491', font: '#ededee'}
+      red: {bg: '#735b81', font: '#f9eae6'}
+      green: {bg: '#566e7d', font: '#def3d8'}
+      yellow: {bg: '#726782', font: '#f5ecde'}
+      blue: {bg: '#555b9f', font: '#ebedf9'}
+      purple: {bg: '#6f52a4', font: '#f8e9fb'}
+      cyan: {bg: '#4a6e99', font: '#cdf5f6'}
+      white: {bg: '#626491', font: '#f4f5f5'}
     colors:
       bg: '#6466a3'
       font: '#f4ede9'
@@ -10,6 +19,15 @@ theme:
         bg: '#e1cbc1'
         font: '#232433'
   darker:
+    palette:
+      black: {bg: '#343540', font: '#a4a4a8'}
+      red: {bg: '#442c30', font: '#dd927e'}
+      green: {bg: '#2c4431', font: '#93d982'}
+      yellow: {bg: '#433731', font: '#d9b482'}
+      blue: {bg: '#252a4c', font: '#828fd9'}
+      purple: {bg: '#402253', font: '#d174e7'}
+      cyan: {bg: '#214653', font: '#74e2e7'}
+      white: {bg: '#343540', font: '#f5f5f5'}
     colors:
       bg: '#232433'
       font: '#e1cbc1'

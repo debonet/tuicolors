@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and cobalt backgrounds and sage text.
   lighter:
+    palette:
+      black: {bg: '#3255bb', font: '#d7d9de'}
+      red: {bg: '#4d4da0', font: '#fcd0bb'}
+      green: {bg: '#246393', font: '#8af16a'}
+      yellow: {bg: '#4b5c9b', font: '#fad589'}
+      blue: {bg: '#1f4dce', font: '#cedaf9'}
+      purple: {bg: '#4043cc', font: '#efd0f7'}
+      cyan: {bg: '#1e58ca', font: '#bcdef7'}
+      white: {bg: '#3255bb', font: '#f4f4f6'}
     colors:
       bg: '#2352db'
       font: '#99f06a'
@@ -10,6 +19,15 @@ theme:
         bg: '#94ef62'
         font: '#000000'
   darker:
+    palette:
+      black: {bg: '#1b1b1b', font: '#a6a6a6'}
+      red: {bg: '#341202', font: '#f89162'}
+      green: {bg: '#0f3205', font: '#8af16a'}
+      yellow: {bg: '#342402', font: '#f8c762'}
+      blue: {bg: '#061230', font: '#6e91ed'}
+      purple: {bg: '#27082e', font: '#d174e7'}
+      cyan: {bg: '#061f30', font: '#6eb7ed'}
+      white: {bg: '#1b1b1b', font: '#f5f5f5'}
     colors:
       bg: '#000000'
       font: '#94ef62'

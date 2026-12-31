@@ -14,6 +14,15 @@ theme:
       colors:
         bg: '#c4a7e7'
         font: '#191724'
+    palette:
+      black: {bg: '#23212e', font: '#898a95'}
+      red: {bg: '#2f1b26', font: '#da627b'}
+      green: {bg: '#2c3738', font: '#73ac88'}
+      yellow: {bg: '#473c35', font: '#cfa966'}
+      blue: {bg: '#22293e', font: '#6a92d8'}
+      purple: {bg: '#2f253b', font: '#ad7fcd'}
+      cyan: {bg: '#293a48', font: '#60adc3'}
+      white: {bg: '#32313d', font: '#ececf5'}
   lighter:
     colors:
       bg: '#38434f'
@@ -22,6 +31,15 @@ theme:
       colors:
         bg: '#9ccfd8'
         font: '#38434f'
+    palette:
+      black: {bg: '#3e4854', font: '#b4b8bd'}
+      red: {bg: '#53434d', font: '#e5a9b1'}
+      green: {bg: '#374b49', font: '#8dc4a1'}
+      yellow: {bg: '#474941', font: '#ccb76f'}
+      blue: {bg: '#37495d', font: '#96bbe4'}
+      purple: {bg: '#46465b', font: '#c5b0dd'}
+      cyan: {bg: '#334c56', font: '#7bc4ce'}
+      white: {bg: '#4d5863', font: '#e9eff4'}
 status(error*):
   colors:
     bg: '#583145'

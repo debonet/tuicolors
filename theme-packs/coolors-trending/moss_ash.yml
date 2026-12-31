@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with moss and ash backgrounds and onyx text.
   lighter:
+    palette:
+      black: {bg: '#95a17f', font: '#121211'}
+      red: {bg: '#a39572', font: '#54150f'}
+      green: {bg: '#90af72', font: '#163109'}
+      yellow: {bg: '#9cac75', font: '#292e0d'}
+      blue: {bg: '#879b8e', font: '#11285f'}
+      purple: {bg: '#9d938e', font: '#490f56'}
+      cyan: {bg: '#87ae8e', font: '#093031'}
+      white: {bg: '#95a17f', font: '#2a2b29'}
     colors:
       bg: '#87986a'
       font: '#232521'
@@ -10,6 +19,15 @@ theme:
         bg: '#232521'
         font: '#87986a'
   darker:
+    palette:
+      black: {bg: '#859270', font: '#121211'}
+      red: {bg: '#938663', font: '#240906'}
+      green: {bg: '#80a063', font: '#091504'}
+      yellow: {bg: '#8c9d66', font: '#121406'}
+      blue: {bg: '#778c7f', font: '#071128'}
+      purple: {bg: '#8e847f', font: '#210727'}
+      cyan: {bg: '#779e7f', font: '#041516'}
+      white: {bg: '#859270', font: '#121211'}
     colors:
       bg: '#718355'
       font: '#0c0c0b'

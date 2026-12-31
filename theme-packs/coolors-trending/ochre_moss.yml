@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with ochre and moss backgrounds and onyx or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#8ca954', font: '#121311'}
+      red: {bg: '#9ca645', font: '#482507'}
+      green: {bg: '#88b648', font: '#1b350a'}
+      yellow: {bg: '#9bb445', font: '#352f06'}
+      blue: {bg: '#7da263', font: '#122b65'}
+      purple: {bg: '#949a63', font: '#4e105c'}
+      cyan: {bg: '#7db563', font: '#093435'}
+      white: {bg: '#8ca954', font: '#2d2f29'}
     colors:
       bg: '#7aa22f'
       font: '#312f1d'
@@ -10,6 +19,15 @@ theme:
         bg: '#312f1d'
         font: '#7aa22f'
   darker:
+    palette:
+      black: {bg: '#9e873d', font: '#070605'}
+      red: {bg: '#ad852f', font: '#0a0501'}
+      green: {bg: '#9a9431', font: '#040801'}
+      yellow: {bg: '#ac922f', font: '#070601'}
+      blue: {bg: '#8f804d', font: '#03060e'}
+      purple: {bg: '#a5784d', font: '#0e0311'}
+      cyan: {bg: '#8f934d', font: '#010808'}
+      white: {bg: '#9e873d', font: '#060605'}
     colors:
       bg: '#927310'
       font: '#000000'

@@ -2,12 +2,13 @@
 
 from fnmatch import fnmatchcase
 from itertools import groupby
+import math
 import os
 from pathlib import Path
 
 import yaml
 
-from tuicolors_colors import COLOR_CHANNELS, TITLE, resolve, status_color_key
+from tuicolors_colors import COLOR_CHANNELS, TITLE, ColorWindow, resolve
 from tuicolors_config import (
     Config, normalize_rules, scope_selector, split_field_path, status_sequence,
 )
@@ -17,7 +18,8 @@ from tuicolors_themes import Rule, ThemeResolver, installed_themes, rules, theme
 
 
 COLOR_PAIRS = ("cursor", "selection")
-VISUAL_FIELDS = {"wallpaper", "shader", "title", *COLOR_PAIRS}
+NESTED_SETTINGS = ("colors", "palette", *COLOR_PAIRS)
+VISUAL_FIELDS = {"wallpaper", "shader", "title", "palette", *COLOR_PAIRS}
 
 
 def dump(value):
@@ -162,14 +164,19 @@ def compact(rows):
     return mapping if len(mapping) == len(rows) else rows
 
 
-def merge_properties(previous, current, nested=("colors", *COLOR_PAIRS)):
+def merge_properties(previous, current, nested=NESTED_SETTINGS):
     result = {**previous, **current}
     for key in nested:
         if key not in previous or key not in current:
             continue
         if not isinstance(previous[key], dict) or not isinstance(current[key], dict):
             return None
-        pair = merge_properties(previous[key], current[key], ("colors",) if key in COLOR_PAIRS else ())
+        children = ()
+        if key in COLOR_PAIRS:
+            children = ("colors",)
+        elif key == "palette":
+            children = previous[key].keys() & current[key].keys()
+        pair = merge_properties(previous[key], current[key], children)
         if pair is None:
             return None
         result[key] = pair
@@ -210,7 +217,7 @@ def combined_body(entries):
                     if merged is not None:
                         body[-1] = {key: merged}
                         continue
-            elif key in ("colors", *COLOR_PAIRS):
+            elif key in NESTED_SETTINGS:
                 merged = merge_properties({key: previous}, {key: value})
                 if merged is not None:
                     body[-1] = merged
@@ -276,32 +283,43 @@ def status_names(config, app, settings, sessions):
     return names
 
 
-def render_frames(config, frames):
+def render_frames(config, frames, *, nested=False):
     items = []
     for expression, duration in frames or ():
         # A title-dependent expression stays inspectable without a TTY query.
         color = expression
-        if expression is not None and not TITLE.search(expression):
+        if isinstance(expression, ColorWindow):
+            color = render_frames(config, expression.frames, nested=True)
+        elif expression is None and nested:
+            color = "default"
+        elif expression is not None and not TITLE.search(expression):
             color = resolve(expression, config.directory.name)
         items.append(color)
-        if duration is not None:
-            milliseconds = duration * 1000
-            items.append(int(milliseconds) if milliseconds.is_integer() else milliseconds)
+        if duration is None:
+            continue
+        if math.isinf(duration):
+            items.append("stop")
+        else:
+            milliseconds = duration * 1000.0
+            items.append(
+                int(milliseconds) if milliseconds.is_integer() else milliseconds
+            )
+    if nested:
+        return items
     return items[0] if len(items) == 1 else items or None
 
 
 def colors_for(config, app, status, channels, *, pattern):
     # @implements s-tc0114
+    # @implements s-n7g3qk
+    # @implements s-u4w9fc
     # @tested-by #ut-z8pm3r
     # #im-ac9917bf
     colors = {}
     for channel in channels:
         if pattern:
-            frames = None
-            for name, value, origin in reversed(app.colors[channel]):
-                if name == status:
-                    frames = app.expand_color(status_color_key(name, channel), value, origin, ())
-                    break
+            definition = app.find_color(channel, status, exact_pattern=True)
+            frames = app.expand_color(*definition, ()) if definition else None
         else:
             frames = app.color(status, channel=channel) or app.color("completed", channel=channel)
         colors[channel] = render_frames(config, frames)
@@ -311,7 +329,10 @@ def colors_for(config, app, status, channels, *, pattern):
 def fields_for(config, app, status, *, pattern, field):
     # @implements s-g8v5dm
     # @implements s-r3v5g8
+    # @implements s-q5a4x8
+    # @implements s-k7b9x2
     # @tested-by #ut-gh3n5k
+    # @tested-by #ut-k2s8wd
     # #im-c7fa35b2
     settings = {"state-file": str(app.path)}
     resolved_fields = {"colors", "state-file", *VISUAL_FIELDS}
@@ -350,6 +371,10 @@ def fields_for(config, app, status, *, pattern, field):
                     pair.setdefault("colors", {})[channel] = render_frames(config, value)
                 else:
                     pair[member] = value
+            elif group == "palette":
+                name, _, channel = member.partition(".")
+                pair = settings.setdefault(group, {}).setdefault(name, {})
+                pair[channel] = render_frames(config, value)
             else:
                 settings[key] = value.source if key == "title" and value is not None else value
     if not field or field == "colors":

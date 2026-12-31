@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with onyx and pine backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#374f2e', font: '#b4b9b2'}
+      red: {bg: '#553d1d', font: '#fa9fa4'}
+      green: {bg: '#316221', font: '#8fe07b'}
+      yellow: {bg: '#56631a', font: '#f8d762'}
+      blue: {bg: '#2a4e46', font: '#9fb7ee'}
+      purple: {bg: '#494246', font: '#e0a0ef'}
+      cyan: {bg: '#296545', font: '#74e2e7'}
+      white: {bg: '#3c5732', font: '#f5f5f4'}
     colors:
       bg: '#2f5121'
       font: '#fffbf2'
@@ -10,6 +19,15 @@ theme:
         bg: '#e7bd74'
         font: '#2f5121'
   darker:
+    palette:
+      black: {bg: '#1b1b1b', font: '#a6a6a6'}
+      red: {bg: '#340306', font: '#f7646c'}
+      green: {bg: '#112c0a', font: '#8fe07b'}
+      yellow: {bg: '#342902', font: '#f8d762'}
+      blue: {bg: '#08132e', font: '#7496e7'}
+      purple: {bg: '#27082e', font: '#d174e7'}
+      cyan: {bg: '#082d2e', font: '#74e2e7'}
+      white: {bg: '#1b1b1b', font: '#f5f5f5'}
     colors:
       bg: '#000000'
       font: '#fffbf2'

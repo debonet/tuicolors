@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with lagoon and sky backgrounds and ice or lagoon text.
   lighter:
+    palette:
+      black: {bg: '#77adcd', font: '#111213'}
+      red: {bg: '#88a3be', font: '#691b13'}
+      green: {bg: '#6cbabd', font: '#10410c'}
+      yellow: {bg: '#86b7bd', font: '#3e380b'}
+      blue: {bg: '#65abde', font: '#053671'}
+      purple: {bg: '#84a0da', font: '#5c136d'}
+      cyan: {bg: '#6bb9d9', font: '#0d3e3e'}
+      white: {bg: '#77adcd', font: '#33383a'}
     colors:
       bg: '#5fa8d3'
       font: '#163a51'
@@ -10,6 +19,15 @@ theme:
         bg: '#1b4965'
         font: '#cae9ff'
   darker:
+    palette:
+      black: {bg: '#28485c', font: '#adb3b8'}
+      red: {bg: '#424051', font: '#ed9e95'}
+      green: {bg: '#1f6351', font: '#7fe774'}
+      yellow: {bg: '#425e51', font: '#e7d874'}
+      blue: {bg: '#144773', font: '#7db5f9'}
+      purple: {bg: '#3a3d77', font: '#dd9aed'}
+      cyan: {bg: '#1d6176', font: '#78e2e3'}
+      white: {bg: '#2d5066', font: '#f4f5f6'}
     colors:
       bg: '#1b4965'
       font: '#cae9ff'

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with onyx and cocoa backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#555753', font: '#cbcbcb'}
+      red: {bg: '#6e4941', font: '#f6beb6'}
+      green: {bg: '#41613c', font: '#7fe774'}
+      yellow: {bg: '#5b573d', font: '#dfcc7c'}
+      blue: {bg: '#455269', font: '#bbccf3'}
+      purple: {bg: '#644769', font: '#e9bcf3'}
+      cyan: {bg: '#3e605e', font: '#74e2e7'}
+      white: {bg: '#585a56', font: '#f5f5f5'}
     colors:
       bg: '#555752'
       font: '#fefefa'
@@ -10,6 +19,15 @@ theme:
         bg: '#fefefa'
         font: '#555752'
   darker:
+    palette:
+      black: {bg: '#1b1b1b', font: '#a6a6a6'}
+      red: {bg: '#300b06', font: '#ee7c6d'}
+      green: {bg: '#0c2e08', font: '#7fe774'}
+      yellow: {bg: '#2c260b', font: '#dfcc7c'}
+      blue: {bg: '#08132e', font: '#7496e7'}
+      purple: {bg: '#27082e', font: '#d174e7'}
+      cyan: {bg: '#082d2e', font: '#74e2e7'}
+      white: {bg: '#1b1b1b', font: '#f5f5f5'}
     colors:
       bg: '#000000'
       font: '#fefefa'

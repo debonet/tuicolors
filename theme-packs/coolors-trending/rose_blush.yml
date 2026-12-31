@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with rose and blush backgrounds and charcoal text.
   lighter:
+    palette:
+      black: {bg: '#ed98ad', font: '#141011'}
+      red: {bg: '#fd92a8', font: '#8d0612'}
+      green: {bg: '#e0a8a1', font: '#144f0e'}
+      yellow: {bg: '#f9a5a1', font: '#4d440e'}
+      blue: {bg: '#dd95bd', font: '#173782'}
+      purple: {bg: '#f48fbf', font: '#6e1782'}
+      cyan: {bg: '#dda7bd', font: '#0e4c4e'}
+      white: {bg: '#ed99ae', font: '#514044'}
     colors:
       bg: '#ff8fab'
       font: '#40393b'
@@ -10,6 +19,15 @@ theme:
         bg: '#40393b'
         font: '#ff8fab'
   darker:
+    palette:
+      black: {bg: '#ea819c', font: '#141011'}
+      red: {bg: '#fa718e', font: '#71050f'}
+      green: {bg: '#dd918f', font: '#103e0b'}
+      yellow: {bg: '#f68e8f', font: '#3c350b'}
+      blue: {bg: '#db81ad', font: '#143174'}
+      purple: {bg: '#f175ab', font: '#591369'}
+      cyan: {bg: '#da90ab', font: '#0b3c3e'}
+      white: {bg: '#ea819c', font: '#3f3235'}
     colors:
       bg: '#fb6f92'
       font: '#332e2f'

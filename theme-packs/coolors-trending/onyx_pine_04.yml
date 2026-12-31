@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and pine backgrounds and ice text.
   lighter:
+    palette:
+      black: {bg: '#3b5a36', font: '#c2c7c2'}
+      red: {bg: '#554b23', font: '#f7b5ad'}
+      green: {bg: '#2c6025', font: '#88dd7d'}
+      yellow: {bg: '#505621', font: '#f4b988'}
+      blue: {bg: '#265953', font: '#a4c7fb'}
+      purple: {bg: '#554649', font: '#f8adeb'}
+      cyan: {bg: '#215c49', font: '#6fd1f9'}
+      white: {bg: '#3e5f39', font: '#f4f5f4'}
     colors:
       bg: '#315c2b'
       font: '#b0d7ff'
@@ -10,6 +19,15 @@ theme:
         bg: '#b0d7ff'
         font: '#315c2b'
   darker:
+    palette:
+      black: {bg: '#1a1937', font: '#9c9cb0'}
+      red: {bg: '#330a1d', font: '#f1786a'}
+      green: {bg: '#102c24', font: '#88dd7d'}
+      yellow: {bg: '#331a1d', font: '#f1a86a'}
+      blue: {bg: '#04174d', font: '#629ff8'}
+      purple: {bg: '#340542', font: '#f268da'}
+      cyan: {bg: '#04264d', font: '#62cdf8'}
+      white: {bg: '#1a1937', font: '#f4f4f6'}
     colors:
       bg: '#020122'
       font: '#b0d7ff'

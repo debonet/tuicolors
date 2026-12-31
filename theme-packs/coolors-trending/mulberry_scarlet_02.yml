@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with mulberry and scarlet backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#ae2a4f', font: '#e9e5e6'}
+      red: {bg: '#c5143a', font: '#fedee0'}
+      green: {bg: '#9c3f3d', font: '#bff3ba'}
+      yellow: {bg: '#b9383b', font: '#f0e7aa'}
+      blue: {bg: '#992563', font: '#dee6f9'}
+      purple: {bg: '#b81963', font: '#f4dff9'}
+      cyan: {bg: '#993e63', font: '#b5f0f2'}
+      white: {bg: '#ae2a4f', font: '#f6f4f4'}
     colors:
       bg: '#c9184a'
       font: '#fff0f3'
@@ -10,6 +19,15 @@ theme:
         bg: '#fff0f3'
         font: '#c9184a'
   darker:
+    palette:
+      black: {bg: '#5e2233', font: '#ae9ea2'}
+      red: {bg: '#5f0a18', font: '#f8626a'}
+      green: {bg: '#4c3821', font: '#7fe774'}
+      yellow: {bg: '#6e3321', font: '#e7d874'}
+      blue: {bg: '#481d47', font: '#7496e7'}
+      purple: {bg: '#5e0f41', font: '#d174e7'}
+      cyan: {bg: '#483647', font: '#74e2e7'}
+      white: {bg: '#5e2233', font: '#f6f4f4'}
     colors:
       bg: '#590d22'
       font: '#fff0f3'

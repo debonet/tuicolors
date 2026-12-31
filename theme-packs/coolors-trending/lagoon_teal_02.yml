@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with lagoon and teal backgrounds and lemon or cream text.
   lighter:
+    palette:
+      black: {bg: '#2c7090', font: '#eff0f1'}
+      red: {bg: '#41607b', font: '#fcedec'}
+      green: {bg: '#1f7975', font: '#def7da'}
+      yellow: {bg: '#3a786e', font: '#f1f5af'}
+      blue: {bg: '#1a6da2', font: '#e8f1fc'}
+      purple: {bg: '#3a5ca1', font: '#f9ecfc'}
+      cyan: {bg: '#1a7693', font: '#d8f6f7'}
+      white: {bg: '#2c7090', font: '#f4f5f6'}
     colors:
       bg: '#1a759f'
       font: '#ecf6c8'
@@ -10,6 +19,15 @@ theme:
         bg: '#d9ed92'
         font: '#184e77'
   darker:
+    palette:
+      black: {bg: '#274e6b', font: '#b5bbc0'}
+      red: {bg: '#3f445e', font: '#efa8a0'}
+      green: {bg: '#1e615b', font: '#86e377'}
+      yellow: {bg: '#3f685c', font: '#e5ec6e'}
+      blue: {bg: '#174c7d', font: '#94bdef'}
+      purple: {bg: '#384084', font: '#e1a5ef'}
+      cyan: {bg: '#195f7c', font: '#77e0e4'}
+      white: {bg: '#2a5473', font: '#f4f5f6'}
     colors:
       bg: '#184e77'
       font: '#d9ed92'

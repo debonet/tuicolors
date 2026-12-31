@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with midnight and denim backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#4a5e84', font: '#d7d8da'}
+      red: {bg: '#615b6e', font: '#f6d1b8'}
+      green: {bg: '#3a6564', font: '#9deb87'}
+      yellow: {bg: '#566065', font: '#ecd884'}
+      blue: {bg: '#3c5994', font: '#ccd8f2'}
+      purple: {bg: '#584c97', font: '#eecdf6'}
+      cyan: {bg: '#36608f', font: '#b3def3'}
+      white: {bg: '#4b5f85', font: '#f4f5f5'}
     colors:
       bg: '#445e91'
       font: '#f3ede0'
@@ -10,6 +19,15 @@ theme:
         bg: '#91db6b'
         font: '#0e1c30'
   darker:
+    palette:
+      black: {bg: '#242f3f', font: '#a0a5ac'}
+      red: {bg: '#3a2b28', font: '#eda26e'}
+      green: {bg: '#1b432a', font: '#8de873'}
+      yellow: {bg: '#393b2a', font: '#e9d272'}
+      blue: {bg: '#15294e', font: '#7d9cdd'}
+      purple: {bg: '#311c51', font: '#d174e7'}
+      cyan: {bg: '#123651', font: '#73c1e8'}
+      white: {bg: '#242f3f', font: '#f4f5f5'}
     colors:
       bg: '#0e1c30'
       font: '#f3ede0'

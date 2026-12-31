@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and cream backgrounds and pearl or onyx text.
   lighter:
+    palette:
+      black: {bg: '#ede6cf', font: '#141310'}
+      red: {bg: '#f8ddc5', font: '#7e2f1b'}
+      green: {bg: '#eef9df', font: '#218217'}
+      yellow: {bg: '#fdf4ce', font: '#876d06'}
+      blue: {bg: '#dddfe0', font: '#173782'}
+      purple: {bg: '#f4d7e0', font: '#6e1782'}
+      cyan: {bg: '#eef8ef', font: '#177d81'}
+      white: {bg: '#ede6cf', font: '#5e594a'}
     colors:
       bg: '#fff6dc'
       font: '#000000'
@@ -10,6 +19,15 @@ theme:
         bg: '#470a17'
         font: '#fff6dc'
   darker:
+    palette:
+      black: {bg: '#1b1b1b', font: '#a6a6a6'}
+      red: {bg: '#2d110a', font: '#e38d78'}
+      green: {bg: '#0c2e08', font: '#7fe774'}
+      yellow: {bg: '#342a02', font: '#f8db62'}
+      blue: {bg: '#08132e', font: '#7496e7'}
+      purple: {bg: '#27082e', font: '#d174e7'}
+      cyan: {bg: '#082d2e', font: '#74e2e7'}
+      white: {bg: '#1b1b1b', font: '#f5f5f5'}
     colors:
       bg: '#000000'
       font: '#ffffff'

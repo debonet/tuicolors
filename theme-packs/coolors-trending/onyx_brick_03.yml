@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and brick backgrounds and lavender or pearl text.
   lighter:
+    palette:
+      black: {bg: '#975239', font: '#eae8e7'}
+      red: {bg: '#a84728', font: '#f9e4df'}
+      green: {bg: '#826427', font: '#c8f5c3'}
+      yellow: {bg: '#a35227', font: '#f7e6d1'}
+      blue: {bg: '#7e5c52', font: '#ceeefb'}
+      purple: {bg: '#9a444a', font: '#f1e4f8'}
+      cyan: {bg: '#78664e', font: '#a1f8f8'}
+      white: {bg: '#975239', font: '#f6f4f4'}
     colors:
       bg: '#a94e2c'
       font: '#e6e9e8'
@@ -10,6 +19,15 @@ theme:
         bg: '#021f1e'
         font: '#b8aec4'
   darker:
+    palette:
+      black: {bg: '#1a3433', font: '#9cafaf'}
+      red: {bg: '#30251e', font: '#e78a74'}
+      green: {bg: '#0d451e', font: '#7fe774'}
+      yellow: {bg: '#30331e', font: '#e7b374'}
+      blue: {bg: '#053a48', font: '#67c9f3'}
+      purple: {bg: '#222240', font: '#bc7fdc'}
+      cyan: {bg: '#054948', font: '#67f3f3'}
+      white: {bg: '#1a3433', font: '#f4f6f6'}
     colors:
       bg: '#021f1e'
       font: '#b8aec4'

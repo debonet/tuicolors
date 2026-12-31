@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with midnight and denim backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#4b4e61', font: '#c1c1c4'}
+      red: {bg: '#5f4958', font: '#e6b6ae'}
+      green: {bg: '#3d604f', font: '#7fe774'}
+      yellow: {bg: '#564d4e', font: '#e0bc88'}
+      blue: {bg: '#424975', font: '#b8bfea'}
+      purple: {bg: '#5c407a', font: '#e5b0f1'}
+      cyan: {bg: '#395f73', font: '#74e2e7'}
+      white: {bg: '#505367', font: '#f5f5f5'}
     colors:
       bg: '#4a4e69'
       font: '#f2e9e4'
@@ -10,6 +19,15 @@ theme:
         bg: '#f2e9e4'
         font: '#4a4e69'
   darker:
+    palette:
+      black: {bg: '#333346', font: '#a3a3a9'}
+      red: {bg: '#422937', font: '#d88e83'}
+      green: {bg: '#244733', font: '#7fe774'}
+      yellow: {bg: '#433636', font: '#ddb67e'}
+      blue: {bg: '#242851', font: '#818dd9'}
+      purple: {bg: '#3f2159', font: '#d174e7'}
+      cyan: {bg: '#214559', font: '#74e2e7'}
+      white: {bg: '#333346', font: '#f4f4f5'}
     colors:
       bg: '#22223b'
       font: '#f2e9e4'

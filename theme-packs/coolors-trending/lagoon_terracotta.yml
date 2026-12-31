@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with lagoon and terracotta backgrounds and cream or onyx text.
   lighter:
+    palette:
+      black: {bg: '#bd7b68', font: '#131111'}
+      red: {bg: '#c8735d', font: '#230c08'}
+      green: {bg: '#b08a5c', font: '#061604'}
+      yellow: {bg: '#c9855c', font: '#161304'}
+      blue: {bg: '#ae7678', font: '#07122a'}
+      purple: {bg: '#c46e78', font: '#220728'}
+      cyan: {bg: '#ae8878', font: '#041516'}
+      white: {bg: '#bd7b68', font: '#141211'}
     colors:
       bg: '#bd644b'
       font: '#0c0c0b'
@@ -10,6 +19,15 @@ theme:
         bg: '#f4f1de'
         font: '#3d405b'
   darker:
+    palette:
+      black: {bg: '#3e4052', font: '#adadb1'}
+      red: {bg: '#553b49', font: '#e69c8d'}
+      green: {bg: '#385c4a', font: '#7fe774'}
+      yellow: {bg: '#59564b', font: '#e3d578'}
+      blue: {bg: '#323f6d', font: '#93adec'}
+      purple: {bg: '#51356e', font: '#db93ec'}
+      cyan: {bg: '#345b70', font: '#74e2e7'}
+      white: {bg: '#47495d', font: '#f5f5f5'}
     colors:
       bg: '#3d405b'
       font: '#f4f1de'

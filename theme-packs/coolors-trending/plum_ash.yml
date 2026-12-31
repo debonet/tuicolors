@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with plum and ash backgrounds and mint or pearl text.
   lighter:
+    palette:
+      black: {bg: '#676491', font: '#efeff0'}
+      red: {bg: '#7b557d', font: '#fbecea'}
+      green: {bg: '#547277', font: '#d7f8d4'}
+      yellow: {bg: '#716a73', font: '#f6f0c9'}
+      blue: {bg: '#5864a0', font: '#e8f0f9'}
+      purple: {bg: '#6d54a1', font: '#f6edfb'}
+      cyan: {bg: '#4a6e9f', font: '#d1f5fd'}
+      white: {bg: '#676491', font: '#f5f4f5'}
     colors:
       bg: '#6a66a3'
       font: '#ecf2ee'
@@ -10,6 +19,15 @@ theme:
         bg: '#b3cbb9'
         font: '#542e71'
   darker:
+    palette:
+      black: {bg: '#4e3562', font: '#ada9b1'}
+      red: {bg: '#652a54', font: '#eb938a'}
+      green: {bg: '#484f59', font: '#7fe774'}
+      yellow: {bg: '#6b4a59', font: '#e7d874'}
+      blue: {bg: '#423672', font: '#83aedd'}
+      purple: {bg: '#582876', font: '#cd95e6'}
+      cyan: {bg: '#3f4d85', font: '#62def8'}
+      white: {bg: '#583b6e', font: '#f5f4f5'}
     colors:
       bg: '#542e71'
       font: '#b3cbb9'

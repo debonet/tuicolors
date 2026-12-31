@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with wine and scarlet backgrounds and gold or onyx text.
   lighter:
+    palette:
+      black: {bg: '#d96e58', font: '#131110'}
+      red: {bg: '#e7644a', font: '#380d07'}
+      green: {bg: '#cb7d4c', font: '#082006'}
+      yellow: {bg: '#e6784c', font: '#211c05'}
+      blue: {bg: '#c96968', font: '#0b1a3e'}
+      purple: {bg: '#e06168', font: '#300a39'}
+      cyan: {bg: '#c97c68', font: '#061e1f'}
+      white: {bg: '#d96e58', font: '#1f1b1a'}
     colors:
       bg: '#e35336'
       font: '#3c040e'
@@ -10,6 +19,15 @@ theme:
         bg: '#6d071a'
         font: '#d4af37'
   darker:
+    palette:
+      black: {bg: '#681c2a', font: '#af9ca0'}
+      red: {bg: '#6e0e15', font: '#ee7e6d'}
+      green: {bg: '#5a331b', font: '#7fe774'}
+      yellow: {bg: '#7e2d1a', font: '#e9d371'}
+      blue: {bg: '#571841', font: '#7b9be8'}
+      purple: {bg: '#690c3a', font: '#d37ae8'}
+      cyan: {bg: '#573241', font: '#74e2e7'}
+      white: {bg: '#6c1d2c', font: '#f6f4f4'}
     colors:
       bg: '#6d071a'
       font: '#d4af37'

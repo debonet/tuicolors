@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cocoa and moss backgrounds and mint or pearl text.
   lighter:
+    palette:
+      black: {bg: '#646a50', font: '#e9e9e8'}
+      red: {bg: '#79603b', font: '#fbe5dc'}
+      green: {bg: '#4d7338', font: '#c8f5c3'}
+      yellow: {bg: '#6c6a3f', font: '#f2e9d3'}
+      blue: {bg: '#516263', font: '#e3eafa'}
+      purple: {bg: '#705763', font: '#f6e3fa'}
+      cyan: {bg: '#4b715b', font: '#c2f2f4'}
+      white: {bg: '#646a50', font: '#f5f5f5'}
     colors:
       bg: '#656d4a'
       font: '#eaebe1'
@@ -10,6 +19,15 @@ theme:
         bg: '#c2c5aa'
         font: '#582f0e'
   darker:
+    palette:
+      black: {bg: '#53361f', font: '#aea59e'}
+      red: {bg: '#662f0f', font: '#ed926e'}
+      green: {bg: '#4b5012', font: '#7fe774'}
+      yellow: {bg: '#694317', font: '#dac081'}
+      blue: {bg: '#473538', font: '#83a2ea'}
+      purple: {bg: '#5f2734', font: '#d682e9'}
+      cyan: {bg: '#474e38', font: '#74e2e7'}
+      white: {bg: '#5d3d23', font: '#f6f5f4'}
     colors:
       bg: '#582f0e'
       font: '#c2c5aa'

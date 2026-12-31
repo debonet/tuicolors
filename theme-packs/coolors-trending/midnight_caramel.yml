@@ -2,6 +2,15 @@
 theme:
   description: Fresh and earthy, with midnight and caramel backgrounds and gold or linen text.
   lighter:
+    palette:
+      black: {bg: '#80594a', font: '#e2e0df'}
+      red: {bg: '#8f503b', font: '#f4dbd6'}
+      green: {bg: '#5e6832', font: '#8cf894'}
+      yellow: {bg: '#885932', font: '#f5dfb0'}
+      blue: {bg: '#695061', font: '#d7e1fb'}
+      purple: {bg: '#8b475e', font: '#f2d8f8'}
+      cyan: {bg: '#695d61', font: '#cae5fa'}
+      white: {bg: '#80594a', font: '#f5f5f4'}
     colors:
       bg: '#8b5742'
       font: '#f6e0c9'
@@ -10,6 +19,15 @@ theme:
         bg: '#f6e0c9'
         font: '#8b5742'
   darker:
+    palette:
+      black: {bg: '#22346d', font: '#9da1ae'}
+      red: {bg: '#342c5a', font: '#dd907e'}
+      green: {bg: '#0d4e56', font: '#66f571'}
+      yellow: {bg: '#3a3d55', font: '#ecc46f'}
+      blue: {bg: '#0c256d', font: '#6b8ff0'}
+      purple: {bg: '#2f227a', font: '#d174e7'}
+      cyan: {bg: '#0e3980', font: '#6bb7f0'}
+      white: {bg: '#22346d', font: '#f4f4f6'}
     colors:
       bg: '#0d256e'
       font: '#e5a664'

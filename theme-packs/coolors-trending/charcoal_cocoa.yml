@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with charcoal and cocoa backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#5c5552', font: '#cdcccc'}
+      red: {bg: '#78413d', font: '#fcbcb8'}
+      green: {bg: '#4e5a3e', font: '#a3db87'}
+      yellow: {bg: '#6d6038', font: '#f7dd64'}
+      blue: {bg: '#4e5764', font: '#b4cfeb'}
+      purple: {bg: '#6b4569', font: '#e9bef4'}
+      cyan: {bg: '#495a5d', font: '#9ad6e4'}
+      white: {bg: '#5f5855', font: '#f5f5f5'}
     colors:
       bg: '#5e5551'
       font: '#fbf8f2'
@@ -10,6 +19,15 @@ theme:
         bg: '#fcd33c'
         font: '#5e5551'
   darker:
+    palette:
+      black: {bg: '#3e3933', font: '#a7a6a4'}
+      red: {bg: '#52201a', font: '#f86962'}
+      green: {bg: '#384825', font: '#9fd982'}
+      yellow: {bg: '#56491b', font: '#f7dd64'}
+      blue: {bg: '#2d3944', font: '#7dacdd'}
+      purple: {bg: '#482546', font: '#d174e7'}
+      cyan: {bg: '#2d4344', font: '#7dcadd'}
+      white: {bg: '#3e3933', font: '#f5f5f5'}
     colors:
       bg: '#2f2a22'
       font: '#fbf8f2'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and scarlet backgrounds and tangerine text.
   lighter:
+    palette:
+      black: {bg: '#8f1a1e', font: '#c8b9ba'}
+      red: {bg: '#9b0608', font: '#fba6a2'}
+      green: {bg: '#7d300e', font: '#7fe774'}
+      yellow: {bg: '#a52b08', font: '#f8d962'}
+      blue: {bg: '#761037', font: '#aabbf7'}
+      purple: {bg: '#980a34', font: '#e2a7f0'}
+      cyan: {bg: '#792e34', font: '#74e2e7'}
+      white: {bg: '#8f1a1e', font: '#f6f4f4'}
     colors:
       bg: '#9d0208'
       font: '#ffba08'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffba08'
         font: '#9d0208'
   darker:
+    palette:
+      black: {bg: '#1b1e33', font: '#9da0af'}
+      red: {bg: '#360918', font: '#f86962'}
+      green: {bg: '#0e331e', font: '#7fe774'}
+      yellow: {bg: '#362e18', font: '#f8d962'}
+      blue: {bg: '#071447', font: '#6a87f1'}
+      purple: {bg: '#290d44', font: '#d174e7'}
+      cyan: {bg: '#0a3244', font: '#74e2e7'}
+      white: {bg: '#1b1e33', font: '#f4f4f6'}
     colors:
       bg: '#03071e'
       font: '#ffba08'

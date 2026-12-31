@@ -4,10 +4,12 @@ import os
 from pathlib import Path
 import sys
 
+import yaml
+
 from tuicolors_apps import app_module
 from tuicolors_bootstrap import ROOT
 from tuicolors_config import normalize_rules
-from tuicolors_files import file_lock, write_text
+from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_themes import install_theme
 
 
@@ -20,8 +22,8 @@ THEME_PACKS = (
 
 def initialize_profile(home):
     # @implements s-k9r4dw
-    # @implements s-w5g7zm
-    # @implements s-z4j6g8
+    # @implements s-z9x7c2
+    # @implements s-y8z5g4
     # @tested-by #ut-p6s9xd
     # #im-d5b48e29
     config = home / ".tuicolors"
@@ -31,8 +33,37 @@ def initialize_profile(home):
             write_text(config, template.read_text(encoding="utf-8"))
     for source in THEME_PACKS:
         if source.is_dir():
-            install_theme(source, replace=False, normalize=normalize_rules,
-                          skip_existing=True)
+            register_bundled_theme_pack(source)
+
+
+def register_bundled_theme_pack(source):
+    # @implements s-q8m3v6
+    # @implements s-z7n5x4
+    # @tested-by #ut-n5f4ck
+    # #im-855ac729
+    install_theme(source, replace=False, normalize=normalize_rules,
+                  skip_existing=True, refresh=matches_previous_palette)
+
+
+def matches_previous_palette(target, document):
+    if (target.is_symlink() or not target.is_file()
+            or not isinstance(document, dict)):
+        return False
+    theme = document.get("theme")
+    if not isinstance(theme, dict):
+        return False
+    previous = {**document, "theme": {
+        name: {key: value for key, value in variant.items() if key != "palette"}
+        if isinstance(variant, dict) else variant
+        for name, variant in theme.items()
+    }}
+    if previous == document:
+        return False
+    try:
+        installed, _ = parse_yaml(target.read_text(encoding="utf-8"))
+    except (ValueError, OSError, yaml.YAMLError):
+        return False
+    return installed == previous
 
 
 def detected_apps(apps, home, environ):

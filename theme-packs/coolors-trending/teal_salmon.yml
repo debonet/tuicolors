@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with teal and salmon backgrounds and onyx text.
   lighter:
+    palette:
+      black: {bg: '#e2837c', font: '#141010'}
+      red: {bg: '#f1776d', font: '#631009'}
+      green: {bg: '#d59370', font: '#0f390a'}
+      yellow: {bg: '#f1936c', font: '#353104'}
+      blue: {bg: '#ce8790', font: '#043258'}
+      purple: {bg: '#e9778c', font: '#511160'}
+      cyan: {bg: '#ce9590', font: '#023739'}
+      white: {bg: '#e2837c', font: '#372e2e'}
     colors:
       bg: '#f07167'
       font: '#262621'
@@ -10,6 +19,15 @@ theme:
         bg: '#262621'
         font: '#f07167'
   darker:
+    palette:
+      black: {bg: '#3192ae', font: '#060708'}
+      red: {bg: '#44829b', font: '#140302'}
+      green: {bg: '#289e9e', font: '#020902'}
+      yellow: {bg: '#459f9a', font: '#070700'}
+      blue: {bg: '#2192be', font: '#01080f'}
+      purple: {bg: '#3c82ba', font: '#0f0312'}
+      cyan: {bg: '#21a1be', font: '#000809'}
+      white: {bg: '#3192ae', font: '#060708'}
     colors:
       bg: '#0081a7'
       font: '#000000'

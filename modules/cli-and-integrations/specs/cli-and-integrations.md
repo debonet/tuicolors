@@ -55,6 +55,8 @@ Statement ids: complete
 * {#s-b5x8n2 <m-v7q9jm} `tuicolors describe theme.name` prints the effective theme name for the current context.
 * {#s-q9p3dw <m-y3k9fd,arch} `tuicolors describe FIELD [FIELD ...]` prints the requested fields with optional dot-separated `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` selectors in that order.
 * {#s-g8v5dm <m-h6m4vs,m-n8c4yp,m-p9q6jf,arch} A scoped describe query shows the effective visual settings with independent `colors.bg` and `colors.font` members under `cursor` and `selection`.
+* {#s-q5a4x8 <m-p7k2za} A scoped describe query for `palette` shows the effective ANSI palette as a mapping from color names to `bg` and `font` fields.
+* {#s-k7b9x2 <m-p7k2za} A scoped describe query for an individual palette color field such as `palette.red.font` shows that field's effective color expression and frame durations.
 * {#s-r6v8hj <m-h6m4vs,arch} `tuicolors shader install FILE [--replace]` stores one nonempty UTF-8 `.glsl` extension under its filename's lowercase identifier in `$XDG_CONFIG_HOME/tuicolors/shaders`, with `~/.config` as the fallback for the config home.
 * {#s-f3w5pn <m-h6m4vs,arch} Installing a shader with an existing name requires `--replace`.
 * {#s-q9d5vf <m-h6m4vs,arch} `tuicolors shader list` prints the installed shader names in alphabetical order.
@@ -62,6 +64,8 @@ Statement ids: complete
 * {#s-tc0112 <arch} A field description uses the current directory, app, and session status for omitted selectors.
 * {#s-tc0113 <arch} App and status globs in field descriptions select known apps and configured status entries.
 * {#s-tc0114 <arch} Describing color fields resolves the effective expressions and preserves frame durations.
+* {#s-n7g3qk <m-k6r4yp,s-tc0114} A color field description represents a bounded compound pattern as a nested YAML sequence followed by its total duration in milliseconds.
+* {#s-u4w9fc <m-k6r4yp,s-tc0114} A color field description writes an indefinite hold inside a sequence as `stop` after the held color or pattern.
 * {#s-tc0115 <arch} Inspecting configuration leaves terminal and app state unchanged.
 
 ## Configuration commands
@@ -77,6 +81,10 @@ Statement ids: complete
 * {#s-a9m5gt <m-y3k9fd,arch} `tuicolors set` treats fields with explicit selectors as configuration assignments regardless of any similarly named shorthand.
 * {#s-kr83bf <m-y3k9fd,arch} `tuicolors set theme NAME` applies the theme across applications in the selected directory scope, with optional `dir(...)` and `app(...)` prefixes on `theme` to target a narrower scope.
 * {#s-mq84dy <m-y3k9fd,arch} Theme selection accepts directory and app selectors without a status selector.
+* {#s-ad9v4k <m-c8r5kp} `tuicolors add theme NAME` appends the named theme to the selected scope's theme stack.
+* {#s-j7m2fq <m-c8r5kp,s-kr83bf,s-mq84dy} `tuicolors add` accepts the same theme field selectors and scope defaults as `tuicolors set theme`.
+* {#s-y4q8vz <m-c8r5kp,s-v9pr6b} `tuicolors add theme NAME in DIRECTORY` selects an existing directory's configuration using the same target resolution as `tuicolors set`.
+* {#s-t9e6bh <m-c8r5kp,s-n6mp2v} A successful `tuicolors add theme` records the applied theme's last-use time.
 * {#s-tc0141 <arch} `tuicolor set color bg|font COLOR` applies the selected app's preset for that channel.
 * {#s-tc0142 <arch} `tuicolor set color bg|font STATE COLOR` sets the selected state's rule for that channel.
 * {#s-p7mj3v <arch,m-y4dt5c} `tuicolors set STATE COLOR` sets the background rule for a built-in state name, a shell command state, or a state glob.
@@ -113,6 +121,14 @@ Statement ids: complete
 * {#s-tc0163 <arch} The bundled home configuration uses 80% red for the error background.
 * {#s-tc0164 <arch} The bundled home configuration uses the directory-local `.tuicolors-state` file.
 
+## Terminal capability warnings
+
+* {#s-p7t4j2 <m-p7k2za,arch} A successful theme installation warns on standard error for each unsupported wallpaper or shader effect specified by an installed theme, including effects in resolvable constituent themes and themes installed from a pack.
+* {#s-y6h9v2 <m-p7k2za,arch} A successful shader installation warns on standard error when Tuicolors cannot apply shaders in the current terminal.
+* {#s-t5y4c8 <m-p7k2za,arch} Each warning identifies the current terminal and the unsupported feature.
+* {#s-r6j4x9 <m-p7k2za,arch} Installation suppresses repeat warnings for the same terminal kind and feature across invocations, using the user state under `$XDG_STATE_HOME/tuicolors` or `~/.local/state/tuicolors` when `XDG_STATE_HOME` is unset.
+* {#s-m9n4x7 <m-p7k2za,arch} Installation issues no capability warning when the current terminal kind cannot be determined or its selected adapter can apply the installed effect.
+
 ## Integration setup
 
 * {#s-e8r4nk <m-v4r7xz} `tuicolors setup` offers app support for `[A]ll / [s]elected / [n]one` when it detects at least one supported app.
@@ -122,8 +138,10 @@ Statement ids: complete
 * {#s-f5x9rv <arch,m-v4r7xz} Setup accepts menu shortcuts case-insensitively and defaults to yes at an individual prompt.
 * {#s-k8v2zr <arch,m-v4r7xz} Setup leaves app startup files and hooks untouched when all integrations are declined, no supported apps are detected, or a terminal is unavailable.
 * {#s-h3f6wb <arch,m-v4r7xz} Each integration's install and uninstall commands preserve unrelated shell startup statements and application hooks.
-* {#s-w5g7zm <arch,m-v4r7xz} Setup registers missing bundled themes and preserves existing home configuration and installed themes.
-* {#s-z4j6g8 <m-v7q9jm,s-w5g7zm} Setup registers missing themes and wallpaper images from the Visual Styles Theme Pack.
+* {#s-z9x7c2 <m-v4r7xz,m-p7k2za,arch} Setup preserves an existing home configuration.
+* {#s-y8z5g4 <m-v4r7xz,m-v7q9jm,arch} Setup registers missing bundled themes, including the themes in the Visual Styles Theme Pack.
+* {#s-q8m3v6 <m-p7k2za,arch} When a previously installed theme's parsed content equals a current bundled theme with only its ANSI palettes omitted, setup updates it to the current bundled theme.
+* {#s-z7n5x4 <m-p7k2za,m-v4r7xz,arch} Automatic theme registration preserves an installed theme if the corresponding bundled theme has additional differences beyond the ANSI palette additions, or if the corresponding theme is absent from the bundle.
 
 ## Additional shell integrations
 
@@ -146,8 +164,15 @@ Statement ids: complete
 * {#s-c7m4rg <arch,m-h2r9kv} Top-level help identifies the `tuicolor` alias and the installed manual pages.
 * {#s-yr5j82 <m-h2r9kv} The section 1 `tuicolors` manual page documents the public command syntax, option defaults, and examples.
 * {#s-w3kt8n <m-h2r9kv} The section 5 `tuicolors` manual page documents configuration locations, precedence, rule syntax, color expressions, and the state file format.
+* {#s-k2j8vr <m-k6r4yp,s-w3kt8n} The section 5 `tuicolors` manual page documents how a total duration bounds a nested color pattern or reference while preserving its internal frame timing.
+* {#s-j7m4qh <m-k6r4yp,s-w3kt8n} The section 5 `tuicolors` manual page documents `stop` and illustrates a bounded nested hold followed by an indefinite hold.
+* {#s-a9b3wn <m-k6r4yp,s-yr5j82} The section 1 `tuicolors` manual page shows how to pass a nested color pattern with a duration and `stop` as one quoted configuration value.
+* {#s-e6p9nv <m-k6r4yp,s-vx7d4m} The help for `tuicolors set` mentions that scoped color fields accept nested YAML patterns with millisecond durations and `stop`.
 * {#s-n4g6zt <m-y3k9fd} The section 5 `tuicolors` manual page describes the canonical `dir(...)`, `app(...)`, and `status(...)` configuration hierarchy.
 * {#s-zw6c8n <m-y3k9fd} The section 5 `tuicolors` manual page describes the recognized configuration variables, including terminal colors, cursor, selection, title, wallpaper, shader, state file, theme, include, and Git policy.
+* {#s-d7r9k3 <m-p7k2za} The section 5 `tuicolors` manual page documents named ANSI palette entries, their `bg` and `font` fields, and how they map to the terminal's shared indexed colors.
+* {#s-u6c4x2 <m-p7k2za} The section 5 `tuicolors` manual page documents whole-variant status animation and references to paired palette values.
+* {#s-j2n8v6 <m-p7k2za} The section 1 `tuicolors` manual page documents installation warnings for wallpaper and shaders on unsupported terminals.
 * {#s-a9dp4w <arch,m-h2r9kv} Each manual page cross-references the other by name and section.
 
 ## zsh integration

@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with two shades of cobalt and pearl text.
   lighter:
+    palette:
+      black: {bg: '#2b70b5', font: '#fdfdfd'}
+      red: {bg: '#40609f', font: '#fffcfc'}
+      green: {bg: '#1d7f9a', font: '#f9fef8'}
+      yellow: {bg: '#3f7b9c', font: '#fefdf7'}
+      blue: {bg: '#1669c9', font: '#fcfdff'}
+      purple: {bg: '#395dc5', font: '#fefcff'}
+      cyan: {bg: '#1578c3', font: '#fafeff'}
+      white: {bg: '#2b70b5', font: '#fcfdfd'}
     colors:
       bg: '#1976d2'
       font: '#fbfdff'
@@ -10,6 +19,15 @@ theme:
         bg: '#bbdefb'
         font: '#0d47a1'
   darker:
+    palette:
+      black: {bg: '#204a8b', font: '#b6bcc4'}
+      red: {bg: '#383f7c', font: '#efaba3'}
+      green: {bg: '#15607b', font: '#7fe774'}
+      yellow: {bg: '#385c7c', font: '#e7d874'}
+      blue: {bg: '#0e46a4', font: '#9ebdf7'}
+      purple: {bg: '#303ba2', font: '#e2a7f0'}
+      cyan: {bg: '#0c5195', font: '#68d0f3'}
+      white: {bg: '#224e92', font: '#f4f5f6'}
     colors:
       bg: '#0d47a1'
       font: '#e3f2fd'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with midnight and fern backgrounds and gold or midnight text.
   lighter:
+    palette:
+      black: {bg: '#6f9f5a', font: '#111311'}
+      red: {bg: '#818d4c', font: '#400609'}
+      green: {bg: '#68ab4e', font: '#0d2208'}
+      yellow: {bg: '#81a94a', font: '#231e03'}
+      blue: {bg: '#60966b', font: '#08194c'}
+      purple: {bg: '#6f9168', font: '#291046'}
+      cyan: {bg: '#60a06b', font: '#061f33'}
+      white: {bg: '#6f9f5a', font: '#1c1e1b'}
     colors:
       bg: '#549437'
       font: '#0a184d'
@@ -10,6 +19,15 @@ theme:
         bg: '#0d2066'
         font: '#edc42d'
   darker:
+    palette:
+      black: {bg: '#223167', font: '#9da1ae'}
+      red: {bg: '#3b1c50', font: '#f16a70'}
+      green: {bg: '#1a4453', font: '#8fe179'}
+      yellow: {bg: '#3b414e', font: '#f2da69'}
+      blue: {bg: '#0e236e', font: '#6c8def'}
+      purple: {bg: '#201e6b', font: '#aa7ae1'}
+      cyan: {bg: '#0f357a', font: '#6cb5ef'}
+      white: {bg: '#223167', font: '#f4f4f6'}
     colors:
       bg: '#0d2066'
       font: '#edc42d'

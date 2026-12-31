@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with onyx and cobalt backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#174b96', font: '#b8bec7'}
+      red: {bg: '#2a4588', font: '#e5b2a4'}
+      green: {bg: '#0c5f82', font: '#7fe774'}
+      yellow: {bg: '#315582', font: '#eec46c'}
+      blue: {bg: '#0245af', font: '#9cbefb'}
+      purple: {bg: '#273bab', font: '#e2a9f0'}
+      cyan: {bg: '#0260ad', font: '#62ebf8'}
+      white: {bg: '#184d9b', font: '#f4f5f6'}
     colors:
       bg: '#0046ad'
       font: '#f4edea'
@@ -10,6 +19,15 @@ theme:
         bg: '#00b0ca'
         font: '#06070e'
   darker:
+    palette:
+      black: {bg: '#1e1f27', font: '#a1a3aa'}
+      red: {bg: '#2f1716', font: '#db927f'}
+      green: {bg: '#103312', font: '#7fe774'}
+      yellow: {bg: '#352710', font: '#eec46c'}
+      blue: {bg: '#07193e', font: '#6298f8'}
+      purple: {bg: '#2b0d38', font: '#d174e7'}
+      cyan: {bg: '#07353e', font: '#62ebf8'}
+      white: {bg: '#1e1f27', font: '#f4f4f5'}
     colors:
       bg: '#06070e'
       font: '#f4edea'

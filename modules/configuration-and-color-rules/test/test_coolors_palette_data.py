@@ -19,6 +19,28 @@ from tuicolors_colors import relative_luminance
 
 
 class CoolorsPaletteDataTests(unittest.TestCase):
+    # @proves s-p4jr8d
+    # @proves s-pm4w6x
+    # {#ut-v9m3za}
+    def test_each_variant_has_eight_paired_roles_with_legible_ansi_colors(self):
+        directory = ROOT / "theme-packs" / "coolors-trending"
+        roles = {"black", "red", "green", "yellow", "blue", "purple", "cyan", "white"}
+        for path in sorted(directory.glob("*.yml")):
+            theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
+            for name in ("lighter", "darker"):
+                with self.subTest(theme=path.stem, variant=name):
+                    variant = theme[name]
+                    palette = variant["palette"]
+                    self.assertEqual(set(palette), roles)
+                    bg = relative_luminance(bytes.fromhex(variant["colors"]["bg"][1:]))
+                    for pair in palette.values():
+                        self.assertEqual(set(pair), {"bg", "font"})
+                        self.assertRegex(pair["bg"], r"^#[0-9a-f]{6}$")
+                        self.assertRegex(pair["font"], r"^#[0-9a-f]{6}$")
+                        font = relative_luminance(bytes.fromhex(pair["font"][1:]))
+                        low, high = sorted((bg, font))
+                        self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+
     # @proves s-q9cx3m
     # @proves s-t6vq2b
     # @proves s-z8kn3p

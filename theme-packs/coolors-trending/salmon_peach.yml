@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with salmon and peach backgrounds and charcoal or wine text.
   lighter:
+    palette:
+      black: {bg: '#e8afa2', font: '#141110'}
+      red: {bg: '#f7a294', font: '#8c180d'}
+      green: {bg: '#dbbe97', font: '#175b10'}
+      yellow: {bg: '#f8b692', font: '#6a4704'}
+      blue: {bg: '#d8aab3', font: '#173782'}
+      purple: {bg: '#efa2b3', font: '#6e1782'}
+      cyan: {bg: '#d8bdb3', font: '#10575a'}
+      white: {bg: '#e9b2a6', font: '#594b48'}
     colors:
       bg: '#f8ad9d'
       font: '#6c3a3a'
@@ -10,6 +19,15 @@ theme:
         bg: '#6c3a3a'
         font: '#f8ad9d'
   darker:
+    palette:
+      black: {bg: '#e28e8e', font: '#141010'}
+      red: {bg: '#f1827f', font: '#71130b'}
+      green: {bg: '#d59e82', font: '#10410c'}
+      yellow: {bg: '#f3957d', font: '#4c3303'}
+      blue: {bg: '#d38ca0', font: '#153379'}
+      purple: {bg: '#e9829e', font: '#5c136d'}
+      cyan: {bg: '#d29c9e', font: '#0b3e40'}
+      white: {bg: '#e28e8e', font: '#403535'}
     colors:
       bg: '#f08080'
       font: '#332c25'

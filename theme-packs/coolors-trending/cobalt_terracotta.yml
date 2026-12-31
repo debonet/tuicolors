@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cobalt and terracotta backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#bc7653', font: '#0a0808'}
+      red: {bg: '#cc6a43', font: '#140401'}
+      green: {bg: '#af8447', font: '#030a02'}
+      yellow: {bg: '#ca7b46', font: '#0c0802'}
+      blue: {bg: '#ab6d65', font: '#03071a'}
+      purple: {bg: '#c46863', font: '#120415'}
+      cyan: {bg: '#ad8363', font: '#020a0a'}
+      white: {bg: '#bc7653', font: '#090808'}
     colors:
       bg: '#bc5d2e'
       font: '#000000'
@@ -10,6 +19,15 @@ theme:
         bg: '#e5d4ce'
         font: '#192bc2'
   darker:
+    palette:
+      black: {bg: '#2a36a4', font: '#afb0bd'}
+      red: {bg: '#452a8f', font: '#f69886'}
+      green: {bg: '#1e4d94', font: '#7fe774'}
+      yellow: {bg: '#424092', font: '#ebbf70'}
+      blue: {bg: '#172dbd', font: '#9eaef4'}
+      purple: {bg: '#3927ba', font: '#dd98ed'}
+      cyan: {bg: '#1a4bba', font: '#74e2e7'}
+      white: {bg: '#2b38a9', font: '#f4f4f6'}
     colors:
       bg: '#192bc2'
       font: '#e5d4ce'

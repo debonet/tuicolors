@@ -203,7 +203,8 @@ def check_theme_install(target, replace):
         raise ValueError(f"theme {target.stem!r} is already installed; use --replace")
 
 
-def install_theme(source, *, replace, normalize, skip_existing=False):
+def install_theme(source, *, replace, normalize, skip_existing=False,
+                  refresh=None):
     # @implements s-tc0085
     # @implements s-tc0086
     # @implements s-tc0087
@@ -213,14 +214,14 @@ def install_theme(source, *, replace, normalize, skip_existing=False):
     if replace and skip_existing:
         raise ValueError("cannot replace and skip existing themes together")
     if source.is_dir():
-        install_theme_pack(
-            source, replace=replace, normalize=normalize, skip_existing=skip_existing
+        return install_theme_pack(
+            source, replace=replace, normalize=normalize,
+            skip_existing=skip_existing, refresh=refresh,
         )
-        return
     name = theme_name(source.stem)
-    install_theme_files(
+    return install_theme_files(
         {name: source}, replace=replace, normalize=normalize,
-        skip_existing=skip_existing,
+        skip_existing=skip_existing, refresh=refresh,
     )
 
 
@@ -334,7 +335,8 @@ class ThemeResolver:
         return self.stamps[path][1] is not None
 
 
-def install_theme_pack(source, *, replace, normalize, skip_existing):
+def install_theme_pack(source, *, replace, normalize, skip_existing,
+                       refresh=None):
     # @implements s-h5xy9z
     # @implements s-f8nd6q
     # @implements s-c9qy2h
@@ -344,13 +346,14 @@ def install_theme_pack(source, *, replace, normalize, skip_existing):
     # @tested-by #ut-d8k7pv
     # @tested-by #ut-sc8pn4
     # #im-27ce450f
-    install_theme_files(
+    return install_theme_files(
         theme_pack_files(source), replace=replace, normalize=normalize,
-        skip_existing=skip_existing,
+        skip_existing=skip_existing, refresh=refresh,
     )
 
 
-def install_theme_files(files, *, replace, normalize, skip_existing):
+def install_theme_files(files, *, replace, normalize, skip_existing,
+                        refresh=None):
     # @implements s-wa6p2x
     # @tested-by #ut-az7s3k
     # #im-a7e3ac92
@@ -366,15 +369,18 @@ def install_theme_files(files, *, replace, normalize, skip_existing):
             locks.enter_context(file_lock(destination / f"{name}.yml"))
         for name, (text, document) in themes.items():
             target = destination / f"{name}.yml"
-            if skip_existing and target.exists():
-                continue
-            check_theme_install(target, replace)
+            if skip_existing and (target.exists() or target.is_symlink()):
+                if refresh is None or not refresh(target, document):
+                    continue
+            else:
+                check_theme_install(target, replace)
             if target.exists() and not target.is_file():
                 raise ValueError(f"{target}: cannot replace a non-file with a theme")
             assets.update(wallpaper_updates(destination, files[name], name, document))
             updates[target] = text
         if updates:
             write_theme_pack(destination, {**assets, **updates})
+    return tuple(target.stem for target in updates)
 
 
 def theme_pack_files(source):

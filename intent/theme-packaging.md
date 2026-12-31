@@ -10,3 +10,4 @@
 * {#m-rw7g2h} USER: "remove "coolors_" prefix from all those themes.
 
   Allow pick theme to take a theme-pattern e.g. `tuicolors pick theme '*denim'`"
+* {#m-c8r5kp} USER: "I see. So we need `tuicolors add theme cursor_block`" The user had selected `style_focus` and then used `set theme cursor_block`, which replaced the selected theme rather than layering the cursor style.

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with charcoal and scarlet backgrounds and sky or pearl text.
   lighter:
+    palette:
+      black: {bg: '#b92e5c', font: '#f6f4f5'}
+      red: {bg: '#c72150', font: '#fcf3f4'}
+      green: {bg: '#a7444a', font: '#e7fae5'}
+      yellow: {bg: '#c83e49', font: '#f9f6de'}
+      blue: {bg: '#9f3274', font: '#edf6fe'}
+      purple: {bg: '#c4216d', font: '#fbf2fc'}
+      cyan: {bg: '#a34370', font: '#e2fafa'}
+      white: {bg: '#b92e5c', font: '#f6f4f4'}
     colors:
       bg: '#d81e5b'
       font: '#ffffff'
@@ -10,6 +19,15 @@ theme:
         bg: '#75dddd'
         font: '#331832'
   darker:
+    palette:
+      black: {bg: '#412b40', font: '#aaa2a9'}
+      red: {bg: '#501c32', font: '#de7d87'}
+      green: {bg: '#303f2c', font: '#7fe774'}
+      yellow: {bg: '#533a2c', font: '#e7d874'}
+      blue: {bg: '#282e57', font: '#66b2f5'}
+      purple: {bg: '#4e1c4f', font: '#d77ddd'}
+      cyan: {bg: '#2d3f52', font: '#73e5e8'}
+      white: {bg: '#412b40', font: '#f5f4f5'}
     colors:
       bg: '#331832'
       font: '#75dddd'

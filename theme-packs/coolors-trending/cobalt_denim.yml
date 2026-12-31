@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cobalt and denim backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#436a93', font: '#ecedee'}
+      red: {bg: '#5e5e79', font: '#fee9e1'}
+      green: {bg: '#327476', font: '#d2f7ce'}
+      yellow: {bg: '#5c6e77', font: '#fdeacb'}
+      blue: {bg: '#3367a4', font: '#e5eef9'}
+      purple: {bg: '#5157a5', font: '#f8e9fb'}
+      cyan: {bg: '#2a70a4', font: '#d5f2fd'}
+      white: {bg: '#436a93', font: '#f4f5f5'}
     colors:
       bg: '#3a6ea5'
       font: '#ededed'
@@ -10,6 +19,15 @@ theme:
         bg: '#ebebeb'
         font: '#004e98'
   darker:
+    palette:
+      black: {bg: '#175086', font: '#b9c1c8'}
+      red: {bg: '#344770', font: '#faae93'}
+      green: {bg: '#0c6271', font: '#7fe774'}
+      yellow: {bg: '#33586f', font: '#f8bf62'}
+      blue: {bg: '#0a4e97', font: '#a6c2ec'}
+      purple: {bg: '#27409c', font: '#e4adf1'}
+      cyan: {bg: '#02528d', font: '#62cef8'}
+      white: {bg: '#18538c', font: '#f4f5f6'}
     colors:
       bg: '#004e98'
       font: '#ebebeb'

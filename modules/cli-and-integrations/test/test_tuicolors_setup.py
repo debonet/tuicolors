@@ -10,6 +10,8 @@ import time
 import unittest
 from unittest.mock import patch
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[3]
 CLI = (sys.executable, "-B", str(ROOT / "bin" / "tuicolors"))
@@ -67,10 +69,11 @@ class SetupUnitTests(unittest.TestCase):
                          list(apps))
 
     # @proves s-k9r4dw
-    # @proves s-w5g7zm
-    # @proves s-z4j6g8
+    # @proves s-z9x7c2
+    # @proves s-y8z5g4
+    # @proves s-z7n5x4
     # {#ut-p6s9xd}
-    def test_initialization_creates_home_defaults_and_installs_only_missing_themes(self):
+    def test_initialization_creates_defaults_and_preserves_custom_settings(self):
         registry = self.home / "config"
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(registry)}):
             tuicolors_setup.initialize_profile(self.home)
@@ -79,21 +82,54 @@ class SetupUnitTests(unittest.TestCase):
             themes = registry / "tuicolors" / "themes"
             installed = themes / "one_half_dark.yml"
             self.assertTrue(installed.is_file())
-            visual = themes / "wallpaper_blocked.yml"
-            wallpaper = themes / "wallpapers/wallpaper_blocked/blocked.png"
-            bundled = ROOT / "theme-packs/visual-styles"
-            self.assertTrue(visual.is_file())
-            source = bundled / wallpaper.relative_to(themes)
-            self.assertEqual(wallpaper.read_bytes(), source.read_bytes())
+            self.assertTrue((themes / "style_focus.yml").is_file())
+            visual = themes / "user_visual.yml"
+            wallpaper = themes / "wallpapers/user_visual/attention.png"
+            self.assertFalse((themes / "wallpaper_blocked.yml").exists())
             installed.write_text("# customized\n")
             config.write_text("# customized\n")
             visual.write_text("# custom visual theme\n")
+            wallpaper.parent.mkdir(parents=True)
             wallpaper.write_bytes(b"custom wallpaper")
             tuicolors_setup.initialize_profile(self.home)
             self.assertEqual(installed.read_text(), "# customized\n")
             self.assertEqual(config.read_text(), "# customized\n")
             self.assertEqual(visual.read_text(), "# custom visual theme\n")
             self.assertEqual(wallpaper.read_bytes(), b"custom wallpaper")
+
+    # @proves s-q8m3v6
+    # @proves s-z7n5x4
+    # {#ut-n5f4ck}
+    def test_setup_refreshes_only_unchanged_pre_palette_themes(self):
+        bundle = self.home / "bundle"
+        registry = self.home / "config/tuicolors/themes"
+        bundle.mkdir()
+        registry.mkdir(parents=True)
+        before = "theme:\n  lighter:\n    colors: {bg: white, font: black}\n"
+        after = before + "    palette: {red: {bg: white, font: red}}\n"
+        adjusted = before.replace("bg: white", "bg: beige")
+        custom_palette = after.replace("font: red", "font: brown")
+        (registry / "unbundled.yml").write_text(before)
+        (self.home / "external.yml").write_text(before)
+        (registry / "linked.yml").symlink_to(self.home / "external.yml")
+        for name, installed in (("unchanged", "# previous release\n" + before),
+                                ("adjusted", adjusted),
+                                ("custom_palette", custom_palette),
+                                ("invalid", "theme: [\n")):
+            (registry / f"{name}.yml").write_text(installed)
+        for name in ("unchanged", "adjusted", "custom_palette", "invalid", "linked"):
+            (bundle / f"{name}.yml").write_text(after)
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "config")}), patch.object(
+                tuicolors_setup, "THEME_PACKS", (bundle,)):
+            tuicolors_setup.initialize_profile(self.home)
+        self.assertEqual(yaml.safe_load((registry / "unchanged.yml").read_text()),
+                         yaml.safe_load(after))
+        self.assertEqual((registry / "adjusted.yml").read_text(), adjusted)
+        self.assertEqual((registry / "custom_palette.yml").read_text(), custom_palette)
+        self.assertEqual((registry / "invalid.yml").read_text(), "theme: [\n")
+        self.assertTrue((registry / "linked.yml").is_symlink())
+        self.assertEqual((registry / "unbundled.yml").read_text(), before)
+        self.assertEqual((self.home / "external.yml").read_text(), before)
 
     # @proves s-e8r4nk
     # @proves s-o6j8wr
@@ -292,7 +328,9 @@ class SetupTests(unittest.TestCase):
 
     # @proves s-k8v2zr
     # @proves s-k9r4dw
-    # @proves s-w5g7zm
+    # @proves s-z9x7c2
+    # @proves s-y8z5g4
+    # @proves s-z7n5x4
     # {#it-f5g2jk}
     def test_noninteractive_and_none_seed_base_without_installing_hooks(self):
         self.agent_configs()

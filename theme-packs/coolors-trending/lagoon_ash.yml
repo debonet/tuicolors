@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with lagoon and ash backgrounds and lemon or midnight text.
   lighter:
+    palette:
+      black: {bg: '#79a497', font: '#111212'}
+      red: {bg: '#8c9a84', font: '#4f1703'}
+      green: {bg: '#75af8b', font: '#172f0c'}
+      yellow: {bg: '#8bad85', font: '#322802'}
+      blue: {bg: '#6da2a3', font: '#122a46'}
+      purple: {bg: '#8295a5', font: '#460f53'}
+      cyan: {bg: '#6fad9e', font: '#0f2e2a'}
+      white: {bg: '#79a497', font: '#282a2a'}
     colors:
       bg: '#619b8a'
       font: '#192b36'
@@ -10,6 +19,15 @@ theme:
         bg: '#233d4d'
         font: '#fcca46'
   darker:
+    palette:
+      black: {bg: '#2d3e4a', font: '#a2a7aa'}
+      red: {bg: '#4b3938', font: '#f88963'}
+      green: {bg: '#2e5743', font: '#9cdc7e'}
+      yellow: {bg: '#4d553a', font: '#f7d864'}
+      blue: {bg: '#203f59', font: '#7dabde'}
+      purple: {bg: '#3f3365', font: '#d785ea'}
+      cyan: {bg: '#26555d', font: '#83d8cc'}
+      white: {bg: '#334754', font: '#f4f5f5'}
     colors:
       bg: '#233d4d'
       font: '#fcca46'

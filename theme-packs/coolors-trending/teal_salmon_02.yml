@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with teal and salmon backgrounds and pearl or pine text.
   lighter:
+    palette:
+      black: {bg: '#d89e88', font: '#131110'}
+      red: {bg: '#e89377', font: '#791905'}
+      green: {bg: '#cbad7c', font: '#12460c'}
+      yellow: {bg: '#e5a07b', font: '#58360d'}
+      blue: {bg: '#c9a097', font: '#154064'}
+      purple: {bg: '#e0939a', font: '#661579'}
+      cyan: {bg: '#c4af9c', font: '#03454a'}
+      white: {bg: '#d89e88', font: '#433c3a'}
     colors:
       bg: '#e29578'
       font: '#004147'
@@ -10,6 +19,15 @@ theme:
         bg: '#004147'
         font: '#e29578'
   darker:
+    palette:
+      black: {bg: '#186c74', font: '#d8e0e0'}
+      red: {bg: '#345958', font: '#fdd5cd'}
+      green: {bg: '#0b6f54', font: '#a9efa2'}
+      yellow: {bg: '#2f6c5d', font: '#f4dab9'}
+      blue: {bg: '#096b83', font: '#cae1f4'}
+      purple: {bg: '#275784', font: '#f1d5f8'}
+      cyan: {bg: '#026d77', font: '#72f1f9'}
+      white: {bg: '#186c74', font: '#f4f6f6'}
     colors:
       bg: '#006d77'
       font: '#edf6f9'

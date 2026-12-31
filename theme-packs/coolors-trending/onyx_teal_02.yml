@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with onyx and teal backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#336970', font: '#d9dddd'}
+      red: {bg: '#465f5d', font: '#f3d6cb'}
+      green: {bg: '#226d51', font: '#a3ee9b'}
+      yellow: {bg: '#446853', font: '#f1da9c'}
+      blue: {bg: '#24567f', font: '#dad9f7'}
+      purple: {bg: '#36567f', font: '#e7d7f6'}
+      cyan: {bg: '#1f6a72', font: '#a4e7ed'}
+      white: {bg: '#336970', font: '#f4f5f5'}
     colors:
       bg: '#246a73'
       font: '#f3dfc1'
@@ -10,6 +19,15 @@ theme:
         bg: '#f3dfc1'
         font: '#246a73'
   darker:
+    palette:
+      black: {bg: '#2a253a', font: '#a3a1ab'}
+      red: {bg: '#3c1e28', font: '#e1957a'}
+      green: {bg: '#1c3926', font: '#7fe774'}
+      yellow: {bg: '#3f2f24', font: '#ebc970'}
+      blue: {bg: '#1a154a', font: '#7a79e2'}
+      purple: {bg: '#2c154a', font: '#af79e2'}
+      cyan: {bg: '#19354b', font: '#77dbe4'}
+      white: {bg: '#2a253a', font: '#f5f4f5'}
     colors:
       bg: '#160f29'
       font: '#f3dfc1'

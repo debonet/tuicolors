@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with lagoon and salmon backgrounds and cream or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#d68a76', font: '#131110'}
+      red: {bg: '#e48169', font: '#5a190d'}
+      green: {bg: '#ca9672', font: '#113619'}
+      yellow: {bg: '#e2956a', font: '#35300b'}
+      blue: {bg: '#c78586', font: '#122b67'}
+      purple: {bg: '#dd7d86', font: '#4f115e'}
+      cyan: {bg: '#ca967d', font: '#10352c'}
+      white: {bg: '#d68a76', font: '#352e2d'}
     colors:
       bg: '#e07a5f'
       font: '#2b2d40'
@@ -10,6 +19,15 @@ theme:
         bg: '#3d405b'
         font: '#f4f1de'
   darker:
+    palette:
+      black: {bg: '#3e4052', font: '#adadb1'}
+      red: {bg: '#583945', font: '#ee9787'}
+      green: {bg: '#395855', font: '#83d897'}
+      yellow: {bg: '#59564b', font: '#e3d578'}
+      blue: {bg: '#323f6d', font: '#93adec'}
+      purple: {bg: '#51356e', font: '#db93ec'}
+      cyan: {bg: '#395864', font: '#83d8c3'}
+      white: {bg: '#47495d', font: '#f5f5f5'}
     colors:
       bg: '#3d405b'
       font: '#f4f1de'

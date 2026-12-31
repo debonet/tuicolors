@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and lagoon backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#276069', font: '#c9d0d1'}
+      red: {bg: '#405354', font: '#f7c2b7'}
+      green: {bg: '#17654c', font: '#7fe774'}
+      yellow: {bg: '#3e634b', font: '#f8ce62'}
+      blue: {bg: '#115e83', font: '#afd2fb'}
+      purple: {bg: '#364e7d', font: '#eac0f4'}
+      cyan: {bg: '#13616b', font: '#70dfeb'}
+      white: {bg: '#28636c', font: '#f4f5f6'}
     colors:
       bg: '#15616d'
       font: '#ffecd1'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffecd1'
         font: '#15616d'
   darker:
+    palette:
+      black: {bg: '#182b38', font: '#9ba8b0'}
+      red: {bg: '#311c1f', font: '#ef836c'}
+      green: {bg: '#0c3d22', font: '#7fe774'}
+      yellow: {bg: '#34351c', font: '#f8ce62'}
+      blue: {bg: '#02284e', font: '#62a6f8'}
+      purple: {bg: '#271748', font: '#d174e7'}
+      cyan: {bg: '#073b4a', font: '#70dfeb'}
+      white: {bg: '#182b38', font: '#f4f5f6'}
     colors:
       bg: '#001524'
       font: '#ffecd1'

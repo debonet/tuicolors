@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with plum and cobalt backgrounds and sky or pearl text.
   lighter:
+    palette:
+      black: {bg: '#495fc9', font: '#f2f3f5'}
+      red: {bg: '#6349b8', font: '#fef0f3'}
+      green: {bg: '#3a71ae', font: '#e2f9df'}
+      yellow: {bg: '#5b6cae', font: '#f8f4d7'}
+      blue: {bg: '#3555dd', font: '#f0f3fe'}
+      purple: {bg: '#5549de', font: '#faf0fe'}
+      cyan: {bg: '#326bd2', font: '#def8fc'}
+      white: {bg: '#495fc9', font: '#f4f4f6'}
     colors:
       bg: '#4361ee'
       font: '#e4f7fd'
@@ -10,6 +19,15 @@ theme:
         bg: '#e4f7fd'
         font: '#4361ee'
   darker:
+    palette:
+      black: {bg: '#3f1f89', font: '#a29daf'}
+      red: {bg: '#580b7c', font: '#f67792'}
+      green: {bg: '#36377d', font: '#7fe774'}
+      yellow: {bg: '#58327d', font: '#e7d874'}
+      blue: {bg: '#2d17a2', font: '#819cf3'}
+      purple: {bg: '#470b99', font: '#d27df6'}
+      cyan: {bg: '#2e34a7', font: '#69def2'}
+      white: {bg: '#442193', font: '#f4f4f6'}
     colors:
       bg: '#3a0ca3'
       font: '#4cc9f0'

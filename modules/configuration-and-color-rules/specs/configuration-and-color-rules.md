@@ -52,9 +52,20 @@ Statement ids: complete
 * {#s-tc0048 <arch} The modifier `opposite_brightness` maps HSV value to `1-V` while preserving hue and saturation.
 * {#s-tc0049 <arch} Modifiers apply from the color outward, clamping each adjacent group of RGB multipliers before applying an HSV modifier.
 * {#s-tc0050 <m-p8j2s5} The modifier `contrast` returns white below the sRGB relative luminance of `#808080` and black at or above it.
-* {#s-tc0051 <arch} Color sequences repeat and may give each frame a duration in milliseconds.
 * {#s-tc0052 <arch} A sequence frame defaults to 500 ms.
+* {#s-g3d9u6 <m-k6r4yp,arch} A top-level color sequence repeats when its last item completes.
+* {#s-q9v4e2 <m-k6r4yp} A YAML color sequence accepts a nested sequence as a single pattern item.
+* {#s-m3c7y8 <m-k6r4yp,arch} An unsuffixed nested sequence plays for one natural pass within its enclosing sequence.
+* {#s-j9f4m6 <m-k6r4yp} A numeric suffix gives the preceding pattern a total play time in milliseconds.
+* {#s-v5q2n4 <m-k6r4yp,arch} The case-insensitive suffix `stop` gives the preceding pattern unbounded play time.
+* {#s-n8z3m7 <m-k6r4yp,arch} A recursive YAML sequence used as a color pattern reports a configuration error.
 * {#s-g8r4mc <arch} When YAML reads an unquoted hexadecimal status color as a comment, the missing-color error identifies the source file, line, and status channel and tells the user to quote the hexadecimal value.
+
+### Expanded color frames
+
+* {#s-n9e2k6 <m-k6r4yp,arch} Within the expanded `(expression, seconds)` frame format, a timed compound pattern may appear as a `ColorWindow` expression exposing its child frames through `.frames`.
+* {#s-k4a9r2 <m-k6r4yp,arch} A color window exposes one copy of its child frames regardless of how many times the child plays within the window.
+* {#s-c7h2f4 <m-k6r4yp,arch} The expanded frame duration represents explicit `stop` with positive infinity and an untimed scalar color with `None`.
 
 ## Status visuals
 
@@ -82,12 +93,21 @@ Statement ids: complete
 * {#s-7t3nkq <arch,m-h6m4vs} The last matching status entry wins independently for each visual field, with the same status-family fallback as the color channels and a final fallback to `completed`.
 * {#s-6crx8k <arch,m-h6m4vs} An explicit YAML null clears the visual field and prevents fallback for that field.
 * {#s-r5twq8 <arch,m-h6m4vs} An invalid visual value reports its field and source location when available.
-* {#s-u8qw6b <arch,m-p9q6jf,m-n8c4yp,m-h6m4vs} `AppConfig.visuals(state, *, exact_pattern=False)` returns a flat mapping keyed by `wallpaper`, `title`, `shader`, `cursor.shape`, and the `bg` and `font` fields under `cursor.colors` and `selection.colors`, omitting absent fields and returning `None` for explicit resets.
+* {#s-gb3d4v <arch,m-p9q6jf,m-n8c4yp,m-h6m4vs,m-p7k2za} `AppConfig.visuals(state, *, exact_pattern=False)` returns a flat mapping of visual fields keyed by dotted path, omitting absent fields and returning `None` for explicit resets.
 * {#s-hj7w4d <arch,m-h6m4vs} `AppConfig.visuals` with `exact_pattern=True` selects status entries with exactly the supplied selector and skips status-family and `completed` fallback.
 * {#s-k5uf2c <arch,m-h6m4vs} `AppConfig.visuals` returns wallpaper paths, shader identifiers, and cursor shapes as strings.
 * {#s-q7bn5r <arch,m-n8c4yp,m-h6m4vs} `AppConfig.visuals` returns each configured cursor color in the same expanded frame format as a terminal color channel.
 * {#s-r6av8x <arch,m-p9q6jf} `AppConfig.visuals` returns each configured selection color in the same expanded frame format as a terminal color channel.
 * {#s-c4x9jy <arch,m-h6m4vs} A resolved title substitution exposes its original expression as `.source` and transforms a supplied original title through `.apply(original)` without executing commands.
+
+### ANSI palettes
+
+* {#s-qp8s6k <m-p7k2za} A status or named theme variant accepts `palette` entries for `black`, `red`, `green`, `yellow`, `blue`, `purple`, `cyan`, and `white`.
+* {#s-jbr72v <m-p7k2za} Each palette entry accepts independent `bg` and `font` color expressions, including the ordinary color animations and references.
+* {#s-un4f58 <m-p7k2za,s-7t3nkq,s-vr2n7m} Palette channels, including channels supplied by whole theme variants, participate in the cascade independently using their full dotted paths.
+* {#s-hqp5x6 <m-p7k2za,s-gb3d4v} `AppConfig.visuals` returns an effective palette channel under `palette.<name>.<bg|font>` as expanded color frames.
+* {#s-lf7zp4 <m-p7k2za,s-r5twq8} Invalid palette names, channel names, and values report the affected path and source location when available.
+* {#s-y4aj86 <m-p7k2za,s-6crx8k} A YAML null for a palette channel explicitly resets that channel.
 
 ## References
 
@@ -99,13 +119,21 @@ Statement ids: complete
 * {#s-tc0058 <arch} A named value accepts any YAML data, and a color expression requires the referenced value to resolve to a color or sequence.
 * {#s-tc0059 <arch} References resolve after the full configuration cascade and theme expansion, including when the referencing rule comes from home.
 * {#s-tc0060 <arch} A modifier on a reference applies to each referenced frame.
-* {#s-tc0061 <arch} A reference keeps the frame's duration unless it supplies a replacement.
+* {#s-h6p4k8 <m-k6r4yp,s-tc0056,s-tc0057} An unsuffixed color reference in a sequence plays one natural pass of the referenced value with its frame timing intact.
 * {#s-tc0062 <arch} A missing or circular reference reports the requested rule and its source location when available.
 * {#s-tc0063 <arch} A status rule can sequence the effective colors of named states for both channels using values such as `[$status(working), $status(completed)]`.
-* {#s-tc0064 <arch} An explicit frame duration controls a status reference's timing, which otherwise retains the referenced duration or defaults to 500 ms.
 * {#s-tc0065 <arch} In a status sequence, a missing working color falls back to the completed color for that channel.
 * {#s-tc0066 <arch} An unset channel uses the terminal default.
 * {#s-tc0067 <arch} An undefined status or a circular status reference in a sequence reports a configuration error.
+* {#s-vm2g9x <m-p7k2za,s-tc0059} A `colors` value can reference a theme palette entry, as in `colors: $theme.lighter.palette.black`, taking `bg` and `font` from the corresponding leaves of that entry.
+* {#s-r3j7vf <m-p7k2za,s-tc0059} A theme's palette entries and other color channels can reference one another regardless of declaration order.
+* {#s-h5n7t9 <m-p7k2za,s-tc0059} `$theme.<variant>.<palette-name>.<channel>` is shorthand for `$theme.<variant>.palette.<palette-name>.<channel>`.
+* {#s-p3k7x5 <m-p7k2za,s-tc0063,s-h6p4k8} A status list such as `[$theme.darker, $theme.lighter]` sequences corresponding color leaves across the referenced variants, including terminal, palette, cursor, and selection channels, in the order given.
+* {#s-dh5qx8 <m-p7k2za,s-tc0063} A sequence of named status references also sequences their palette color leaves.
+* {#s-w8f4n3 <m-k6r4yp,s-tc0063,s-p3k7x5} A timing suffix after a whole theme variant or status reference gives each corresponding color leaf the same total play window.
+* {#s-gj8w2q <m-p7k2za,s-tc0065,s-tc0015} In a theme variant sequence, a color leaf absent in one variant uses its first defined value in the sequence for that step, while a leaf absent in every variant follows the ordinary cascade.
+* {#s-rx6v92 <m-p7k2za,arch} A color leaf explicitly reset in a theme variant contributes a terminal-default frame when sequenced alongside a defined color.
+* {#s-e5qj9v <m-p7k2za,arch} A theme variant sequence uses the first defined value, including an explicit reset, for each non-color visual field.
 
 ## Themes
 
@@ -149,6 +177,12 @@ Statement ids: complete
 * {#s-tc0097 <arch} Setting a theme follows the atomic write and Git ignore policy used for configuration edits.
 * {#s-tc0099 <arch} Invalid theme rules report the theme name and the source location when available.
 * {#s-tc0100 <arch} A missing or circular theme include reports the include chain.
+* {#s-a6u3kv <m-c8r5kp,s-tc0069} `add_theme(directory, directory_glob, app_glob, name)` appends an `include` for the named theme at the end of the selected directory or application scope.
+* {#s-w9e5qn <m-c8r5kp} Adding a theme preserves existing rules and includes in their relative order.
+* {#s-v8k4jx <m-c8r5kp,s-tc0095} Adding a theme creates any missing scopes addressed by the selectors.
+* {#s-m9z2pt <m-c8r5kp,s-tc0075} Adding a theme already included in the selected scope appends another include for that theme.
+* {#s-r8x6wd <m-c8r5kp,s-tc0096,s-tc0097} Adding a theme validates the expansion before atomically saving the configuration.
+* {#s-j5k7yn <m-c8r5kp,s-tc0035} Adding a theme applies the normal configuration Git ignore policy.
 
 ## Theme packs
 
@@ -163,6 +197,8 @@ Statement ids: complete
 * {#s-q9cx3m <arch,m-r4h8zk} The separately installable Coolors Trending Theme Pack contains between 180 and 220 distinct palettes from `https://coolors.co/palettes/trending`.
 * {#s-t6vq2b <arch,m-r4h8zk} Each Coolors theme assigns palette colors to the `colors.bg` and `colors.font` fields of its `lighter` and `darker` variants.
 * {#s-cc9g5r <m-v7q9jm,s-t6vq2b} Each Coolors theme provides a cursor background and foreground that coordinate with each of its two palette variants.
+* {#s-p4jr8d <m-p7k2za,s-qp8s6k,s-jbr72v} Each bundled Coolors theme defines both channels of all eight ANSI palette entries in its `lighter` and `darker` variants.
+* {#s-pm4w6x <m-p7k2za,arch} In each bundled Coolors variant, each ANSI palette `font` color has an sRGB relative luminance contrast ratio of at least 4.5:1 against that variant's terminal background.
 * {#s-z8kn3p <arch,m-r4h8zk} Each Coolors theme's lighter background has higher luminance than its darker background.
 * {#s-h7dm4w <arch,m-r4h8zk} Each Coolors theme uses foreground and background colors chosen for legible contrast in each variant.
 * {#s-mx9t6c <m-rw7g2h} The Coolors Trending Theme Pack publishes its themes under names that omit the `coolors_` prefix.

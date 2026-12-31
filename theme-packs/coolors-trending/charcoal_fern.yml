@@ -2,6 +2,15 @@
 theme:
   description: Soft and earthy, with charcoal and fern backgrounds and mint or pearl text.
   lighter:
+    palette:
+      black: {bg: '#56736b', font: '#f7f7f7'}
+      red: {bg: '#696358', font: '#fdf5f4'}
+      green: {bg: '#437d53', font: '#ebfbe9'}
+      yellow: {bg: '#627752', font: '#faf7e2'}
+      blue: {bg: '#436a7e', font: '#f4f7fd'}
+      purple: {bg: '#625f7e', font: '#fbf4fd'}
+      cyan: {bg: '#3e7b75', font: '#e7fafb'}
+      white: {bg: '#56736b', font: '#f7f7f7'}
     colors:
       bg: '#52796f'
       font: '#f7f8f6'
@@ -10,6 +19,15 @@ theme:
         bg: '#cad2c5'
         font: '#2f3e46'
   darker:
+    palette:
+      black: {bg: '#333d42', font: '#a4a6a8'}
+      red: {bg: '#4e3639', font: '#ea8d83'}
+      green: {bg: '#2e5b3b', font: '#7fe774'}
+      yellow: {bg: '#50563b', font: '#e7d874'}
+      blue: {bg: '#273c5b', font: '#87a5ea'}
+      purple: {bg: '#46335d', font: '#d787ea'}
+      cyan: {bg: '#2a5961', font: '#74e2e7'}
+      white: {bg: '#3c484e', font: '#f5f5f5'}
     colors:
       bg: '#2f3e46'
       font: '#cad2c5'

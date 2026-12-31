@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with two shades of caramel and linen or pearl text.
   lighter:
+    palette:
+      black: {bg: '#8d644b', font: '#f9f9f8'}
+      red: {bg: '#9c5c3c', font: '#fdf8f6'}
+      green: {bg: '#787437', font: '#f0fcee'}
+      yellow: {bg: '#996838', font: '#fcf8f0'}
+      blue: {bg: '#785d5f', font: '#f7f9fe'}
+      purple: {bg: '#97525f', font: '#fcf7fe'}
+      cyan: {bg: '#74725c', font: '#edfbfc'}
+      white: {bg: '#8d644b', font: '#f9f9f8'}
     colors:
       bg: '#9c6644'
       font: '#fbf9f6'
@@ -10,6 +19,15 @@ theme:
         bg: '#e6ccb2'
         font: '#000000'
   darker:
+    palette:
+      black: {bg: '#785843', font: '#dad8d7'}
+      red: {bg: '#875034', font: '#f1d1c7'}
+      green: {bg: '#5e612d', font: '#97ec8e'}
+      yellow: {bg: '#7d562e', font: '#edd6a7'}
+      blue: {bg: '#645157', font: '#ccd8f6'}
+      purple: {bg: '#824557', font: '#eecdf6'}
+      cyan: {bg: '#5b604f', font: '#8ae7eb'}
+      white: {bg: '#785843', font: '#f5f5f4'}
     colors:
       bg: '#7f5539'
       font: '#ede0d4'

@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with onyx and plum backgrounds and lavender text.
   lighter:
+    palette:
+      black: {bg: '#7439a7', font: '#d1cdd4'}
+      red: {bg: '#872b92', font: '#f4c3be'}
+      green: {bg: '#634d91', font: '#7fe774'}
+      yellow: {bg: '#82468c', font: '#e7d874'}
+      blue: {bg: '#5e22be', font: '#cdcafd'}
+      purple: {bg: '#7f22be', font: '#ebbffc'}
+      cyan: {bg: '#5d49b1', font: '#74e2e7'}
+      white: {bg: '#7439a7', font: '#f5f4f6'}
     colors:
       bg: '#7b2cbf'
       font: '#e8bfff'
@@ -10,6 +19,15 @@ theme:
         bg: '#e0aaff'
         font: '#10002b'
   darker:
+    palette:
+      black: {bg: '#26183d', font: '#a39bb0'}
+      red: {bg: '#3a0b27', font: '#e77f74'}
+      green: {bg: '#172e27', font: '#7fe774'}
+      yellow: {bg: '#3a2927', font: '#e7d874'}
+      blue: {bg: '#0b0136', font: '#6d64f8'}
+      purple: {bg: '#320253', font: '#ce62f8'}
+      cyan: {bg: '#142d4d', font: '#74e2e7'}
+      white: {bg: '#26183d', font: '#f4f4f6'}
     colors:
       bg: '#10002b'
       font: '#e0aaff'

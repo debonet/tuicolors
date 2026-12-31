@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and cocoa backgrounds and tangerine text.
   lighter:
+    palette:
+      black: {bg: '#4d5837', font: '#c8c9c4'}
+      red: {bg: '#694623', font: '#fbb8b5'}
+      green: {bg: '#445f26', font: '#a3dd7e'}
+      yellow: {bg: '#646820', font: '#f8e262'}
+      blue: {bg: '#3a4c51', font: '#bdc6f8'}
+      purple: {bg: '#564e49', font: '#ddbfea'}
+      cyan: {bg: '#386347', font: '#74e2e7'}
+      white: {bg: '#515d3a', font: '#f5f5f4'}
     colors:
       bg: '#4a5a2c'
       font: '#fed500'
@@ -10,6 +19,15 @@ theme:
         bg: '#fed500'
         font: '#4a5a2c'
   darker:
+    palette:
+      black: {bg: '#1a1a2b', font: '#9d9dae'}
+      red: {bg: '#350611', font: '#f66b65'}
+      green: {bg: '#192c19', font: '#a3dd7e'}
+      yellow: {bg: '#362e10', font: '#f8e262'}
+      blue: {bg: '#060c3f', font: '#6a7df0'}
+      purple: {bg: '#220f37', font: '#bd83d7'}
+      cyan: {bg: '#0a2e3c', font: '#74e2e7'}
+      white: {bg: '#1a1a2b', font: '#f4f4f6'}
     colors:
       bg: '#020213'
       font: '#fed500'

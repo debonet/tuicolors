@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with wine and sage backgrounds and cream or wine text.
   lighter:
+    palette:
+      black: {bg: '#acba9e', font: '#121211'}
+      red: {bg: '#bab295', font: '#7b2a1e'}
+      green: {bg: '#a1c498', font: '#175125'}
+      yellow: {bg: '#bbbf8f', font: '#5a420c'}
+      blue: {bg: '#9eb4ac', font: '#173782'}
+      purple: {bg: '#b6adae', font: '#6e1782'}
+      cyan: {bg: '#a1c4a4', font: '#164f41'}
+      white: {bg: '#acba9e', font: '#454743'}
     colors:
       bg: '#a7ba94'
       font: '#6b382d'
@@ -10,6 +19,15 @@ theme:
         bg: '#773e32'
         font: '#f7e5d0'
   darker:
+    palette:
+      black: {bg: '#6c433b', font: '#c3bebc'}
+      red: {bg: '#7d3a2e', font: '#eab1a8'}
+      green: {bg: '#5d5334', font: '#80db96'}
+      yellow: {bg: '#7a4926', font: '#ecc56f'}
+      blue: {bg: '#5e4052', font: '#aabff0'}
+      purple: {bg: '#7d3552', font: '#e3acf1'}
+      cyan: {bg: '#5f5445', font: '#80dbc6'}
+      white: {bg: '#72473e', font: '#f5f4f4'}
     colors:
       bg: '#773e32'
       font: '#f7e5d0'

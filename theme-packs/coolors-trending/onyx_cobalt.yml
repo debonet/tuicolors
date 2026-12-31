@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with onyx and cobalt backgrounds and linen text.
   lighter:
+    palette:
+      black: {bg: '#275d8f', font: '#cdd2d6'}
+      red: {bg: '#39547e', font: '#edcac1'}
+      green: {bg: '#17636b', font: '#83e878'}
+      yellow: {bg: '#365e79', font: '#e4cfa6'}
+      blue: {bg: '#145aa3', font: '#bad4f7'}
+      purple: {bg: '#354aa0', font: '#ecc5f5'}
+      cyan: {bg: '#115f8f', font: '#83dff3'}
+      white: {bg: '#275d8f', font: '#f4f5f6'}
     colors:
       bg: '#145c9e'
       font: '#e1cfc8'
@@ -10,6 +19,15 @@ theme:
         bg: '#dcc7be'
         font: '#1f271b'
   darker:
+    palette:
+      black: {bg: '#31382e', font: '#a5a8a4'}
+      red: {bg: '#412e1f', font: '#db9280'}
+      green: {bg: '#224a1c', font: '#7fe774'}
+      yellow: {bg: '#403c20', font: '#d9bb82'}
+      blue: {bg: '#1c3444', font: '#6ca3ef'}
+      purple: {bg: '#3d2442', font: '#d174e7'}
+      cyan: {bg: '#1b4645', font: '#6ad8f1'}
+      white: {bg: '#31382e', font: '#f5f5f5'}
     colors:
       bg: '#1f271b'
       font: '#dcc7be'

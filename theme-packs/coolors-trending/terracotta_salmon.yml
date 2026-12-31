@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with terracotta and salmon backgrounds and cream or onyx text.
   lighter:
+    palette:
+      black: {bg: '#c58679', font: '#131111'}
+      red: {bg: '#d07c6e', font: '#451410'}
+      green: {bg: '#b8956d', font: '#0b2a07'}
+      yellow: {bg: '#d3936b', font: '#292505'}
+      blue: {bg: '#b68189', font: '#0e224f'}
+      purple: {bg: '#cc7989', font: '#3e0d49'}
+      cyan: {bg: '#b69489', font: '#07282a'}
+      white: {bg: '#c58679', font: '#272423'}
     colors:
       bg: '#c87463'
       font: '#232212'
@@ -10,6 +19,15 @@ theme:
         bg: '#232212'
         font: '#c87463'
   darker:
+    palette:
+      black: {bg: '#a05651', font: '#f8f8f7'}
+      red: {bg: '#b04842', font: '#fdf6f6'}
+      green: {bg: '#906a40', font: '#edfcec'}
+      yellow: {bg: '#a66038', font: '#fbf8e1'}
+      blue: {bg: '#8c4f66', font: '#f5f8fd'}
+      purple: {bg: '#ab4466', font: '#fcf5fd'}
+      cyan: {bg: '#8c6866', font: '#eafbfb'}
+      white: {bg: '#a05651', font: '#f8f7f7'}
     colors:
       bg: '#b7534d'
       font: '#fbf9e4'

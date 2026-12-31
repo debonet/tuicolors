@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with scarlet and moss backgrounds and ice or onyx text.
   lighter:
+    palette:
+      black: {bg: '#929231', font: '#11110e'}
+      red: {bg: '#9f8324', font: '#240804'}
+      green: {bg: '#849e26', font: '#051403'}
+      yellow: {bg: '#a2a021', font: '#121101'}
+      blue: {bg: '#858b3e', font: '#091020'}
+      purple: {bg: '#988242', font: '#1f0624'}
+      cyan: {bg: '#85923e', font: '#071219'}
+      white: {bg: '#929231', font: '#11110d'}
     colors:
       bg: '#808000'
       font: '#230805'
@@ -10,6 +19,15 @@ theme:
         bg: '#230805'
         font: '#808000'
   darker:
+    palette:
+      black: {bg: '#9b372b', font: '#dad3d2'}
+      red: {bg: '#ae2818', font: '#f8cac5'}
+      green: {bg: '#894c1a', font: '#8dea83'}
+      yellow: {bg: '#ad4d14', font: '#f8ef62'}
+      blue: {bg: '#8a343c', font: '#cad5ef'}
+      purple: {bg: '#a42640', font: '#edc9f6'}
+      cyan: {bg: '#8a3c3c', font: '#bdd8eb'}
+      white: {bg: '#9b372b', font: '#f6f4f4'}
     colors:
       bg: '#ae2a19'
       font: '#d2d7e5'

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with wine and cocoa backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#705131', font: '#cfccc9'}
+      red: {bg: '#824823', font: '#f1c2b5'}
+      green: {bg: '#585d1f', font: '#7fe774'}
+      yellow: {bg: '#84651b', font: '#f8ef62'}
+      blue: {bg: '#5e4b48', font: '#bccdf3'}
+      purple: {bg: '#7d4048', font: '#e9bef4'}
+      cyan: {bg: '#565d42', font: '#74e2e7'}
+      white: {bg: '#735333', font: '#f5f5f4'}
     colors:
       bg: '#774e24'
       font: '#ffffb3'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffffb3'
         font: '#774e24'
   darker:
+    palette:
+      black: {bg: '#652030', font: '#ae9da1'}
+      red: {bg: '#731820', font: '#e58e76'}
+      green: {bg: '#5b3823', font: '#7fe774'}
+      yellow: {bg: '#833a1d', font: '#f8ef62'}
+      blue: {bg: '#571d49', font: '#7e9de9'}
+      purple: {bg: '#6a0f42', font: '#d47ee9'}
+      cyan: {bg: '#573649', font: '#74e2e7'}
+      white: {bg: '#6d2234', font: '#f6f4f4'}
     colors:
       bg: '#6e0d25'
       font: '#ffffb3'

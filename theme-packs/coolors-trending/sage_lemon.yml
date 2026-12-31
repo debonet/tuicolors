@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with sage and lemon backgrounds and charcoal or lagoon text.
   lighter:
+    palette:
+      black: {bg: '#e7bc76', font: '#141210'}
+      red: {bg: '#f4b069', font: '#881f11'}
+      green: {bg: '#d9ca6b', font: '#186011'}
+      yellow: {bg: '#f6c467', font: '#684f07'}
+      blue: {bg: '#d7b687', font: '#173782'}
+      purple: {bg: '#edae87', font: '#6e1782'}
+      cyan: {bg: '#d7c887', font: '#115c5f'}
+      white: {bg: '#e8c07e', font: '#585247'}
     colors:
       bg: '#f6bd60'
       font: '#42524e'
@@ -10,6 +19,15 @@ theme:
         bg: '#42524e'
         font: '#f6bd60'
   darker:
+    palette:
+      black: {bg: '#92aba5', font: '#121212'}
+      red: {bg: '#a29e95', font: '#69180d'}
+      green: {bg: '#87b897', font: '#103e0b'}
+      yellow: {bg: '#a4b293', font: '#433305'}
+      blue: {bg: '#85a4b3', font: '#143174'}
+      purple: {bg: '#9c9db4', font: '#5a136b'}
+      cyan: {bg: '#85b7b3', font: '#0b3c3e'}
+      white: {bg: '#92aba5', font: '#343636'}
     colors:
       bg: '#84a59d'
       font: '#312f2d'

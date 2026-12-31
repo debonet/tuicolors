@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with lilac and salmon backgrounds and charcoal text.
   lighter:
+    palette:
+      black: {bg: '#ed8c85', font: '#141010'}
+      red: {bg: '#fd7f75', font: '#790e05'}
+      green: {bg: '#d9a077', font: '#034507'}
+      yellow: {bg: '#f99979', font: '#423b0c'}
+      blue: {bg: '#db8f98', font: '#0c3b6d'}
+      purple: {bg: '#f48196', font: '#621474'}
+      cyan: {bg: '#dd9c94', font: '#0c4240'}
+      white: {bg: '#ed8c85', font: '#463837'}
     colors:
       bg: '#ff7e74'
       font: '#323332'
@@ -10,6 +19,15 @@ theme:
         bg: '#323332'
         font: '#ff7e74'
   darker:
+    palette:
+      black: {bg: '#a3a1b8', font: '#121112'}
+      red: {bg: '#b692a6', font: '#6b0c04'}
+      green: {bg: '#91b4a8', font: '#033e06'}
+      yellow: {bg: '#b2acaa', font: '#3a340a'}
+      blue: {bg: '#94a1c8', font: '#0b3562'}
+      purple: {bg: '#ad94c6', font: '#581268'}
+      cyan: {bg: '#96afc5', font: '#0b3b3a'}
+      white: {bg: '#a3a1b8', font: '#353437'}
     colors:
       bg: '#9c99b8'
       font: '#323332'

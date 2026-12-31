@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with sandstone and peach backgrounds and onyx or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#d0a999', font: '#131111'}
+      red: {bg: '#da9f8f', font: '#762423'}
+      green: {bg: '#c4b88c', font: '#144e0e'}
+      yellow: {bg: '#dcb38d', font: '#4b440f'}
+      blue: {bg: '#c1a4a8', font: '#173782'}
+      purple: {bg: '#d99fab', font: '#6e1782'}
+      cyan: {bg: '#c1b6a8', font: '#0e4a4d'}
+      white: {bg: '#d0a999', font: '#484240'}
     colors:
       bg: '#d8a48f'
       font: '#3c3b33'
@@ -10,6 +19,15 @@ theme:
         bg: '#3c3b33'
         font: '#d8a48f'
   darker:
+    palette:
+      black: {bg: '#bb9295', font: '#121111'}
+      red: {bg: '#c5888a', font: '#511918'}
+      green: {bg: '#afa187', font: '#0d3409'}
+      yellow: {bg: '#c79d88', font: '#322d0a'}
+      blue: {bg: '#ac8da3', font: '#112960'}
+      purple: {bg: '#c385a3', font: '#4b1058'}
+      cyan: {bg: '#aca0a3', font: '#093133'}
+      white: {bg: '#bb9295', font: '#2e2b2b'}
     colors:
       bg: '#bb8588'
       font: '#24231f'

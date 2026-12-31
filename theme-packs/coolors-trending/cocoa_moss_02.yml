@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with cocoa and moss backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#666d66', font: '#f4f4f4'}
+      red: {bg: '#7a5e53', font: '#fcf1f0'}
+      green: {bg: '#52784e', font: '#e3fae0'}
+      yellow: {bg: '#70714c', font: '#f9f4d9'}
+      blue: {bg: '#576e75', font: '#eef5fa'}
+      purple: {bg: '#735a79', font: '#faf0fc'}
+      cyan: {bg: '#547471', font: '#e7f6f8'}
+      white: {bg: '#666d66', font: '#f5f5f5'}
     colors:
       bg: '#697268'
       font: '#f2f5f0'
@@ -10,6 +19,15 @@ theme:
         bg: '#e2e8dd'
         font: '#4e5340'
   darker:
+    palette:
+      black: {bg: '#4f5245', font: '#c2c3c1'}
+      red: {bg: '#664736', font: '#f1b5ae'}
+      green: {bg: '#3f6232', font: '#7fe774'}
+      yellow: {bg: '#605f33', font: '#e7d874'}
+      blue: {bg: '#415455', font: '#a3c7e6'}
+      purple: {bg: '#5f445c', font: '#e5b1f2'}
+      cyan: {bg: '#3d564f', font: '#84cfdd'}
+      white: {bg: '#545749', font: '#f5f5f5'}
     colors:
       bg: '#4e5340'
       font: '#e2e8dd'

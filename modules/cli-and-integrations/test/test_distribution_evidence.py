@@ -16,10 +16,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 VISUAL_PACK = Path("theme-packs/visual-styles")
-WALLPAPERS = {
-    "wallpaper_blocked": Path("wallpapers/wallpaper_blocked/blocked.png"),
-    "wallpaper_error": Path("wallpapers/wallpaper_error/error.png"),
-}
+RETIRED_STYLES = {"wallpaper_blocked", "wallpaper_error", "style_alert"}
 
 
 class DistributionEvidenceTests(unittest.TestCase):
@@ -63,21 +60,22 @@ class DistributionEvidenceTests(unittest.TestCase):
             self.assertIn(target, manifest["files"])
             self.assertIn(".Dt TUICOLORS " + target[-1], (ROOT / target).read_text())
 
-    # @proves s-r9d4n7
-    # {#ut-m7r4x9}
-    def test_npm_packages_the_visual_styles_and_wallpaper_images(self):
-        manifest = json.loads((ROOT / "package.json").read_text())
-        self.assertIn(str(VISUAL_PACK / "*.yml"), manifest["files"])
+    def npm_package_files(self):
         packed, = json.loads(self.run_command(
             "npm", "pack", "--dry-run", "--json", "--ignore-scripts",
             env={**self.env,
                  "npm_config_cache": str(self.workspace / "npm-cache")},
         ))
-        files = {file["path"] for file in packed["files"]}
+        return {Path(file["path"]) for file in packed["files"]}
+
+    # @proves s-x9m3p2
+    # {#ut-m7r4x9}
+    def test_npm_packages_the_supported_visual_styles(self):
+        manifest = json.loads((ROOT / "package.json").read_text())
+        self.assertIn(str(VISUAL_PACK / "*.yml"), manifest["files"])
+        files = self.npm_package_files()
         for theme in (ROOT / VISUAL_PACK).glob("*.yml"):
-            self.assertIn(str(VISUAL_PACK / theme.name), files)
-        for wallpaper in WALLPAPERS.values():
-            self.assertIn(str(VISUAL_PACK / wallpaper), files)
+            self.assertIn(VISUAL_PACK / theme.name, files)
 
     def visual_theme(self, name):
         return yaml.safe_load((ROOT / VISUAL_PACK / f"{name}.yml").read_text())
@@ -98,32 +96,40 @@ class DistributionEvidenceTests(unittest.TestCase):
         self.assertIn("$app", app["status(working*)"]["title"])
         self.assertRegex(directory["status(*)"]["title"], r"\$(dir|\{dir\})")
 
-    # @proves s-e3d7w6
+    # @proves s-u8m4y9
+    # @proves s-b2n9z7
     # {#ut-v8h3s6}
-    def test_visual_styles_supply_distinct_wallpaper_images(self):
-        images = []
-        for name, status in (("wallpaper_blocked", "blocked"),
-                             ("wallpaper_error", "error*")):
-            preset = self.visual_theme(name)
-            path = WALLPAPERS[name]
-            self.assertEqual(preset[f"status({status})"]["wallpaper"], str(path))
-            image = (ROOT / VISUAL_PACK / path).read_bytes()
-            self.assertTrue(image.startswith(b"\x89PNG\r\n\x1a\n"))
-            images.append(image)
-        self.assertNotEqual(*images)
+    def test_bundled_packs_exclude_wallpaper_and_shader_themes_and_assets(self):
+        packs = (ROOT / "modules/default-theme-pack", *(ROOT / "theme-packs").iterdir())
+        themes = {path.stem: yaml.safe_load(path.read_text())
+                  for pack in packs for path in pack.glob("*.yml")}
+        self.assertTrue(themes)
+        self.assertTrue(RETIRED_STYLES.isdisjoint(themes))
+        for theme in themes.values():
+            nodes = [theme]
+            while nodes:
+                node = nodes.pop()
+                if isinstance(node, list):
+                    nodes.extend(node)
+                if isinstance(node, dict):
+                    self.assertTrue({"wallpaper", "shader"}.isdisjoint(node))
+                    if "include" in node:
+                        self.assertIn(node["include"], themes)
+                    nodes.extend(node.values())
+        for pack in packs:
+            self.assertFalse(any(pack.rglob("*.glsl")))
+            self.assertFalse(any(pack.rglob("*.png")))
+        for path in self.npm_package_files():
+            self.assertNotIn(path.stem, RETIRED_STYLES)
+            self.assertFalse({"wallpapers", "shaders"}.intersection(path.parts))
+            self.assertNotIn(path.suffix, {".glsl", ".png"})
 
     # @proves s-c6p9r2
     # {#ut-k6q8x4}
     def test_visual_styles_compose_palette_title_and_cursor_themes(self):
-        for name, expected in (
-            ("style_focus", {"nord", "title_app_status", "cursor_bar"}),
-            ("style_alert", {"github_dark_default", "title_working",
-                             "cursor_underline"}),
-        ):
-            with self.subTest(theme=name):
-                includes = {row["include"] for row in self.visual_theme(name)
-                            if "include" in row}
-                self.assertLessEqual(expected, includes)
+        includes = {row["include"] for row in self.visual_theme("style_focus")
+                    if "include" in row}
+        self.assertLessEqual({"nord", "title_app_status", "cursor_bar"}, includes)
 
     # @proves s-x5q3b8
     # @proves s-r6t4m2
@@ -250,10 +256,25 @@ fi
             self.assertTrue(expected <= {theme.name for theme in registry.glob("*.yml")})
 
     def verify_visual_theme_pack(self, registry):
-        for name, wallpaper in WALLPAPERS.items():
-            self.assertTrue((registry / f"{name}.yml").is_file())
-            self.assertEqual((registry / wallpaper).read_bytes(),
-                             (ROOT / VISUAL_PACK / wallpaper).read_bytes())
+        expected = {path.stem for path in (ROOT / VISUAL_PACK).glob("*.yml")}
+        self.assertTrue({"style_focus", "cursor_bar", "title_app_status"} <= expected)
+        self.assertTrue(expected <= {path.stem for path in registry.glob("*.yml")})
+        for name in RETIRED_STYLES:
+            self.assertFalse((registry / f"{name}.yml").exists())
+        self.assertFalse(any((registry / "wallpapers").rglob("*.png")))
+
+    def write_previous_default(self, registry):
+        source = ROOT / "modules/default-theme-pack/default.yml"
+        current = yaml.safe_load(source.read_text())
+        for variant in ("darker", "lighter"):
+            current["theme"][variant].pop("palette", None)
+        previous = registry / source.name
+        previous.write_text(yaml.safe_dump(current, sort_keys=False))
+
+    def verify_default_has_palette(self, registry):
+        default = yaml.safe_load((registry / "default.yml").read_text())
+        for variant in ("darker", "lighter"):
+            self.assertIn("red", default["theme"][variant]["palette"])
 
     def verify_no_enabled_apps(self):
         for name in (".zshrc", ".bashrc", ".tcshrc", ".codex/hooks.json",
@@ -262,33 +283,47 @@ fi
 
     # @proves s-k2b6dx
     # @proves s-u4qh8p
-    # @proves s-h4m8j2
-    # @proves s-e7tp5v
+    # @proves s-pr7x2g
+    # @proves s-u8m4y9
+    # @proves s-b2n9z7
+    # @proves s-q8m3v6
+    # @proves s-z7n5x4
     # @proves s-n6d4yf
     # {#ut-t3f8rx}
     def test_checkout_places_manuals_and_registers_both_packs_without_app_edits(self):
         self.use_existing_python_environment()
         local = self.register_existing_theme()
+        self.write_previous_default(local.parent)
+        installed_app = self.home / ".local/share/tuicolors/app"
+        old_styles = installed_app / VISUAL_PACK
+        for status in ("blocked", "error"):
+            old_assets = old_styles / "wallpapers" / f"wallpaper_{status}"
+            old_assets.mkdir(parents=True)
+            (old_assets / f"{status}.png").touch()
+        for name in RETIRED_STYLES:
+            (old_styles / f"{name}.yml").touch()
         self.run_command("/bin/sh", str(ROOT / "install.sh"))
         for section in ("1", "5"):
             path = f"man{section}/tuicolors.{section}"
             installed = self.home / ".local/share/man" / path
             self.assertEqual(installed.read_bytes(), (ROOT / "man" / path).read_bytes())
         self.verify_both_theme_packs(local)
+        self.verify_default_has_palette(local.parent)
         self.verify_visual_theme_pack(local.parent)
-        installed_app = self.home / ".local/share/tuicolors/app"
         self.verify_visual_theme_pack(installed_app / VISUAL_PACK)
         self.verify_no_enabled_apps()
 
     # @proves s-v3rf9k
-    # @proves s-e7tp5v
+    # @proves s-q8m3v6
+    # @proves s-z7n5x4
     # {#ut-vw4rm7}
     def test_npm_launcher_registers_both_packs_and_keeps_existing_themes(self):
         self.use_existing_python_environment()
         local = self.register_existing_theme()
+        self.write_previous_default(local.parent)
         manifest = json.loads((ROOT / "package.json").read_text())
         stale_stamp = local.parent.parent / "npm-setup"
-        stale_stamp.write_text(f"{manifest['version']}:4", encoding="utf-8")
+        stale_stamp.write_text(f"{manifest['version']}:5", encoding="utf-8")
         python = self.home / ".local/share/tuicolors/npm/venv/bin/python"
         python.parent.mkdir(parents=True)
         python.write_text(
@@ -298,6 +333,7 @@ fi
         out = self.run_command(sys.executable, "bin/tuicolors-npm", "theme", "list")
         self.assertIn(local.stem, out.splitlines())
         self.verify_both_theme_packs(local)
+        self.verify_default_has_palette(local.parent)
         self.verify_visual_theme_pack(local.parent)
         self.verify_no_enabled_apps()
 
@@ -383,7 +419,7 @@ esac
         return json.loads(result)
 
     # @proves s-c4j7vg
-    # @proves s-w2p6g3
+    # @proves s-a9z6t4
     # @proves s-b2f6qd
     # @proves s-n6d4yf
     # @proves s-v8k3am

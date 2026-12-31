@@ -1,5 +1,6 @@
 from contextlib import ExitStack
 from dataclasses import dataclass
+import math
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from tuicolors_bootstrap import add_module_paths
 add_module_paths()
 
 import tuicolors_monitor as monitor
+from tuicolors_colors import ColorWindow, resolve
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,9 @@ class TerminalPaintTests(unittest.TestCase):
                 raise RuntimeError(current.title_error)
             return current.accept_title
 
+        def set_palette_color(fd, index, color):
+            effect(f"palette.{index}")(fd, color)
+
         handlers = {}
 
         def signal_handler(signum, callback):
@@ -131,6 +136,9 @@ class TerminalPaintTests(unittest.TestCase):
             "selection.colors.font": "set_selection_foreground",
         }
         for field in supports:
+            if field == "palette":
+                terminal.set_palette_color = set_palette_color
+                continue
             setter = color_setters.get(field, f"set_{field.replace('.', '_')}")
             setattr(terminal, setter, set_title if field == "title" else effect(field))
         if supports_cursor_shape is not None:
@@ -223,6 +231,93 @@ class TerminalPaintTests(unittest.TestCase):
             (0.3, "font", "#ffffff"), (0.53, "bg", "#ff0000"),
             (0.53, "font", "#ffffff"), (0.64, "bg", "#008000"),
         ])
+
+    # @proves s-k8p4vb
+    # {#ut-c2w7bx}
+    def test_nested_pattern_repeats_and_clips_to_its_play_window(self):
+        alternating = ColorWindow((("red", 0.5), ("lime", 0.5)))
+        writes, _, errors = self.timeline(
+            [Step(now) for now in (0, 0.5, 1, 1.5, 1.99, 2, 2.5, 3)],
+            {0: {"completed": {"bg": [(alternating, 2), ("blue", 1)]}}},
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#ff0000"), (0.5, "bg", "#00ff00"),
+            (1, "bg", "#ff0000"), (1.5, "bg", "#00ff00"),
+            (2, "bg", "#0000ff"), (3, "bg", "#ff0000"),
+        ])
+        self.assertEqual(errors, [])
+
+        red = ColorWindow((("red", 0.2),))
+        writes, _, errors = self.timeline(
+            [Step(0), Step(0.099), Step(0.1), Step(0.2)],
+            {0: {"completed": {"bg": [(red, 0.1), ("blue", math.inf)]}}},
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#ff0000"), (0.1, "bg", "#0000ff"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-c2u9mz
+    # {#ut-z8f6np}
+    def test_stop_holds_a_color_until_its_enclosing_window_ends(self):
+        held_green = ColorWindow((("red", 0.5), ("lime", math.inf)))
+        colors = {0: {
+            "completed": {"bg": [(held_green, 2), ("blue", math.inf)]},
+            "error": {"bg": [("yellow", None)]},
+        }}
+        writes, _, errors = self.timeline(
+            [Step(0), Step(0.5), Step(1.2), Step(1.99), Step(2), Step(2.5),
+             Step(2.6, input=True), Step(2.7, "error")],
+            colors,
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#ff0000"), (0.5, "bg", "#00ff00"),
+            (1.99, "bg", "#00ff00"), (2, "bg", "#0000ff"),
+            (2.7, "bg", "#ffff00"),
+        ])
+        self.assertEqual(errors, [])
+        writes, _, errors = self.timeline(
+            [Step(0), Step(0.5), Step(1, input=True), Step(1.5), Step(2.2)],
+            colors,
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#ff0000"), (0.5, "bg", "#00ff00"),
+            (1, "bg", "#ff0000"), (2.2, "bg", "#ff0000"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-h8k2vq
+    # @proves s-b9j3xm
+    # {#ut-g7m3zs}
+    def test_large_window_skips_elapsed_cycles_and_clips_an_infinite_child(self):
+        red_green = ColorWindow((("red", 0.5), ("lime", 0.5)))
+        until_cutoff = ColorWindow(((red_green, math.inf),))
+        budget = 1_000_000_000
+        frames = [(until_cutoff, budget), ("blue", math.inf)]
+        writes, _, errors = self.timeline(
+            [Step(0), Step(budget - 0.25), Step(budget), Step(budget + 0.5)],
+            {0: {"completed": {"bg": frames}}},
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#ff0000"), (budget - 0.25, "bg", "#00ff00"),
+            (budget, "bg", "#0000ff"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-k8p4vb
+    # {#ut-v5h9mq}
+    def test_nested_title_color_resolves_on_each_frame(self):
+        red_and_title = ColorWindow((("red", 0.5), ("title", 0.5)))
+        writes, _, errors = self.timeline(
+            [Step(0, raw_title="Editor"), Step(0.5, raw_title="Editor")],
+            {0: {"completed": {"bg": [(red_and_title, 2)]}}},
+            supports=("title",),
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#ff0000"),
+            (0.5, "bg", resolve("title", title="Editor")),
+        ])
+        self.assertEqual(errors, [])
 
     # @proves s-g5v7rn
     # @proves s-k7tc9x
@@ -421,9 +516,110 @@ class TerminalPaintTests(unittest.TestCase):
                                           (0.1, channel, None)])
                 self.assertEqual(errors, [])
 
-    # @proves s-tm2m8k
+    # @proves s-v6p2da
+    # @proves s-w8r3cf
+    # @proves s-n2j8tx
+    # {#ut-h6b2pq}
+    def test_palette_projects_each_color_to_its_ansi_index(self):
+        visuals = {0: {"completed": {
+            "palette.black.bg": [("#101010", None)],
+            "palette.red.bg": [("white", None)],
+            "palette.red.font": [("#110000", None)],
+            "palette.green.font": [("#001200", None)],
+            "palette.yellow.font": [("#131300", None)],
+            "palette.blue.bg": [("#000014", None)],
+            "palette.blue.font": None,
+            "palette.purple.font": [("#150015", None)],
+            "palette.cyan.font": [("#001616", None)],
+            "palette.white.font": [("#171717", None)],
+        }}}
+        steps = [Step(0), Step(0.1)]
+        writes, _, errors = self.timeline(
+            steps, {0: {}}, visuals=visuals, supports=("palette",),
+        )
+        self.assertEqual(writes, [
+            (0, "palette.0", "#101010"), (0, "palette.1", "#110000"),
+            (0, "palette.2", "#001200"), (0, "palette.3", "#131300"),
+            (0, "palette.4", "#000014"), (0, "palette.5", "#150015"),
+            (0, "palette.6", "#001616"), (0, "palette.7", "#171717"),
+        ])
+        self.assertEqual(errors, [])
+        writes, _, errors = self.timeline(steps, {0: {}}, visuals=visuals)
+        self.assertEqual((writes, errors), ([], []))
+
+    # @proves s-f6k2vg
+    # {#ut-u8z5df}
+    def test_palette_animates_with_other_colors_and_freezes_on_input(self):
+        visuals = {0: {"blocked": {
+            "palette.blue.font": [("blue", 0.125), ("cyan", 0.125)],
+        }, "working": {"palette.blue.font": [("white", None)]}}}
+        colors = {0: {"blocked": {"bg": [("black", 0.125), ("red", 0.125)]}}}
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked"), Step(0.125, "blocked"),
+             Step(0.1875, "blocked", input=True), Step(0.25, "blocked"),
+             Step(0.3125, "working"), Step(0.5, "working"),
+             Step(0.5625, "working")],
+            colors, visuals=visuals, supports=("palette",),
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#000000"), (0, "palette.4", "#0000ff"),
+            (0.125, "bg", "#ff0000"), (0.125, "palette.4", "#00ffff"),
+            (0.1875, "bg", "#000000"), (0.1875, "palette.4", "#0000ff"),
+            (0.5625, "bg", None), (0.5625, "palette.4", "#ffffff"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-f6k2vg
+    # {#ut-r7p6zc}
+    def test_palette_reload_keeps_the_new_animation_in_phase(self):
+        colors = {"blocked": {"bg": [("black", 0.125), ("red", 0.125)]}}
+        visuals = {
+            0: {"blocked": {"palette.blue.font": [("blue", 0.125),
+                                                   ("cyan", 0.125)]}},
+            1: {"blocked": {"palette.blue.font": [("purple", 0.125),
+                                                   ("blue", 0.125)]}},
+        }
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked"), Step(0.125, "blocked"),
+             Step(0.1875, "blocked", revision=1),
+             Step(0.25, "blocked", revision=1),
+             Step(0.3125, "blocked", revision=1)],
+            {0: colors, 1: colors}, visuals=visuals, supports=("palette",),
+        )
+        self.assertEqual(writes, [
+            (0, "bg", "#000000"), (0, "palette.4", "#0000ff"),
+            (0.125, "bg", "#ff0000"), (0.125, "palette.4", "#00ffff"),
+            (0.1875, "bg", "#000000"), (0.1875, "palette.4", "#800080"),
+            (0.3125, "bg", "#ff0000"), (0.3125, "palette.4", "#0000ff"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-y3z7mc
+    # @proves s-q5r8ny
+    # {#ut-b4q8kt}
+    def test_palette_restores_only_owned_slots_on_clear_and_restart(self):
+        visuals = {
+            0: {"completed": {
+                "palette.black.font": [("default", None)],
+                "palette.red.font": [("red", None)],
+                "palette.green.bg": [("green", None)],
+            }},
+            1: {"completed": {"palette.green.bg": [("green", None)]}},
+        }
+        writes, _, errors = self.timeline(
+            [Step(0), Step(0.1, revision=1)], {0: {}, 1: {}},
+            visuals=visuals, supports=("palette",), restart_at=0.1,
+        )
+        self.assertEqual(writes, [
+            (0, "palette.1", "#ff0000"), (0, "palette.2", "#008000"),
+            (0.1, "palette.1", None), (0.1, "palette.2", None),
+            ("closed", 9), ("closed", 10),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-j7p2kw
     # {#ut-v7c4kl}
-    def test_unavailable_effects_are_reported_once_per_consecutive_selection(self):
+    def test_unavailable_wallpaper_and_shader_are_silently_skipped(self):
         visuals = {0: {"blocked": {
             "cursor.shape": "bar", "wallpaper": "/first.png", "shader": "grain",
         }}}
@@ -436,12 +632,10 @@ class TerminalPaintTests(unittest.TestCase):
             (0, "cursor.shape", "bar"), (0.2, "cursor.shape", None),
             (0.3, "cursor.shape", "bar"),
         ])
-        self.assertEqual(len(errors), 4)
-        self.assertEqual(sum("wallpaper" in message for message in errors), 2)
-        self.assertEqual(sum("shader" in message for message in errors), 2)
+        self.assertEqual(errors, [])
 
     # @proves s-w7a9kx
-    # @proves s-t4s9mq
+    # @proves s-c7y2ph
     # {#ut-p9z3mh}
     def test_cursor_shape_capability_restores_its_default_without_stopping_effects(self):
         visuals = {0: {

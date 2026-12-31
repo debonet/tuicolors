@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with midnight and scarlet backgrounds and lemon text.
   lighter:
+    palette:
+      black: {bg: '#a31844', font: '#dbd1d4'}
+      red: {bg: '#b30d32', font: '#f5c9c3'}
+      green: {bg: '#912a3c', font: '#9be3aa'}
+      yellow: {bg: '#b3282b', font: '#f8d662'}
+      blue: {bg: '#87195e', font: '#b5d6fc'}
+      purple: {bg: '#a3065a', font: '#e5caf8'}
+      cyan: {bg: '#87285e', font: '#86dffa'}
+      white: {bg: '#a31844', font: '#f6f4f4'}
     colors:
       bg: '#b8003a'
       font: '#ffd270'
@@ -10,6 +19,15 @@ theme:
         bg: '#ffd270'
         font: '#b8003a'
   darker:
+    palette:
+      black: {bg: '#3a245c', font: '#a49ead'}
+      red: {bg: '#4e1746', font: '#e78274'}
+      green: {bg: '#2c3551', font: '#80db93'}
+      yellow: {bg: '#543341', font: '#f8d662'}
+      blue: {bg: '#222473', font: '#62a8f8'}
+      purple: {bg: '#3a1068', font: '#b96fec'}
+      cyan: {bg: '#223373', font: '#62d5f8'}
+      white: {bg: '#3a245c', font: '#f5f4f6'}
     colors:
       bg: '#2c0f57'
       font: '#ffd270'

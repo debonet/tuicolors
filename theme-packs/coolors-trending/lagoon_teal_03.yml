@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with lagoon and teal backgrounds and peach or midnight text.
   lighter:
+    palette:
+      black: {bg: '#31b4b8', font: '#101414'}
+      red: {bg: '#5aaaad', font: '#700905'}
+      green: {bg: '#28c0a8', font: '#103e0b'}
+      yellow: {bg: '#43baa6', font: '#403408'}
+      blue: {bg: '#21b0c8', font: '#04346b'}
+      purple: {bg: '#46a9c7', font: '#591369'}
+      cyan: {bg: '#21c2c8', font: '#033c3e'}
+      white: {bg: '#31b4b8', font: '#2c3838'}
     colors:
       bg: '#00afb5'
       font: '#003559'
@@ -10,6 +19,15 @@ theme:
         bg: '#a30000'
         font: '#efd28d'
   darker:
+    palette:
+      black: {bg: '#16486a', font: '#a8b3ba'}
+      red: {bg: '#343758', font: '#fa9691'}
+      green: {bg: '#0c615e', font: '#7fe774'}
+      yellow: {bg: '#315a5b', font: '#eed26d'}
+      blue: {bg: '#02457e', font: '#7bb5f9'}
+      purple: {bg: '#273b84', font: '#dd98ed'}
+      cyan: {bg: '#02658a', font: '#62f3f8'}
+      white: {bg: '#184f74', font: '#f4f5f6'}
     colors:
       bg: '#004777'
       font: '#efd28d'

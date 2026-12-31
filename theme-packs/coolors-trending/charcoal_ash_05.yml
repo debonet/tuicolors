@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with charcoal and ash backgrounds and linen or cream text.
   lighter:
+    palette:
+      black: {bg: '#676969', font: '#ededed'}
+      red: {bg: '#7b6055', font: '#fbeae3'}
+      green: {bg: '#527350', font: '#d2f7ce'}
+      yellow: {bg: '#726c50', font: '#f6edcc'}
+      blue: {bg: '#54617c', font: '#e7edfb'}
+      purple: {bg: '#73567c', font: '#f8e9fb'}
+      cyan: {bg: '#4e7173', font: '#cdf5f6'}
+      white: {bg: '#676969', font: '#f5f5f5'}
     colors:
       bg: '#6a6c6c'
       font: '#f6eeda'
@@ -10,6 +19,15 @@ theme:
         bg: '#ecdcb5'
         font: '#3b332f'
   darker:
+    palette:
+      black: {bg: '#403b38', font: '#a7a5a5'}
+      red: {bg: '#593629', font: '#ea9471'}
+      green: {bg: '#36532a', font: '#7fe774'}
+      yellow: {bg: '#594b2a', font: '#e7ce74'}
+      blue: {bg: '#2e3349', font: '#7b9be8'}
+      purple: {bg: '#4b294a', font: '#d37ae8'}
+      cyan: {bg: '#335150', font: '#74e2e7'}
+      white: {bg: '#46403d', font: '#f5f5f5'}
     colors:
       bg: '#3b332f'
       font: '#ecdcb5'

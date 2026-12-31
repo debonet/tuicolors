@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and caramel backgrounds and sandstone or pearl text.
   lighter:
+    palette:
+      black: {bg: '#906235', font: '#f7f6f5'}
+      red: {bg: '#9c5a29', font: '#fbf4f2'}
+      green: {bg: '#7a7123', font: '#e8fbe6'}
+      yellow: {bg: '#996520', font: '#fcf5e5'}
+      blue: {bg: '#7b5b4a', font: '#f2f6fd'}
+      purple: {bg: '#994f4a', font: '#fbf4fd'}
+      cyan: {bg: '#797249', font: '#e6fafb'}
+      white: {bg: '#906235', font: '#f6f6f5'}
     colors:
       bg: '#9f6327'
       font: '#ffffff'
@@ -10,6 +19,15 @@ theme:
         bg: '#34220a'
         font: '#c3a698'
   darker:
+    palette:
+      black: {bg: '#433420', font: '#ada79e'}
+      red: {bg: '#4f2b14', font: '#d99582'}
+      green: {bg: '#31470f', font: '#7fe774'}
+      yellow: {bg: '#563d0d', font: '#ecc86f'}
+      blue: {bg: '#2e2c35', font: '#7496e7'}
+      purple: {bg: '#4c2135', font: '#d174e7'}
+      cyan: {bg: '#2e4535', font: '#74e2e7'}
+      white: {bg: '#433420', font: '#f6f5f4'}
     colors:
       bg: '#34220a'
       font: '#c3a698'

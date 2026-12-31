@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with plum and rose backgrounds and sky or ice text.
   lighter:
+    palette:
+      black: {bg: '#a0298f', font: '#e6e1e5'}
+      red: {bg: '#b5147f', font: '#fddae1'}
+      green: {bg: '#8e3f7a', font: '#b5f1ae'}
+      yellow: {bg: '#ac3876', font: '#eee49e'}
+      blue: {bg: '#8720a4', font: '#dae2fc'}
+      purple: {bg: '#a714a4', font: '#f2dafc'}
+      cyan: {bg: '#873ca4', font: '#abedf8'}
+      white: {bg: '#a0298f', font: '#f6f4f5'}
     colors:
       bg: '#b5179e'
       font: '#c0ecfa'
@@ -10,6 +19,15 @@ theme:
         bg: '#4cc9f0'
         font: '#3a0ca3'
   darker:
+    palette:
+      black: {bg: '#3f1f89', font: '#a29daf'}
+      red: {bg: '#580b7c', font: '#f67792'}
+      green: {bg: '#36377d', font: '#7fe774'}
+      yellow: {bg: '#58327d', font: '#e7d874'}
+      blue: {bg: '#2d17a2', font: '#819cf3'}
+      purple: {bg: '#470b99', font: '#d27df6'}
+      cyan: {bg: '#2e34a7', font: '#69def2'}
+      white: {bg: '#442193', font: '#f4f4f6'}
     colors:
       bg: '#3a0ca3'
       font: '#4cc9f0'

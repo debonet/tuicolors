@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with midnight and moss backgrounds and sky or ice text.
   lighter:
+    palette:
+      black: {bg: '#59594e', font: '#cfcfce'}
+      red: {bg: '#744341', font: '#fcbfcb'}
+      green: {bg: '#426135', font: '#7fe774'}
+      yellow: {bg: '#5e5938', font: '#e1cf88'}
+      blue: {bg: '#495563', font: '#c0d0f3'}
+      purple: {bg: '#74435e', font: '#fcbbee'}
+      cyan: {bg: '#425e56', font: '#8ddce4'}
+      white: {bg: '#5c5c50', font: '#f5f5f5'}
     colors:
       bg: '#595a4a'
       font: '#add7de'
@@ -10,6 +19,15 @@ theme:
         bg: '#8ac6d0'
         font: '#142341'
   darker:
+    palette:
+      black: {bg: '#28344c', font: '#a0a4ab'}
+      red: {bg: '#421b3b', font: '#f8627f'}
+      green: {bg: '#1a4737', font: '#7fe774'}
+      yellow: {bg: '#3a3e3a', font: '#deca7c'}
+      blue: {bg: '#172e5c', font: '#7699e5'}
+      purple: {bg: '#421b58', font: '#f862d7'}
+      cyan: {bg: '#19425b', font: '#7bd6e0'}
+      white: {bg: '#28344c', font: '#f4f5f5'}
     colors:
       bg: '#142341'
       font: '#8ac6d0'

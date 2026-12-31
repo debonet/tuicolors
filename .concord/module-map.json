@@ -59,8 +59,7 @@
         "package.json",
         "theme-packs/visual-styles/cursor_box.yml",
         "theme-packs/visual-styles/style_focus.yml",
-        "theme-packs/visual-styles/title_app_status.yml",
-        "theme-packs/visual-styles/wallpaper_blocked.yml"
+        "theme-packs/visual-styles/title_app_status.yml"
       ],
       "dependencies": [
         "module-1e293bb0f15d4053",

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with onyx and caramel backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#7a6a48', font: '#f4f4f3'}
+      red: {bg: '#87673b', font: '#faf2ee'}
+      green: {bg: '#637633', font: '#e3fae0'}
+      yellow: {bg: '#836d38', font: '#f8f4e5'}
+      blue: {bg: '#686359', font: '#f1f4fb'}
+      purple: {bg: '#85575c', font: '#faf1fd'}
+      cyan: {bg: '#686d59', font: '#edf5fb'}
+      white: {bg: '#7a6a48', font: '#f5f5f4'}
     colors:
       bg: '#826d40'
       font: '#faf9f7'
@@ -10,6 +19,15 @@ theme:
         bg: '#faf9f7'
         font: '#826d40'
   darker:
+    palette:
+      black: {bg: '#2a2a2a', font: '#a5a5a6'}
+      red: {bg: '#38271c', font: '#d8a583'}
+      green: {bg: '#1a3d17', font: '#7fe774'}
+      yellow: {bg: '#39321b', font: '#dcc77e'}
+      blue: {bg: '#19233b', font: '#7c9bdf'}
+      purple: {bg: '#35173d', font: '#d174e7'}
+      cyan: {bg: '#192d3b', font: '#7cb9df'}
+      white: {bg: '#2a2a2a', font: '#f5f5f5'}
     colors:
       bg: '#141415'
       font: '#faf9f7'

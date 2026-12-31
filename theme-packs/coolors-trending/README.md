@@ -3,7 +3,10 @@
 This pack contains 192 terminal themes derived from public Coolors Trending
 palettes. Each YAML file links to its source palette. [Coolors Trending](https://coolors.co/palettes/trending)
 
-Each theme has lighter and darker variants with terminal and cursor colors.
+Each theme has lighter and darker variants with terminal colors, cursor
+colors, and eight paired ANSI palette entries. ANSI accents take cues from
+the original palette while keeping the live slot legible. Each slot's `font`
+color has at least 4.5:1 contrast against the variant's terminal background.
 The pack uses original swatches where possible, with occasional shade
 adjustments to keep the backgrounds distinct and reach at least 4.5:1
 foreground contrast. Cursor fill swatches contrast with their terminal

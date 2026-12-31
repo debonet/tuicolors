@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with mulberry and ash backgrounds and cream or onyx text.
   lighter:
+    palette:
+      black: {bg: '#9a8d98', font: '#121212'}
+      red: {bg: '#a6868c', font: '#2c120b'}
+      green: {bg: '#8e9b8a', font: '#081e05'}
+      yellow: {bg: '#a99688', font: '#1e1804'}
+      blue: {bg: '#8c87a6', font: '#0a1838'}
+      purple: {bg: '#a581a3', font: '#2c0b2d'}
+      cyan: {bg: '#8c99a6', font: '#051d1e'}
+      white: {bg: '#9a8d98', font: '#1a191a'}
     colors:
       bg: '#8e7c8b'
       font: '#191817'
@@ -10,6 +19,15 @@ theme:
         bg: '#4c2348'
         font: '#fdf5e6'
   darker:
+    palette:
+      black: {bg: '#4f304c', font: '#aaa2a9'}
+      red: {bg: '#602a3e', font: '#dd937d'}
+      green: {bg: '#42473c', font: '#7fe774'}
+      yellow: {bg: '#67413a', font: '#eed26d'}
+      blue: {bg: '#3a295a', font: '#7798e7'}
+      purple: {bg: '#582156', font: '#da7dde'}
+      cyan: {bg: '#3f4662', font: '#74e2e7'}
+      white: {bg: '#533350', font: '#f5f4f5'}
     colors:
       bg: '#4c2348'
       font: '#fdf5e6'

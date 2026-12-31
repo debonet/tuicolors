@@ -6,6 +6,11 @@ Statement ids: complete
 
 * {#s-q3kd7n <m-m7nj2b} The Ghostty adapter implements terminal access and foreground and background color control for Ghostty on macOS.
 
+## ANSI palette
+
+* {#s-d9x2kb <m-p7k2za,arch} `set_palette_color(fd, index, color)` sends OSC 4 to set the pane's shared foreground and background color at the specified base ANSI index.
+* {#s-a8m4fw <m-p7k2za,arch} `set_palette_color(fd, index, None)` sends OSC 104 for only the specified base ANSI index to restore its default.
+
 ## Cursor
 
 * {#s-e7yn9b <m-h6m4vs,arch} `set_cursor_shape(fd, shape)` sends DECSCUSR to the pane, using codes 2, 6, and 4 for steady block, bar, and underline, and codes 1, 5, and 3 for their blinking forms.

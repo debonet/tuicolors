@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with caramel and rose backgrounds and pearl or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#c18c9c', font: '#131112'}
+      red: {bg: '#cd8190', font: '#541313'}
+      green: {bg: '#b49c8f', font: '#0d3109'}
+      yellow: {bg: '#cc8f90', font: '#3a270e'}
+      blue: {bg: '#b288ab', font: '#10275c'}
+      purple: {bg: '#c980ab', font: '#480f54'}
+      cyan: {bg: '#b29aab', font: '#093031'}
+      white: {bg: '#c18c9c', font: '#2d292a'}
     colors:
       bg: '#c37d92'
       font: '#2d2724'
@@ -10,6 +19,15 @@ theme:
         bg: '#2d2724'
         font: '#c37d92'
   darker:
+    palette:
+      black: {bg: '#7b6165', font: '#edecec'}
+      red: {bg: '#8b5154', font: '#fae9e8'}
+      green: {bg: '#656e4d', font: '#cef6ca'}
+      yellow: {bg: '#886253', font: '#f6eada'}
+      blue: {bg: '#675a78', font: '#e6ecfb'}
+      purple: {bg: '#864f78', font: '#f7e6fb'}
+      cyan: {bg: '#616c71', font: '#c9f4f6'}
+      white: {bg: '#7b6165', font: '#f5f5f5'}
     colors:
       bg: '#846267'
       font: '#f6ece8'

@@ -2,6 +2,15 @@
 theme:
   description: Soft and earthy, with moss and sandstone backgrounds and cream or onyx text.
   lighter:
+    palette:
+      black: {bg: '#ae927d', font: '#121211'}
+      red: {bg: '#b88e73', font: '#3b1d12'}
+      green: {bg: '#ac9e72', font: '#18290b'}
+      yellow: {bg: '#ba9b70', font: '#2b2509'}
+      blue: {bg: '#9f8d8c', font: '#0e2251'}
+      purple: {bg: '#b6858c', font: '#3f0d4a'}
+      cyan: {bg: '#9f9f8c', font: '#07282a'}
+      white: {bg: '#ae927d', font: '#262524'}
     colors:
       bg: '#a98467'
       font: '#242320'
@@ -10,6 +19,15 @@ theme:
         bg: '#242320'
         font: '#a98467'
   darker:
+    palette:
+      black: {bg: '#685950', font: '#d5d4d3'}
+      red: {bg: '#785443', font: '#edcec1'}
+      green: {bg: '#5c5e3b', font: '#b1e28b'}
+      yellow: {bg: '#6b5938', font: '#e5d583'}
+      blue: {bg: '#565365', font: '#c6d4f5'}
+      purple: {bg: '#754765', font: '#edc9f6'}
+      cyan: {bg: '#4d605a', font: '#7ee4e9'}
+      white: {bg: '#695a51', font: '#f5f5f5'}
     colors:
       bg: '#6c584c'
       font: '#f0ead2'

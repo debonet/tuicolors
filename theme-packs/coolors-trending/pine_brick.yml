@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with pine and brick backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#8c622f', font: '#f2f1f0'}
+      red: {bg: '#9c581e', font: '#fcf0ec'}
+      green: {bg: '#786f21', font: '#e0f7e1'}
+      yellow: {bg: '#896914', font: '#f5f96f'}
+      blue: {bg: '#765a44', font: '#edf1fc'}
+      purple: {bg: '#954f44', font: '#f9edfc'}
+      cyan: {bg: '#727042', font: '#d7f7f8'}
+      white: {bg: '#8c622f', font: '#f6f5f4'}
     colors:
       bg: '#99621e'
       font: '#f3ffb6'
@@ -10,6 +19,15 @@ theme:
         bg: '#f3ffb6'
         font: '#99621e'
   darker:
+    palette:
+      black: {bg: '#365339', font: '#b8beb9'}
+      red: {bg: '#4d4e2b', font: '#ecae98'}
+      green: {bg: '#275f2b', font: '#7fdc80'}
+      yellow: {bg: '#527125', font: '#f4f862'}
+      blue: {bg: '#285151', font: '#a6bcf0'}
+      purple: {bg: '#474551', font: '#e2a9f0'}
+      cyan: {bg: '#26654d', font: '#74e2e7'}
+      white: {bg: '#3a593d', font: '#f4f5f4'}
     colors:
       bg: '#2c5530'
       font: '#f3ffb6'

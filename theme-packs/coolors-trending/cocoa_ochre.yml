@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with cocoa and ochre backgrounds and gold or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#b79167', font: '#131211'}
+      red: {bg: '#c28d5b', font: '#3d1d0e'}
+      green: {bg: '#aa9f5a', font: '#0b2c08'}
+      yellow: {bg: '#c89a56', font: '#2f2402'}
+      blue: {bg: '#a88b76', font: '#0f2353'}
+      purple: {bg: '#bf8376', font: '#400d4b'}
+      cyan: {bg: '#a89e76', font: '#082a2b'}
+      white: {bg: '#b79167', font: '#272523'}
     colors:
       bg: '#b58249'
       font: '#2a2425'
@@ -10,6 +19,15 @@ theme:
         bg: '#2a2425'
         font: '#b58249'
   darker:
+    palette:
+      black: {bg: '#5a5052', font: '#c8c6c6'}
+      red: {bg: '#6a4a42', font: '#eabca5'}
+      green: {bg: '#495f3e', font: '#7fe774'}
+      yellow: {bg: '#6f5a3a', font: '#f7d364'}
+      blue: {bg: '#4c4c69', font: '#b4c6f2'}
+      purple: {bg: '#6b4169', font: '#e7b5f2'}
+      cyan: {bg: '#475e62', font: '#74e2e7'}
+      white: {bg: '#5f5456', font: '#f5f5f5'}
     colors:
       bg: '#5e4f52'
       font: '#fcbc40'

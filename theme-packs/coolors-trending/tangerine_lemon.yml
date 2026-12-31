@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with tangerine and lemon backgrounds and cocoa or moss text.
   lighter:
+    palette:
+      black: {bg: '#ede391', font: '#141410'}
+      red: {bg: '#fde181', font: '#934c06'}
+      green: {bg: '#eaf4ac', font: '#207d16'}
+      yellow: {bg: '#fdf08c', font: '#7b6c05'}
+      blue: {bg: '#dddba1', font: '#173782'}
+      purple: {bg: '#f4d3a1', font: '#6e1782'}
+      cyan: {bg: '#e8f4c0', font: '#16787c'}
+      white: {bg: '#ede391', font: '#5e5c4a'}
     colors:
       bg: '#fff185'
       font: '#736204'
@@ -10,6 +19,15 @@ theme:
         bg: '#736204'
         font: '#fff185'
   darker:
+    palette:
+      black: {bg: '#edd238', font: '#141310'}
+      red: {bg: '#fdd53e', font: '#934c06'}
+      green: {bg: '#e3e244', font: '#1c7014'}
+      yellow: {bg: '#fdde28', font: '#6e6104'}
+      blue: {bg: '#ddcb49', font: '#173782'}
+      purple: {bg: '#f4c249', font: '#6e1782'}
+      cyan: {bg: '#e1e15d', font: '#146b6e'}
+      white: {bg: '#edd238', font: '#5e5b4a'}
     colors:
       bg: '#ffda0a'
       font: '#595940'

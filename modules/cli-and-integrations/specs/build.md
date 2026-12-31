@@ -30,14 +30,14 @@ Statement ids: complete
 * {#s-k2b6dx <m-h2r9kv} The checkout installer places both `tuicolors` manual pages in their section directories under `~/.local/share/man`.
 * {#s-u4qh8p <arch,m-r4h8zk} The checkout installer registers the Coolors Trending Theme Pack alongside the Default Theme Pack.
 * {#s-v3rf9k <arch,m-r4h8zk} The npm launcher setup registers the Coolors Trending Theme Pack alongside the Default Theme Pack.
-* {#s-e7tp5v <arch,m-r4h8zk} Automatic installation of the Coolors Trending Theme Pack preserves already installed themes.
-* {#s-h4m8j2 <m-v7q9jm} The checkout installer registers the bundled Visual Styles Theme Pack with its wallpaper images.
-* {#s-r9d4n7 <m-v7q9jm} The npm distribution includes the Visual Styles Theme Pack and its wallpaper images for registration by the launcher.
-* {#s-w2p6g3 <m-v7q9jm} The Homebrew formula installs the Visual Styles Theme Pack and its wallpaper images as bundled package data.
+* {#s-pr7x2g <m-v7q9jm,m-p7k2za} The checkout installer registers the bundled Visual Styles Theme Pack.
+* {#s-x9m3p2 <m-v7q9jm,m-p7k2za} The npm distribution includes the Visual Styles Theme Pack for registration by the launcher.
+* {#s-a9z6t4 <m-v7q9jm,m-p7k2za} The Homebrew formula installs the Visual Styles Theme Pack as bundled package data.
 
 ## Visual Styles Theme Pack
 
 * {#s-f5v8c2 <m-v7q9jm} The Visual Styles Theme Pack supplies separately selectable cursor-style themes, including a hollow block.
 * {#s-n4q8m2 <m-v7q9jm} The Visual Styles Theme Pack supplies separately selectable title themes, including one that uses the current app and one that uses the current directory.
-* {#s-e3d7w6 <m-v7q9jm} The Visual Styles Theme Pack supplies wallpaper themes with distinct text images for blocked and error states.
 * {#s-c6p9r2 <m-v7q9jm} The Visual Styles Theme Pack supplies composed themes that include a palette, a title theme, and a cursor-style theme.
+* {#s-u8m4y9 <m-p7k2za} Bundled theme packs exclude themes that specify wallpaper or shader effects directly or through their constituents.
+* {#s-b2n9z7 <m-p7k2za} Bundled theme packs exclude wallpaper images and shader files.

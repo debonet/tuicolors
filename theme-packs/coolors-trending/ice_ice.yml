@@ -2,6 +2,15 @@
 theme:
   description: Calm and cool, with two shades of ice and cocoa or denim text.
   lighter:
+    palette:
+      black: {bg: '#c4d0ec', font: '#101114'}
+      red: {bg: '#d4c6dc', font: '#822117'}
+      green: {bg: '#bce0dd', font: '#1c6e14'}
+      yellow: {bg: '#d4dcdc', font: '#6c6013'}
+      blue: {bg: '#b4cafc', font: '#063093'}
+      purple: {bg: '#cfc3f8', font: '#6e1782'}
+      cyan: {bg: '#b8d5f8', font: '#155b84'}
+      white: {bg: '#c4d0ec', font: '#4b515d'}
     colors:
       bg: '#ccdbfd'
       font: '#4d5873'
@@ -10,6 +19,15 @@ theme:
         bg: '#4d5873'
         font: '#ccdbfd'
   darker:
+    palette:
+      black: {bg: '#acc0ed', font: '#101114'}
+      red: {bg: '#bdb5dd', font: '#822117'}
+      green: {bg: '#a3cfdd', font: '#185e11'}
+      yellow: {bg: '#bdcbdd', font: '#5c5210'}
+      blue: {bg: '#9cb9fd', font: '#063093'}
+      purple: {bg: '#b7b3f9', font: '#6e1782'}
+      cyan: {bg: '#a1c6fa', font: '#14567d'}
+      white: {bg: '#aec2ee', font: '#4a505e'}
     colors:
       bg: '#abc4ff'
       font: '#47494b'

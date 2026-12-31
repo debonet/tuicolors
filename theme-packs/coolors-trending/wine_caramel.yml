@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with wine and caramel backgrounds and blush or onyx text.
   lighter:
+    palette:
+      black: {bg: '#a5806e', font: '#060505'}
+      red: {bg: '#b07963', font: '#0b0403'}
+      green: {bg: '#998f61', font: '#020601'}
+      yellow: {bg: '#b28362', font: '#080502'}
+      blue: {bg: '#977b7d', font: '#02060d'}
+      purple: {bg: '#ad737d', font: '#0c030e'}
+      cyan: {bg: '#978d7d', font: '#010606'}
+      white: {bg: '#a5806e', font: '#050505'}
     colors:
       bg: '#9d6b53'
       font: '#000000'
@@ -10,6 +19,15 @@ theme:
         bg: '#000000'
         font: '#9d6b53'
   darker:
+    palette:
+      black: {bg: '#6f4d3f', font: '#ccc8c7'}
+      red: {bg: '#7e4531', font: '#ecbeb2'}
+      green: {bg: '#5a5c2c', font: '#7fe774'}
+      yellow: {bg: '#754a2b', font: '#e8c38a'}
+      blue: {bg: '#5e4855', font: '#b7c8f3'}
+      purple: {bg: '#7d3d55', font: '#e8b8f3'}
+      cyan: {bg: '#585b50', font: '#74e2e7'}
+      white: {bg: '#724f41', font: '#f5f5f4'}
     colors:
       bg: '#774936'
       font: '#edc4b3'

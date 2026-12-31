@@ -82,13 +82,25 @@ def open_current_terminal():
     return fd
 
 
-def _set_color(fd, code, color, *, suffix=b""):
-    sequence = f"\033]{code};{color}\033\\" if color else f"\033]{code + 100}\033\\"
+def _set_color(fd, code, color, *, index=None, suffix=b""):
+    selector = f";{index}" if index is not None else ""
+    if color:
+        sequence = f"\033]{code}{selector};{color}\033\\"
+    else:
+        sequence = f"\033]{code + 100}{selector}\033\\"
     os.write(fd, sequence.encode("ascii") + suffix)
 
 
 def set_background(fd, color):
     _set_color(fd, 11, color)
+
+
+# @implements s-d9x2kb
+# @implements s-a8m4fw
+# @tested-by #ut-j4f8qs
+# #im-b4812e7c
+def set_palette_color(fd, index, color):
+    _set_color(fd, 4, color, index=index)
 
 
 # @implements s-e7yn9b

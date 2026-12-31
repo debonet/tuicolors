@@ -2,6 +2,15 @@
 theme:
   description: Quiet and understated, with charcoal and ash backgrounds and pearl or onyx text.
   lighter:
+    palette:
+      black: {bg: '#9b8f8a', font: '#121212'}
+      red: {bg: '#a7877e', font: '#30120c'}
+      green: {bg: '#909d7c', font: '#082006'}
+      yellow: {bg: '#a8957d', font: '#201a07'}
+      blue: {bg: '#8d8998', font: '#0b193c'}
+      purple: {bg: '#a48198', font: '#2e0a37'}
+      cyan: {bg: '#8d9c98', font: '#061e1f'}
+      white: {bg: '#9b8f8a', font: '#1b1b1b'}
     colors:
       bg: '#907f78'
       font: '#191918'
@@ -10,6 +19,15 @@ theme:
         bg: '#362c2a'
         font: '#faf7f2'
   darker:
+    palette:
+      black: {bg: '#413a38', font: '#a7a5a4'}
+      red: {bg: '#522f29', font: '#de8b7c'}
+      green: {bg: '#334e26', font: '#7fe774'}
+      yellow: {bg: '#534328', font: '#e1c67a'}
+      blue: {bg: '#2c2f47', font: '#7496e7'}
+      purple: {bg: '#482546', font: '#d174e7'}
+      cyan: {bg: '#2f4c4c', font: '#74e2e7'}
+      white: {bg: '#423b39', font: '#f5f5f5'}
     colors:
       bg: '#362c2a'
       font: '#faf7f2'

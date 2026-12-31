@@ -4,6 +4,8 @@ import yaml
 
 
 PACK = Path(__file__).resolve().parents[2]
+FALLBACK_BACKGROUNDS = {"black": "#000000", "0.64 * gray": "#525252"}
+ANSI_ROLES = {"black", "red", "green", "yellow", "blue", "purple", "cyan", "white"}
 
 
 # @proves s-j4mt7k
@@ -39,19 +41,39 @@ def luminance(color):
     )
 
 
+def contrast(first_color, second_color):
+    low, high = sorted((luminance(first_color), luminance(second_color)))
+    return (high + 0.05) / (low + 0.05)
+
+
 # @proves s-k3t6d9
 # {#ut-h5q2g8}
 def test_stock_cursor_colors_stand_out_from_their_paired_palette():
-    fallback = {"black": "#000000", "0.64 * gray": "#525252"}
     for path in sorted(PACK.glob("*.yml")):
         theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
         for variant in ("lighter", "darker"):
             terminal_bg = theme[variant]["colors"]["bg"]
+            terminal_bg = FALLBACK_BACKGROUNDS.get(terminal_bg, terminal_bg)
             cursor = theme[variant]["cursor"]["colors"]
             assert set(cursor) == {"bg", "font"}, (path.name, variant)
-            fill = luminance(cursor["bg"])
-            terminal = luminance(fallback.get(terminal_bg, terminal_bg))
-            low, high = sorted((terminal, fill))
-            assert (high + 0.05) / (low + 0.05) >= 3, (path.name, variant)
-            low, high = sorted((fill, luminance(cursor["font"])))
-            assert (high + 0.05) / (low + 0.05) >= 4.5, (path.name, variant)
+            assert contrast(terminal_bg, cursor["bg"]) >= 3, (path.name, variant)
+            assert contrast(cursor["bg"], cursor["font"]) >= 4.5, (path.name, variant)
+
+
+# @proves s-ak72db
+# @proves s-h4d9cv
+# {#ut-a7m5n2}
+def test_stock_variants_have_legible_paired_ansi_palettes():
+    for path in sorted(PACK.glob("*.yml")):
+        theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
+        for variant in ("lighter", "darker"):
+            terminal_bg = theme[variant]["colors"]["bg"]
+            terminal_bg = FALLBACK_BACKGROUNDS.get(terminal_bg, terminal_bg)
+            palette = theme[variant]["palette"]
+            assert set(palette) == ANSI_ROLES, (path.name, variant)
+            assert len({pair["font"] for pair in palette.values()}) == len(ANSI_ROLES)
+            for role, pair in palette.items():
+                context = path.name, variant, role
+                assert set(pair) == {"bg", "font"}, context
+                assert contrast(terminal_bg, pair["font"]) >= 4.5, context
+                assert contrast(pair["bg"], pair["font"]) >= 4.5, context

@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with denim and lilac backgrounds and blush or pearl text.
   lighter:
+    palette:
+      black: {bg: '#8e5e88', font: '#fcfbfc'}
+      red: {bg: '#a34b72', font: '#fefbfb'}
+      green: {bg: '#7e7274', font: '#f7fef7'}
+      yellow: {bg: '#a46071', font: '#fefbf8'}
+      blue: {bg: '#7f5f96', font: '#fafcfe'}
+      purple: {bg: '#9c5096', font: '#fefbfe'}
+      cyan: {bg: '#7f6896', font: '#f9fcfd'}
+      white: {bg: '#8e5e88', font: '#fcfbfc'}
     colors:
       bg: '#9f5e96'
       font: '#fffcfb'
@@ -10,6 +19,15 @@ theme:
         bg: '#fffcfb'
         font: '#9f5e96'
   darker:
+    palette:
+      black: {bg: '#415b66', font: '#cacdce'}
+      red: {bg: '#594a53', font: '#f6c0be'}
+      green: {bg: '#2f634b', font: '#7fe774'}
+      yellow: {bg: '#54584c', font: '#f4c48e'}
+      blue: {bg: '#335b73', font: '#b4d0ea'}
+      purple: {bg: '#524f77', font: '#ebbfec'}
+      cyan: {bg: '#305d6b', font: '#9cd6e3'}
+      white: {bg: '#435e69', font: '#f4f5f5'}
     colors:
       bg: '#395c6b'
       font: '#f7c4b2'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with lilac and scarlet backgrounds and linen or onyx text.
   lighter:
+    palette:
+      black: {bg: '#ed3182', font: '#141012'}
+      red: {bg: '#fd2971', font: '#350d03'}
+      green: {bg: '#e14a7b', font: '#081f06'}
+      yellow: {bg: '#fd3e70', font: '#201a01'}
+      blue: {bg: '#de47a2', font: '#031841'}
+      purple: {bg: '#ef2c97', font: '#2b0643'}
+      cyan: {bg: '#dc499d', font: '#021d2c'}
+      white: {bg: '#ed3584', font: '#1f181b'}
     colors:
       bg: '#ff006e'
       font: '#191301'
@@ -10,6 +19,15 @@ theme:
         bg: '#191301'
         font: '#ff006e'
   darker:
+    palette:
+      black: {bg: '#7941c8', font: '#e7e6ea'}
+      red: {bg: '#9235ac', font: '#fde1da'}
+      green: {bg: '#6a57b2', font: '#c2f3bc'}
+      yellow: {bg: '#8b4ea3', font: '#fae797'}
+      blue: {bg: '#613cde', font: '#dbe7fd'}
+      purple: {bg: '#7e2ddb', font: '#f1e1fc'}
+      cyan: {bg: '#614bde', font: '#cbecfd'}
+      white: {bg: '#7941c8', font: '#f5f4f6'}
     colors:
       bg: '#8338ec'
       font: '#ffe59d'

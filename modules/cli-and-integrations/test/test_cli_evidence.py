@@ -46,6 +46,7 @@ class CliEvidenceTests(unittest.TestCase):
             "XDG_CONFIG_HOME": str(self.home / "config"),
             "XDG_STATE_HOME": str(self.home / "state"),
             "CODEX_HOME": str(self.codex.parent),
+            "TERM_PROGRAM": "",
         })
         env.start()
         self.addCleanup(env.stop)
@@ -89,6 +90,25 @@ class CliEvidenceTests(unittest.TestCase):
         })
         self.assertEqual(theme_preview("titles", self.directory), {
             "lighter": {}, "darker": {},
+        })
+        (self.registry / "paired.yml").write_text(
+            "theme:\n"
+            "  darker:\n"
+            "    colors: $theme.darker.palette.black\n"
+            "    palette: {black: {bg: navy, font: null}}\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(theme_preview("paired", self.directory), {
+            "lighter": {}, "darker": {"bg": "#000080"},
+        })
+        (self.registry / "nested.yml").write_text(
+            "theme:\n"
+            "  lighter: {colors: {bg: [[red, lime], 2000, blue, stop]}}\n"
+            "  darker: {colors: {font: [[default, stop], 100, white]}}\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(theme_preview("nested", self.directory), {
+            "lighter": {"bg": "#ff0000"}, "darker": {},
         })
 
     # @proves s-r6v8hj
@@ -183,6 +203,37 @@ class CliEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown field"):
             inspection.describe(self.directory, ["app(codex).status(working).custom.name"], "zsh")
 
+    # @proves s-q5a4x8
+    # @proves s-k7b9x2
+    # {#ut-k2s8wd}
+    def test_describe_resolves_scoped_palette_pairs_and_fields(self):
+        (self.home / ".tuicolors").write_text(
+            "status(*):\n"
+            "  palette:\n"
+            "    red: {bg: black, font: gray}\n"
+            "    cyan: {font: yellow}\n",
+            encoding="utf-8",
+        )
+        self.config.write_text(
+            "app(codex):\n"
+            "  status(blocked):\n"
+            "    palette:\n"
+            "      red: {font: [0.8 * blue, 250, red, 720]}\n"
+            "      cyan: {font: null}\n",
+            encoding="utf-8",
+        )
+        field = "app(codex).status(blocked).palette"
+        frames = ["#0000cc", 250, "#ff0000", 720]
+        self.assertEqual(yaml.safe_load(inspection.describe(
+            self.directory, [field], "zsh",
+        )), {"red": {"bg": "#000000", "font": frames}, "cyan": {"font": None}})
+        self.assertEqual(yaml.safe_load(inspection.describe(
+            self.directory, [f"{field}.red.font"], "zsh",
+        )), frames)
+        self.assertEqual(yaml.safe_load(inspection.describe(
+            self.directory, ["app(codex).status(*).palette.red.font"], "zsh",
+        )), {"*": "#808080", "blocked": frames})
+
     # @proves s-v9pr6b
     # @proves s-b29ax6
     # @proves s-b7j2fm
@@ -195,6 +246,7 @@ class CliEvidenceTests(unittest.TestCase):
     # @proves s-k8q3zn
     # @proves s-j6w2pb
     # @proves s-c7m4rg
+    # @proves s-e6p9nv
     # {#ut-9j4cx8}
     def test_parser_exposes_public_help_and_resolves_supported_scopes(self):
         public = {
@@ -204,7 +256,9 @@ class CliEvidenceTests(unittest.TestCase):
             "statefile": ("in DIRECTORY",),
             "state": ("--app", "--session", "--clear"),
             "set": ("in DIRECTORY", "SETTING", "FIELD VALUE", "set colors",
-                    "state.app(APP).session(ID)"),
+                    "state.app(APP).session(ID)", "nested YAML patterns",
+                    "millisecond durations", "'stop'"),
+            "add": ("in DIRECTORY", "THEME-FIELD", "NAME"),
             "clear": ("in DIRECTORY", "FIELD", "state.app(APP).session(ID)"),
             "pick": ("in DIRECTORY", "PATTERN", "THEME-FIELD"),
             "theme": ("install", "list", "uninstall"),
@@ -652,6 +706,38 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertEqual(selected.for_app("codex").values["theme.description"].value, "alpha palette")
         self.assertEqual(selected.for_app("zsh").values["theme.description"].value, "beta palette")
 
+    # @proves s-ad9v4k
+    # @proves s-j7m2fq
+    # @proves s-y4q8vz
+    # @proves s-t9e6bh
+    # {#ut-w9p6ak}
+    def test_add_theme_appends_and_records_scoped_selections(self):
+        (self.home / ".git").mkdir()
+        self.install_palette("base")
+        self.install_palette("overlay")
+        with patch.object(cli.Path, "cwd", return_value=self.directory):
+            self.assertEqual(self.invoke("set", "theme", "base"), (0, "", ""))
+            self.assertEqual(self.invoke("add", "theme", "overlay"), (0, "", ""))
+            rows = yaml.safe_load(self.config.read_text())["dir(*)"]
+            self.assertEqual(rows, [{"include": "base"}, {"include": "overlay"}])
+            history = yaml.safe_load(self.history.read_text())
+            self.assertGreater(history["overlay"], history["base"])
+
+            before = self.config.read_bytes()
+            other = self.home / "other directory"
+            other.mkdir()
+            field = "dir(.).app(codex).theme"
+            target = ("in", "~/other directory")
+            self.assertEqual(self.invoke("set", field, "base", *target), (0, "", ""))
+            self.assertEqual(self.invoke("add", field, "overlay", *target), (0, "", ""))
+            scoped = yaml.safe_load((other / ".tuicolors").read_text())
+            self.assertEqual(scoped["dir(.)"], [{"app(codex)": rows}])
+            self.assertEqual(self.config.read_bytes(), before)
+            self.assertEqual(
+                self.invoke("add", "status(working).theme", "overlay")[0], 1
+            )
+            self.assertEqual(self.config.read_bytes(), before)
+
     # @proves s-tc0104
     # @proves s-tc0108
     # {#ut-r2cz9f}
@@ -794,6 +880,9 @@ class CliEvidenceTests(unittest.TestCase):
             "  - status(working): {cursor: {shape: bar}}\n"
             "  - status(working): {cursor: {colors: {bg: red}}}\n"
             "  - status(working): {cursor: {colors: {font: black}}}\n"
+            "  - status(working):\n"
+            "      palette: {red: {bg: black}, blue: {bg: navy}}\n"
+            "  - status(working): {palette: {red: {font: white}}}\n"
         )
         stacked = inspection.describe_stack(Config(self.directory))
         self.assertEqual(stacked["theme"]["name"], "shore")
@@ -805,20 +894,41 @@ class CliEvidenceTests(unittest.TestCase):
             {"status(working)": {"colors": {"font": "yellow"}, "cursor": "$theme.lighter"}},
             {"status(working)": {"cursor": {
                 "shape": "bar", "colors": {"bg": "red", "font": "black"},
+            }, "palette": {
+                "red": {"bg": "black", "font": "white"}, "blue": {"bg": "navy"},
             }}},
         ])
 
     # @proves s-tc0114
+    # @proves s-n7g3qk
+    # @proves s-u4w9fc
     # {#ut-z8pm3r}
     def test_described_color_frames_are_resolved_and_keep_frame_durations(self):
         self.config.write_text(
             "status(working): {colors: {bg: [0.8 * blue, 250, red, 720]}}\n"
+            "pattern: ['#ff0000', 300, '#00ff00', stop]\n"
+            "status(blocked):\n"
+            "  colors:\n"
+            "    bg: [$pattern, 3000000000, '#0000ff', stop]\n"
+            "    font: [[white, black], stop]\n"
+            "status(held):\n"
+            "  colors: {bg: [[default, stop], 400, white], font: default}\n"
         )
         config = Config(self.directory)
         colors = inspection.colors_for(
             config, config.for_app("codex"), "working", ("bg",), pattern=False
         )
         self.assertEqual(colors, {"bg": ["#0000cc", 250, "#ff0000", 720]})
+        self.assertEqual(yaml.safe_load(inspection.describe(
+            self.directory, ["app(codex).status(blocked).colors"], "codex",
+        )), {
+            "bg": [["#ff0000", 300, "#00ff00", "stop"],
+                   3000000000, "#0000ff", "stop"],
+            "font": [["#ffffff", 500, "#000000", 500], "stop"],
+        })
+        self.assertEqual(yaml.safe_load(inspection.describe(
+            self.directory, ["app(codex).status(held).colors"], "codex",
+        )), {"bg": [["default", "stop"], 400, "#ffffff", 500], "font": None})
 
     # @proves s-tc0105
     # @proves s-tc0106
@@ -885,6 +995,8 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertIn({"include": "default"}, yaml.safe_load(template.read_text()))
 
     # @proves s-yr5j82
+    # @proves s-j2n8v6
+    # @proves s-a9b3wn
     # {#ut-g4v8xj}
     def test_command_manual_specifies_invocations_defaults_and_examples(self):
         manual = (ROOT / "man/man1/tuicolors.1").read_text()
@@ -901,10 +1013,20 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertIn("The omitted value is\n.Cm true", manual)
         self.assertIn(".Sh EXAMPLES\n.Bd -literal -offset indent", manual)
         self.assertIn('tuicolors set theme.lighter.colors.bg', manual)
+        self.assertIn("installation warns once\nfor that terminal kind", manual)
+        self.assertIn("one installation warning per terminal kind and effect", manual)
+        self.assertIn(
+            "tuicolors set 'status(blocked).colors.bg' "
+            "'[[red, lime, stop], 2000, blue, stop]'", manual,
+        )
 
     # @proves s-w3kt8n
     # @proves s-n4g6zt
     # @proves s-zw6c8n
+    # @proves s-d7r9k3
+    # @proves s-u6c4x2
+    # @proves s-k2j8vr
+    # @proves s-j7m4qh
     # {#ut-j4rm8c}
     def test_configuration_manual_documents_behavior_and_formats(self):
         manual = (ROOT / "man/man5/tuicolors.5").read_text()
@@ -921,6 +1043,15 @@ class CliEvidenceTests(unittest.TestCase):
             self.assertIn(example, manual)
         self.assertIn("app-specific session ID, and a state string", manual)
         self.assertIn("states:\n- zsh:\n  - '4021': working-telnet", manual)
+        self.assertIn(".Sh ANSI PALETTE", manual)
+        self.assertIn("black , red , green , yellow , blue , purple , cyan ,\nand", manual)
+        self.assertIn("Each indexed ANSI color is shared by foreground and background.", manual)
+        self.assertIn(".Ql colors: $theme.lighter.palette.black", manual)
+        self.assertIn("status(blocked): [$theme.darker, 600, $theme.lighter, 400]", manual)
+        self.assertIn("total play time of the preceding pattern", manual)
+        self.assertIn("preserves the pattern's internal frame timing", manual)
+        self.assertIn("[[red, lime, stop], 2000, blue, stop]", manual)
+        self.assertIn("red for 500 ms, green for 1500 ms, then blue indefinitely", manual)
 
     # @proves s-a9dp4w
     # {#it-t6qp3x}

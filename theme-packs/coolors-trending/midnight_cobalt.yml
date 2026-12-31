@@ -2,6 +2,15 @@
 theme:
   description: Crisp and cool, with midnight and cobalt backgrounds and ice or pearl text.
   lighter:
+    palette:
+      black: {bg: '#1872a2', font: '#f6f7f8'}
+      red: {bg: '#2e618b', font: '#fdf5f4'}
+      green: {bg: '#0b7d84', font: '#e9fbe7'}
+      yellow: {bg: '#2d7b87', font: '#faf7e2'}
+      blue: {bg: '#035fb6', font: '#f4f6fe'}
+      purple: {bg: '#275eb1', font: '#fbf4fd'}
+      cyan: {bg: '#0679a6', font: '#e6fafc'}
+      white: {bg: '#1872a2', font: '#f6f6f7'}
     colors:
       bg: '#0077b6'
       font: '#eaf9fc'
@@ -10,6 +19,15 @@ theme:
         bg: '#03045e'
         font: '#caf0f8'
   darker:
+    palette:
+      black: {bg: '#1a1b62', font: '#9c9cb0'}
+      red: {bg: '#300e4c', font: '#e77f74'}
+      green: {bg: '#0e314c', font: '#7fe774'}
+      yellow: {bg: '#302c4c', font: '#e7d874'}
+      blue: {bg: '#040b69', font: '#657af6'}
+      purple: {bg: '#290b72', font: '#d174e7'}
+      cyan: {bg: '#082f74', font: '#6de0ee'}
+      white: {bg: '#1a1b62', font: '#f4f4f6'}
     colors:
       bg: '#03045e'
       font: '#caf0f8'

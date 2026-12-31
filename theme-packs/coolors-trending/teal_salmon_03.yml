@@ -2,6 +2,15 @@
 theme:
   description: Fresh and earthy, with teal and salmon backgrounds and pearl or lagoon text.
   lighter:
+    palette:
+      black: {bg: '#dea386', font: '#131110'}
+      red: {bg: '#ec9b78', font: '#7a260e'}
+      green: {bg: '#d9b477', font: '#224c08'}
+      yellow: {bg: '#efa975', font: '#5d3c04'}
+      blue: {bg: '#cfa695', font: '#134669'}
+      purple: {bg: '#e69b9b', font: '#6e1782'}
+      cyan: {bg: '#cfaf95', font: '#0e4a51'}
+      white: {bg: '#dea386', font: '#49413d'}
     colors:
       bg: '#eb9c75'
       font: '#174952'
@@ -10,6 +19,15 @@ theme:
         bg: '#174952'
         font: '#eb9c75'
   darker:
+    palette:
+      black: {bg: '#35737f', font: '#f2f3f3'}
+      red: {bg: '#4c6668', font: '#fdf0ec'}
+      green: {bg: '#2d7c5e', font: '#e1fad1'}
+      yellow: {bg: '#4d7762', font: '#fdf1db'}
+      blue: {bg: '#247690', font: '#e9f4fb'}
+      purple: {bg: '#425f90', font: '#faf0fc'}
+      cyan: {bg: '#227987', font: '#e1f7fa'}
+      white: {bg: '#35737f', font: '#f4f5f5'}
     colors:
       bg: '#267988'
       font: '#fffbf8'

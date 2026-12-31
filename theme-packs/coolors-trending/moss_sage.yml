@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with moss and sage backgrounds and cream or charcoal text.
   lighter:
+    palette:
+      black: {bg: '#abab99', font: '#121212'}
+      red: {bg: '#b7a48c', font: '#622817'}
+      green: {bg: '#9fb88b', font: '#11440c'}
+      yellow: {bg: '#bdaf87', font: '#4f3403'}
+      blue: {bg: '#9da5a8', font: '#16357e'}
+      purple: {bg: '#b59ea9', font: '#611472'}
+      cyan: {bg: '#9cb7a7', font: '#0c4042'}
+      white: {bg: '#abab99', font: '#3a3a38'}
     colors:
       bg: '#a5a58d'
       font: '#332e2b'
@@ -10,6 +19,15 @@ theme:
         bg: '#332e2b'
         font: '#a5a58d'
   darker:
+    palette:
+      black: {bg: '#686c5d', font: '#f1f1f1'}
+      red: {bg: '#79634d', font: '#faeeea'}
+      green: {bg: '#547746', font: '#dcf9d9'}
+      yellow: {bg: '#7b6d41', font: '#fdefd5'}
+      blue: {bg: '#556470', font: '#edf1fc'}
+      purple: {bg: '#745970', font: '#f9edfc'}
+      cyan: {bg: '#4f7468', font: '#d7f7f8'}
+      white: {bg: '#686c5d', font: '#f5f5f5'}
     colors:
       bg: '#6b705c'
       font: '#ffeee0'

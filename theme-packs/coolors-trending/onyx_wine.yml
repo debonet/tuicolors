@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with onyx and wine backgrounds and cream text.
   lighter:
+    palette:
+      black: {bg: '#7a4435', font: '#cbc4c3'}
+      red: {bg: '#8a3823', font: '#f0b8ae'}
+      green: {bg: '#635f2c', font: '#64f78b'}
+      yellow: {bg: '#8a4f1e', font: '#f4d766'}
+      blue: {bg: '#633350', font: '#bbc1fb'}
+      purple: {bg: '#772e50', font: '#d5b9fb'}
+      cyan: {bg: '#635f45', font: '#64f7d8'}
+      white: {bg: '#7d4536', font: '#f5f4f4'}
     colors:
       bg: '#863c27'
       font: '#fdf3d8'
@@ -10,6 +19,15 @@ theme:
         bg: '#fdf3d8'
         font: '#863c27'
   darker:
+    palette:
+      black: {bg: '#1c1946', font: '#9d9bb0'}
+      red: {bg: '#310f30', font: '#e58775'}
+      green: {bg: '#063437', font: '#64f78b'}
+      yellow: {bg: '#362a2b', font: '#f4d766'}
+      blue: {bg: '#060755', font: '#6472f7'}
+      purple: {bg: '#1b045b', font: '#a164f7'}
+      cyan: {bg: '#063451', font: '#64f7d8'}
+      white: {bg: '#1c1946', font: '#f4f4f6'}
     colors:
       bg: '#050137'
       font: '#fdf3d8'

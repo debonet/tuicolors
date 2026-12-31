@@ -2,6 +2,15 @@
 theme:
   description: Soft and warm, with sandstone and mint backgrounds and charcoal or cocoa text.
   lighter:
+    palette:
+      black: {bg: '#c7cdb0', font: '#121311'}
+      red: {bg: '#d4c8a3', font: '#803919'}
+      green: {bg: '#c5d8a5', font: '#3d641b'}
+      yellow: {bg: '#d8da9f', font: '#665906'}
+      blue: {bg: '#b8c7bf', font: '#173782'}
+      purple: {bg: '#cfbfbf', font: '#6e1782'}
+      cyan: {bg: '#b8d9bf', font: '#126265'}
+      white: {bg: '#c9ceb2', font: '#565751'}
     colors:
       bg: '#ccd5ae'
       font: '#6a523a'
@@ -10,6 +19,15 @@ theme:
         bg: '#6a523a'
         font: '#ccd5ae'
   darker:
+    palette:
+      black: {bg: '#cda985', font: '#131211'}
+      red: {bg: '#daa479', font: '#6a2f15'}
+      green: {bg: '#cbb47b', font: '#2c4814'}
+      yellow: {bg: '#deb674', font: '#494005'}
+      blue: {bg: '#bea394', font: '#173782'}
+      purple: {bg: '#d69e97', font: '#6b167e'}
+      cyan: {bg: '#beb594', font: '#0d484a'}
+      white: {bg: '#cda985', font: '#44403c'}
     colors:
       bg: '#d4a373'
       font: '#403f38'

@@ -2,6 +2,15 @@
 theme:
   description: Bright and warm, with plum and scarlet backgrounds and pearl text.
   lighter:
+    palette:
+      black: {bg: '#a32020', font: '#dad1d1'}
+      red: {bg: '#b80e0c', font: '#fbc8c5'}
+      green: {bg: '#9c3214', font: '#b0e194'}
+      yellow: {bg: '#b5320a', font: '#f7de64'}
+      blue: {bg: '#8d2636', font: '#b4d8f2'}
+      purple: {bg: '#a61135', font: '#e6caf4'}
+      cyan: {bg: '#8d3236', font: '#8de1eb'}
+      white: {bg: '#a32020', font: '#f6f4f4'}
     colors:
       bg: '#b90b0b'
       font: '#ffffff'
@@ -10,6 +19,15 @@ theme:
         bg: '#efc004'
         font: '#532a79'
   darker:
+    palette:
+      black: {bg: '#4e3268', font: '#aca8b1'}
+      red: {bg: '#682256', font: '#f68a85'}
+      green: {bg: '#534963', font: '#a1db80'}
+      yellow: {bg: '#6f4a5a', font: '#f7de64'}
+      blue: {bg: '#413a7e', font: '#74b7e7'}
+      purple: {bg: '#56267c', font: '#cb93e9'}
+      cyan: {bg: '#444885', font: '#74dae7'}
+      white: {bg: '#573874', font: '#f5f4f5'}
     colors:
       bg: '#532a79'
       font: '#ffffff'
