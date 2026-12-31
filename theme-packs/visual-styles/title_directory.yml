@@ -1,0 +1,4 @@
+theme:
+  description: Puts the current working directory first so nearby project tabs are easier to tell apart.
+status(*):
+  title: 's/^(.*)$/${dir} · \1/'

@@ -72,9 +72,11 @@ class ThemePackTests(unittest.TestCase):
         self.cli("theme", "install", "--replace", str(self.pack))
         self.assertEqual(config.read_text(encoding="utf-8"), "include: ocean\n")
         with patch.dict(os.environ, self.env):
-            [rule] = ThemeResolver().expand({"include": "ocean"}, config)
+            rule, reef_theme, ocean_theme = ThemeResolver().expand({"include": "ocean"}, config)
         self.assertEqual(rule.key, "status(working)")
         self.assertEqual(rule.value, {"colors": {"bg": "orange"}})
+        self.assertEqual((reef_theme.value, ocean_theme.value),
+                         ({"name": "reef"}, {"name": "ocean"}))
 
         description = self.cli("describe", "theme", "reef").stdout
         self.cli("theme", "uninstall", "reef")

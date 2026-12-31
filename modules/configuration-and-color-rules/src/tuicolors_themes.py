@@ -1,7 +1,7 @@
 """Install themes and expand ordered YAML rules with source locations."""
 
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from itertools import count
 import os
@@ -13,9 +13,11 @@ import yaml
 
 from tuicolors_bootstrap import ROOT
 from tuicolors_colors import structured_color_rule
-from tuicolors_files import file_lock, file_stamp, parse_yaml, read_yaml, write_text
+from tuicolors_files import (
+    file_lock, file_stamp, parse_yaml, read_yaml, write_bytes, write_text,
+)
 
-NAME = re.compile(r"[a-z][a-z0-9_]*")
+NAME = re.compile(r"[a-z][a-z0-9_-]*")
 PACKAGED_DEFAULT = ROOT / "modules/default-theme-pack/default.yml"
 COOLORS_ALIASES = ".coolors-renames.yml"
 COOLORS_LEGACY_PREFIX = "coolors_"
@@ -143,7 +145,57 @@ def theme_content(source, name, normalize):
     normalized = normalize(value)
     if value != normalized:
         content = yaml.safe_dump(normalized, sort_keys=False, allow_unicode=True)
-    return content
+    return content, normalized
+
+
+def wallpaper_references(document):
+    pending = [document]
+    seen = set()
+    while pending:
+        body = pending.pop()
+        if id(body) in seen:
+            continue
+        seen.add(id(body))
+        if isinstance(body, list):
+            pending.extend(body)
+        elif isinstance(body, dict):
+            for key, value in body.items():
+                if key == "theme" and isinstance(value, dict):
+                    for variant in value.values():
+                        if isinstance(variant, dict):
+                            yield variant.get("wallpaper")
+                elif isinstance(key, str) and key.startswith("status("):
+                    entries = value if isinstance(value, list) else [value]
+                    for entry in entries:
+                        if isinstance(entry, dict):
+                            yield entry.get("wallpaper")
+                elif isinstance(key, str) and key.startswith((
+                    "app(", "app-", "dir(", "directory(", "directory-",
+                )):
+                    pending.append(value)
+
+
+def wallpaper_updates(destination, source, name, document):
+    updates = {}
+    namespace = Path("wallpapers") / name
+    source_root = source.parent.resolve() / namespace
+    destination_root = destination.resolve()
+    for value in wallpaper_references(document):
+        if not isinstance(value, str):
+            continue
+        relative = Path(value)
+        if not relative.is_relative_to(namespace):
+            continue
+        asset = source.parent / relative
+        target = destination / relative
+        if (".." in relative.parts or not asset.resolve().is_relative_to(source_root)
+                or target.parent.resolve() != destination_root / relative.parent):
+            raise ValueError(f"{source}: wallpaper escapes its theme assets: {value}")
+        try:
+            updates[target] = asset.read_bytes()
+        except OSError as exc:
+            raise ValueError(f"{source}: cannot read wallpaper {value!r}: {exc}") from exc
+    return updates
 
 
 def check_theme_install(target, replace):
@@ -155,6 +207,7 @@ def install_theme(source, *, replace, normalize, skip_existing=False):
     # @implements s-tc0085
     # @implements s-tc0086
     # @implements s-tc0087
+    # @implements s-nm4r8p
     # @tested-by #ut-m7p2fd
     # #im-72ca6d9b
     if replace and skip_existing:
@@ -165,13 +218,10 @@ def install_theme(source, *, replace, normalize, skip_existing=False):
         )
         return
     name = theme_name(source.stem)
-    target = theme_directory() / f"{name}.yml"
-    content = theme_content(source, name, normalize)
-    with file_lock(target):
-        if skip_existing and target.exists():
-            return
-        check_theme_install(target, replace)
-        write_text(target, content)
+    install_theme_files(
+        {name: source}, replace=replace, normalize=normalize,
+        skip_existing=skip_existing,
+    )
 
 
 def installed_themes():
@@ -206,6 +256,9 @@ class ThemeResolver:
         # @implements s-tc0071
         # @implements s-tc0074
         # @implements s-tc0075
+        # @implements s-nh2f6k
+        # @implements s-nr8g4w
+        # @implements s-ni7c3q
         # @tested-by #ut-e8j7px
         # #im-cb2ef7d3
         for rule in rules(value, source, node, chain):
@@ -214,6 +267,9 @@ class ThemeResolver:
                 continue
             path, entries, entries_node, include_chain = self.load(rule)
             yield from self.expand(entries, path, entries_node, include_chain)
+            if NAME.fullmatch(rule.value):
+                yield replace(rule, key="theme", value={"name": rule.value},
+                              value_node=None)
 
     def load(self, rule):
         # @implements s-tc0099
@@ -286,25 +342,39 @@ def install_theme_pack(source, *, replace, normalize, skip_existing):
     # @tested-by #ut-z4a6r1
     # @tested-by #ut-a2w6k8
     # @tested-by #ut-d8k7pv
+    # @tested-by #ut-sc8pn4
     # #im-27ce450f
+    install_theme_files(
+        theme_pack_files(source), replace=replace, normalize=normalize,
+        skip_existing=skip_existing,
+    )
+
+
+def install_theme_files(files, *, replace, normalize, skip_existing):
+    # @implements s-wa6p2x
+    # @tested-by #ut-az7s3k
+    # #im-a7e3ac92
     destination = theme_directory()
-    files = theme_pack_files(source)
-    updates = {
-        destination / f"{name}.yml": theme_content(path, name, normalize)
+    themes = {
+        name: theme_content(path, name, normalize)
         for name, path in sorted(files.items())
     }
+    assets = {}
+    updates = {}
     with ExitStack() as locks:
-        for target in updates:
-            locks.enter_context(file_lock(target))
-        if skip_existing:
-            updates = {target: value for target, value in updates.items()
-                       if not target.exists()}
-        for target in updates:
+        for name in themes:
+            locks.enter_context(file_lock(destination / f"{name}.yml"))
+        for name, (text, document) in themes.items():
+            target = destination / f"{name}.yml"
+            if skip_existing and target.exists():
+                continue
             check_theme_install(target, replace)
             if target.exists() and not target.is_file():
                 raise ValueError(f"{target}: cannot replace a non-file with a theme")
+            assets.update(wallpaper_updates(destination, files[name], name, document))
+            updates[target] = text
         if updates:
-            write_theme_pack(destination, updates)
+            write_theme_pack(destination, {**assets, **updates})
 
 
 def theme_pack_files(source):
@@ -329,8 +399,8 @@ def theme_pack_files(source):
 def write_theme_pack(destination, updates):
     with TemporaryDirectory(prefix=".theme-pack-", dir=destination) as backup:
         originals = {}
-        for target in updates:
-            original = Path(backup) / target.name
+        for index, target in enumerate(updates):
+            original = Path(backup) / str(index)
             if target.is_symlink():
                 original.symlink_to(target.readlink())
             elif target.exists():
@@ -340,7 +410,10 @@ def write_theme_pack(destination, updates):
             originals[target] = original
         with ExitStack() as rollback:
             for target, content in updates.items():
-                write_text(target, content)
+                if isinstance(content, bytes):
+                    write_bytes(target, content)
+                else:
+                    write_text(target, content)
                 if target in originals:
                     rollback.callback(originals[target].replace, target)
                 else:

@@ -45,15 +45,90 @@ def theme_description(entries):
     return description or properties.get("description") or "No description provided."
 
 
+def theme_catalog():
+    return sorted({"default", *installed_themes()})
+
+
 def describe_themes():
     # @implements s-tc0103
     # @tested-by #ut-w7kh2d
     # #im-f97ad462
     resolver = ThemeResolver()
     descriptions = {}
-    for name in sorted({"default", *installed_themes()}):
+    for name in theme_catalog():
         entries, _ = theme_rules(resolver, name)
         descriptions[name] = theme_description(entries)
+    return dump(descriptions)
+
+
+def setting_text(value):
+    pending = [value]
+    visited = set()
+    while pending:
+        item = pending.pop()
+        if not isinstance(item, (dict, list)):
+            yield "null" if item is None else str(item)
+        elif id(item) not in visited:
+            visited.add(id(item))
+            if isinstance(item, dict):
+                pending.extend(item.values())
+            pending.extend(item)
+
+
+def theme_search_text(resolver, entries, ancestors=()):
+    # @implements s-r7h2zx
+    # @implements s-v2x8mj
+    # @tested-by #ut-b6r3mg
+    # #im-4c2fc479
+    for rule in entries:
+        yield rule.key
+        yield from setting_text(rule.value)
+        try:
+            if rule.key == "include" or (
+                rule.key == "theme" and isinstance(rule.value, str)
+            ):
+                source, value, node, chain = resolver.load(rule)
+            else:
+                selector = scope_selector(rule.key)
+                if selector is None or selector[0] == "status":
+                    continue
+                source, value = rule.source, rule.value
+                node, chain = rule.value_node, rule.chain
+            if id(value) not in ancestors:
+                yield from theme_search_text(
+                    resolver, rules(value, source, node, chain),
+                    (*ancestors, id(value)),
+                )
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
+
+
+def find_themes(pattern):
+    # @implements s-p4c9mv
+    # @implements s-a8n3qw
+    # @implements s-m5e8bt
+    # @implements s-k6y3dg
+    # @implements s-w9u4pc
+    # @implements s-c7q5zr
+    # @tested-by #ut-s3j8mr
+    # #im-25accb11
+    pattern = pattern.casefold()
+    glob = is_pattern(pattern)
+
+    def matches(text):
+        text = text.casefold()
+        return fnmatchcase(text, pattern) if glob else pattern in text
+
+    resolver = ThemeResolver()
+    descriptions = {}
+    for name in theme_catalog():
+        try:
+            entries, _ = theme_rules(resolver, name)
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
+        if matches(name) or any(matches(text) for text in
+                                theme_search_text(resolver, entries)):
+            descriptions[name] = theme_description(entries)
     return dump(descriptions)
 
 
@@ -68,9 +143,17 @@ def describe_theme(name):
             continue
         value = rule.value
         if rule.key == "theme" and isinstance(value, dict):
-            value = {key: item for key, item in value.items() if key != "description"}
+            value = {key: item for key, item in value.items()
+                     if key not in {"name", "description"}}
         rows.append({rule.key: value})
-    details = {key: value for row in rows for key, value in row.items()} if mapping else rows
+    for row in reversed(rows):
+        palette = row.get("theme")
+        if isinstance(palette, dict):
+            row["theme"] = {"name": name, **palette}
+            break
+    else:
+        rows.append({"theme": {"name": name}})
+    details = compact(rows) if mapping else rows
     return f"{theme_description(entries)}\n\n{dump(details)}"
 
 
@@ -104,12 +187,14 @@ def combined_body(entries):
             if palette_index is not None:
                 previous = body[palette_index]["theme"]
                 variants = {**previous, **value}
-                for name in previous.keys() & value.keys():
-                    if name != "description":
-                        merged = merge_properties(previous[name], value[name])
-                        if merged is None:
-                            break
-                        variants[name] = merged
+                shared_variants = (previous.keys() & value.keys()) - {
+                    "name", "description",
+                }
+                for name in shared_variants:
+                    merged = merge_properties(previous[name], value[name])
+                    if merged is None:
+                        break
+                    variants[name] = merged
                 else:
                     body[palette_index] = {"theme": variants}
                     continue
@@ -139,6 +224,7 @@ def combined_body(entries):
 
 def describe_stack(config):
     # @implements s-tc0110
+    # @implements s-u2v7c9
     # @tested-by #ut-k9q8mc
     # #im-942af107
     settings = []
@@ -238,10 +324,7 @@ def fields_for(config, app, status, *, pattern, field):
             branch[leaf] = rule.value
         elif key != "state-file":
             settings[key] = rule.value
-    palette_name = None
     for _, rule in config.matching_rules(app.app):
-        if rule.key in {"theme", "colorset"} and rule.chain:
-            palette_name = Path(rule.chain[0].name).stem
         selector = scope_selector(rule.key)
         if selector is None or selector[0] != "status":
             continue
@@ -250,15 +333,13 @@ def fields_for(config, app, status, *, pattern, field):
             continue
         if isinstance(rule.value, str):
             variant = settings.get("theme", {}).get(rule.value.removeprefix("$theme."), {})
-            settings.update({key: value for key, value in variant.items()
-                             if key not in resolved_fields})
+            if isinstance(variant, dict):
+                settings.update({key: value for key, value in variant.items()
+                                 if key not in resolved_fields})
         elif not status_sequence(rule.value):
             for entry in rules(rule.value, rule.source, rule.value_node, rule.chain):
                 if entry.key not in resolved_fields:
                     settings[entry.key] = entry.value
-    if palette_name and "theme" in settings:
-        settings["theme"] = {"name": palette_name, **settings["theme"]}
-
     if not field or field.partition(".")[0] in VISUAL_FIELDS:
         for key, value in app.visuals(status, exact_pattern=pattern).items():
             group, _, member = key.partition(".")
@@ -316,6 +397,7 @@ def describe_field(config, app, selector, field):
 def describe(directory, fields, active_app):
     # @implements s-tc0105
     # @implements s-tc0106
+    # @implements s-b5x8n2
     # @implements s-tc0109
     # @implements s-q9p3dw
     # @implements s-tc0112

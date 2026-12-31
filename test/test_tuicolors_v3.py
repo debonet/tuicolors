@@ -1006,7 +1006,10 @@ class TuicolorsTests(unittest.TestCase):
                            "  lighter:\n    colors: {bg: blue, font: white}\n")
         intro, settings = self.cli("describe", "theme", "shore").stdout.split("\n\n", 1)
         self.assertEqual(intro, "Soft blue and cream like morning at the shore.")
-        self.assertEqual(yaml.safe_load(settings), {"theme": {"lighter": {"colors": {"bg": "blue", "font": "white"}}}})
+        self.assertEqual(yaml.safe_load(settings), {"theme": {
+            "name": "shore",
+            "lighter": {"colors": {"bg": "blue", "font": "white"}},
+        }})
 
     # @proves s-tc0068
     # @proves s-tc0103
@@ -1025,6 +1028,7 @@ class TuicolorsTests(unittest.TestCase):
 
     # @proves s-tc0105
     # @proves s-tc0106
+    # @proves s-b5x8n2
     # {#it-voqspn}
     def test_describe_theme_names_the_active_include_for_each_app(self):
         self.install_theme("shore", "theme:\n  description: A cool seaside palette.\n"
@@ -1037,6 +1041,8 @@ class TuicolorsTests(unittest.TestCase):
         palette = yaml.safe_load(self.cli("describe", "theme").stdout)
         self.assertEqual(palette["name"], "shore")
         self.assertEqual(palette["lighter"]["colors"], {"bg": "navy", "font": "white"})
+        self.assertEqual(yaml.safe_load(self.cli("describe", "theme.name").stdout),
+                         "shore")
         self.assertEqual(yaml.safe_load(self.cli("describe", "app(zsh).theme.name").stdout), "default")
 
     # @proves s-q9p3dw
@@ -1067,6 +1073,7 @@ class TuicolorsTests(unittest.TestCase):
 
     # @proves s-tc0109
     # @proves s-tc0110
+    # @proves s-u2v7c9
     # {#it-5fkp7d}
     def test_describe_stack_combines_palettes_and_keeps_status_order(self):
         self.install_theme("first", "theme:\n  description: A cool palette.\n"
@@ -1081,6 +1088,7 @@ class TuicolorsTests(unittest.TestCase):
             {"dir(child)": {"status(error)": {"colors": {"bg": "red"}}}},
         ])
         report = yaml.safe_load(self.cli("describe").stdout)
+        self.assertEqual(report["theme"]["name"], "first")
         self.assertEqual(report["theme"]["description"], "A cool palette.")
         self.assertEqual(report["theme"]["darker"]["colors"], {"bg": "navy", "font": "white"})
         self.assertEqual(report["theme"]["lighter"]["colors"]["bg"], "0.64 * gray")
@@ -1877,6 +1885,9 @@ class TuicolorsTests(unittest.TestCase):
     # {#it-x7r3hf}
     @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
     def test_status_cursor_animates_and_restores_via_the_terminal_adapter(self):
+        self.write_config(self.home / ".tuicolors", {"status(completed)": {
+            "cursor": {"colors": {"bg": "#008000"}},
+        }})
         self.write_config(self.config, {"status(completed)": {
             "cursor": {"shape": "blinking underline", "colors": {
                 "bg": ["red", 150, "blue"], "font": "white",
@@ -1890,8 +1901,11 @@ class TuicolorsTests(unittest.TestCase):
         self.assertIn(b"\x1b]12;#ff0000\x1b\\", frames)
 
         self.write_config(self.config, {})
-        restored = self.terminal_output(fd, b"\x1b]112\x1b\\")
-        self.assertIn(b"\x1b[0 q", restored)
+        inherited = self.terminal_output(fd, b"\x1b]12;#008000\x1b\\")
+        self.assertIn(b"\x1b[0 q", inherited)
+
+        self.write_config(self.config, {"status(completed)": {"cursor": {"colors": None}}})
+        self.terminal_output(fd, b"\x1b]112\x1b\\")
 
     # @proves s-tc0101
     # @proves s-tc0102
@@ -2028,8 +2042,8 @@ class TuicolorsTests(unittest.TestCase):
         output = self.cli("--help").stdout
         for command in (
             "run", "restart", "color", "statefile", "state",
-            "set", "clear", "pick", "theme", "describe", "reset", "allow-in-git",
-            "install", "uninstall", "setup",
+            "set", "clear", "pick", "theme", "describe", "find", "reset",
+            "allow-in-git", "install", "uninstall", "setup",
         ):
             with self.subTest(command=command):
                 self.assertRegex(output, rf"(?m)^  +{command}\s+\S")
@@ -2063,6 +2077,8 @@ class TuicolorsTests(unittest.TestCase):
             ("theme", "list"): ("installed themes",),
             ("theme", "uninstall"): ("NAME",),
             ("describe",): ("FIELD", "theme [NAME]", "themes"),
+            ("find",): ("themes",),
+            ("find", "themes"): ("PATTERN", "case-insensitive"),
             ("reset",): ("in DIRECTORY",),
             ("allow-in-git",): ("true", "false", "in DIRECTORY"),
             ("install",): ("codex", "zsh"),

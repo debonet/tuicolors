@@ -3,6 +3,7 @@ set -eu
 
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 stock_dir="$project_dir/modules/default-theme-pack"
+visual_dir="$project_dir/theme-packs/visual-styles"
 share_dir="$HOME/.local/share/tuicolors"
 app_dir="$share_dir/app"
 venv_dir="$share_dir/venv"
@@ -28,6 +29,7 @@ esac
 # @implements s-h5q8zb
 # @implements s-k2b6dx
 # @implements s-u4qh8p
+# @implements s-h4m8j2
 # @implements s-e7tp5v
 # @implements s-n6d4yf
 # @tested-by #ut-t3f8rx
@@ -48,6 +50,10 @@ if [ -z "$mode" ]; then
     cp "$project_dir/requirements.txt" "$app_dir/requirements.txt"
     cp "$stock_dir/LICENSE" "$app_dir/themes-LICENSE"
     cp "$stock_dir/default.yml" "$share_dir/themes/default.yml"
+    visual_target="$app_dir/theme-packs/visual-styles"
+    install -d -m 755 "$visual_target"
+    install -m 644 "$visual_dir"/*.yml "$visual_target"
+    cp -R "$visual_dir/wallpapers" "$visual_target"
     rm -f "$app_dir/bin/tuicolors_default_palette.yml"
     install -m 644 "$project_dir/man/man1/tuicolors.1" "$man_dir/man1/tuicolors.1"
     install -m 644 "$project_dir/man/man5/tuicolors.5" "$man_dir/man5/tuicolors.5"
@@ -62,7 +68,7 @@ EOF
 fi
 
 "$venv_dir/bin/python" - "$app_dir/bin" "$stock_dir" \
-    "$project_dir/theme-packs/coolors-trending" <<'PY'
+    "$project_dir/theme-packs/coolors-trending" "$visual_dir" <<'PY'
 from pathlib import Path
 import sys
 
@@ -76,10 +82,12 @@ from tuicolors_config import normalize_rules
 from tuicolors_theme_history import merge_theme_history
 from tuicolors_themes import install_theme, migrate_coolors_themes
 
-stock, coolors = map(Path, sys.argv[2:])
+stock, coolors, visual = map(Path, sys.argv[2:])
 install_theme(stock, replace=False, normalize=normalize_rules, skip_existing=True)
 merge_theme_history(migrate_coolors_themes())
-install_theme(coolors, replace=False, normalize=normalize_rules, skip_existing=True)
+for source in (coolors, visual):
+    install_theme(source, replace=False, normalize=normalize_rules,
+                  skip_existing=True)
 PY
 
 if [ ! -e "$HOME/.tuicolors" ] && [ ! -L "$HOME/.tuicolors" ]; then

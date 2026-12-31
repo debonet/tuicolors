@@ -1,2 +1,14 @@
 #!/usr/bin/env bash
-concord validate || exit 1
+
+validate_staged_changes() {
+    # @implements s-j8z4fv
+    # @implements s-w7r3kx
+    # @tested-by #ut-w5q9mv
+    # #im-cd2f60a5
+    if git diff --cached --quiet -- modules/default-theme-pack/; then
+        exec concord validate
+    fi
+    exec concord validate --full
+}
+
+validate_staged_changes

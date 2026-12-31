@@ -5,7 +5,15 @@ theme:
     colors:
       bg: '#d76a03'
       font: '#251c00'
+    cursor:
+      colors:
+        bg: '#251c00'
+        font: '#d76a03'
   darker:
     colors:
       bg: '#bf3100'
       font: '#fbe499'
+    cursor:
+      colors:
+        bg: '#f5bb00'
+        font: '#000000'

@@ -25,6 +25,7 @@ add_module_paths()
 import tuicolors_cli as cli
 import tuicolors_describe as inspection
 from tuicolors_config import Config
+from tuicolors_picker import theme_preview
 from tuicolors_state import read_states
 
 
@@ -71,6 +72,24 @@ class CliEvidenceTests(unittest.TestCase):
             "  darker: {colors: {bg: navy, font: white}}\n",
             encoding="utf-8",
         )
+
+    # @proves s-c4tb8w
+    # {#ut-7g4k6m}
+    def test_picker_previews_palette_layers_with_optional_visual_overlays(self):
+        self.install_palette("shore")
+        (self.registry / "titles.yml").write_text(
+            "status(working): {title: 's/^/Working: /'}\n", encoding="utf-8"
+        )
+        (self.registry / "composed.yml").write_text(
+            "- include: shore\n- include: titles\n", encoding="utf-8"
+        )
+        self.assertEqual(theme_preview("composed", self.directory), {
+            "lighter": {"bg": "#ffffff", "font": "#000000"},
+            "darker": {"bg": "#000080", "font": "#ffffff"},
+        })
+        self.assertEqual(theme_preview("titles", self.directory), {
+            "lighter": {}, "darker": {},
+        })
 
     # @proves s-r6v8hj
     # @proves s-f3w5pn
@@ -197,6 +216,8 @@ class CliEvidenceTests(unittest.TestCase):
             "shader list": ("installed shaders",),
             "shader uninstall": ("NAME",),
             "describe": ("FIELD", "themes"),
+            "find": ("themes",),
+            "find themes": ("PATTERN", "case-insensitive"),
             "reset": ("in DIRECTORY",),
             "allow-in-git": ("true", "false", "in DIRECTORY"),
             "install": ("codex", "zsh"),
@@ -659,6 +680,81 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertIn("grayscale", report["default"])
         self.assertEqual(report["shore"], "Ocean air")
 
+    # @proves s-p4c9mv
+    # @proves s-a8n3qw
+    # @proves s-m5e8bt
+    # @proves s-k6y3dg
+    # @proves s-w9u4pc
+    # @proves s-c7q5zr
+    # {#ut-s3j8mr}
+    def test_find_themes_searches_catalog_fields_without_writing(self):
+        self.install_palette("block_name", "Unnamed palette")
+        self.install_palette("around", "A BLOCKed feeling")
+        (self.registry / "z_style.yml").write_text(
+            "description: Evening theme\n"
+            "status(night):\n"
+            "  wallpaper: Wallpapers/Sunset.PNG\n"
+            "  cursor: {shape: block}\n"
+        )
+        self.config.write_text("invalid YAML: [")
+        (self.directory / ".tuicolors-state").write_text("state: working\n")
+        self.history.parent.mkdir(parents=True)
+        self.history.write_text("around: 0\n")
+
+        def snapshot():
+            return {path: path.read_bytes() if path.is_file() else None
+                    for path in self.home.rglob("*")}
+
+        before = snapshot()
+        cases = {
+            "bLoCk": {"around": "A BLOCKed feeling",
+                      "block_name": "Unnamed palette",
+                      "z_style": "Evening theme"},
+            "wallpaper": {"z_style": "Evening theme"},
+            "*/sUNse?.[pP][nN][gG]": {"z_style": "Evening theme"},
+            "BLOCK_?AME": {"block_name": "Unnamed palette"},
+            "no-theme-has-this-term": {},
+        }
+        for pattern, expected in cases.items():
+            with self.subTest(pattern=pattern):
+                code, output, error = self.invoke("find", "themes", pattern)
+                self.assertEqual((code, error), (0, ""))
+                self.assertEqual(list(yaml.safe_load(output).items()),
+                                 list(expected.items()))
+        code, output, error = self.invoke("find", "themes", "GRAYSCALE")
+        self.assertEqual((code, error), (0, ""))
+        self.assertIn("grayscale", yaml.safe_load(output)["default"])
+        self.assertEqual(snapshot(), before)
+
+    # @proves s-r7h2zx
+    # @proves s-v2x8mj
+    # {#ut-b6r3mg}
+    def test_find_themes_follows_readable_branches_of_a_composed_theme(self):
+        themes = {
+            "a_composite.yml": "- description: Mixed visual settings\n"
+                               "- include: missing\n"
+                               "- include: broken\n"
+                               "- include: a_composite\n"
+                               "- cursor: {shape: bar}\n"
+                               "- app(editor):\n"
+                               "  - include: ./component.yaml\n",
+            "component.yaml": "include: nested_wallpaper\n",
+            "nested_wallpaper.yml": "status(night): {wallpaper: image.png}\n",
+            "broken.yml": "invalid YAML: [",
+        }
+        for name, definition in themes.items():
+            (self.registry / name).write_text(definition)
+
+        for pattern, expected in (
+            ("image.png", {"a_composite": "Mixed visual settings",
+                           "nested_wallpaper": "No description provided."}),
+            ("bar", {"a_composite": "Mixed visual settings"}),
+        ):
+            with self.subTest(pattern=pattern):
+                code, output, _ = self.invoke("find", "themes", pattern)
+                self.assertEqual(code, 0)
+                self.assertEqual(yaml.safe_load(output), expected)
+
     # @proves s-tc0107
     # {#ut-z6mk3d}
     def test_named_description_precedes_themes_yaml_settings(self):
@@ -666,15 +762,28 @@ class CliEvidenceTests(unittest.TestCase):
         description, settings = inspection.describe_theme("shore").split("\n\n", 1)
         self.assertEqual(description, "Ocean air")
         self.assertEqual(yaml.safe_load(settings), {"theme": {
+            "name": "shore",
             "lighter": {"colors": {"bg": "white", "font": "black"}},
             "darker": {"colors": {"bg": "navy", "font": "white"}},
         }})
+        (self.registry / "rules.yml").write_text(
+            "- status(working): {colors: {bg: white}}\n", encoding="utf-8"
+        )
+        description, settings = inspection.describe_theme("rules").split("\n\n", 1)
+        self.assertEqual(description, "No description provided.")
+        self.assertEqual(yaml.safe_load(settings), [
+            {"status(working)": {"colors": {"bg": "white"}}},
+            {"theme": {"name": "rules"}},
+        ])
 
     # @proves s-tc0110
+    # @proves s-u2v7c9
     # {#ut-k9q8mc}
     def test_stack_merges_compatible_settings_but_preserves_status_order(self):
+        self.install_palette("earlier")
         self.install_palette("shore")
         self.config.write_text(
+            "- include: earlier\n"
             "- include: shore\n"
             "- theme: {lighter: {colors: {bg: silver}}}\n"
             "- app(codex):\n"
@@ -687,6 +796,7 @@ class CliEvidenceTests(unittest.TestCase):
             "  - status(working): {cursor: {colors: {font: black}}}\n"
         )
         stacked = inspection.describe_stack(Config(self.directory))
+        self.assertEqual(stacked["theme"]["name"], "shore")
         self.assertEqual(stacked["theme"]["lighter"]["colors"],
                          {"bg": "silver", "font": "black"})
         self.assertEqual(stacked["app(codex)"], [
@@ -712,6 +822,7 @@ class CliEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0105
     # @proves s-tc0106
+    # @proves s-b5x8n2
     # @proves s-tc0109
     # @proves s-q9p3dw
     # @proves s-tc0112
@@ -721,6 +832,9 @@ class CliEvidenceTests(unittest.TestCase):
     def test_describe_resolves_the_effective_scope_without_changing_state(self):
         self.install_palette("old")
         self.install_palette("current")
+        (self.registry / "title_only.yml").write_text(
+            "status(working): {title: 's/^/Working: /'}\n", encoding="utf-8"
+        )
         self.config.write_text(
             "- include: old\n"
             "- status(completed): $theme.darker\n"
@@ -728,16 +842,23 @@ class CliEvidenceTests(unittest.TestCase):
             "  - include: current\n"
             "  - theme: {lighter: {colors: {bg: yellow}}}\n"
             "  - status(working): $theme.lighter\n"
+            "- app(zsh): {include: title_only}\n"
         )
         state = self.directory / ".tuicolors-state"
         state.write_text("states:\n- codex:\n  - live: working\n")
         before = {path: path.read_bytes() for path in (state, self.config)}
         with patch.dict(os.environ, {"CODEX_SESSION_ID": "live"}):
+            names = yaml.safe_load(inspection.describe(
+                self.directory, ["theme.name", "app(zsh).theme.name"], "codex"
+            ))
+            self.assertEqual(names, {"theme.name": "current",
+                                     "app(zsh).theme.name": "title_only"})
             theme = yaml.safe_load(inspection.describe(self.directory, ["theme"], "codex"))
             self.assertEqual(theme["name"], "current")
             self.assertEqual(theme["lighter"]["colors"], {"bg": "yellow", "font": "black"})
             settings = yaml.safe_load(inspection.describe(self.directory, [], "codex"))
             self.assertIn("app(codex)", settings)
+            self.assertEqual(settings["app(zsh)"]["theme"]["name"], "title_only")
             result = yaml.safe_load(inspection.describe(
                 self.directory, ["colors.bg", "dir(.).app(co*).status(*).colors.bg"], "codex"
             ))
@@ -772,7 +893,7 @@ class CliEvidenceTests(unittest.TestCase):
             "run", "restart", "set", "clear", "pick", "color", "statefile",
             "state", "setup", "install", "uninstall", "theme install",
             "theme list", "theme uninstall", "describe", "describe themes",
-            "describe theme", "reset", "allow-in-git",
+            "describe theme", "find themes", "reset", "allow-in-git",
         ):
             self.assertRegex(manual, rf"(?m)^(?:\.It Cm|\.Cm) {command}\b")
         self.assertIn("Its state selector defaults to\n.Sq *", manual)

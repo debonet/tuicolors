@@ -93,7 +93,10 @@ def set_background(fd, color):
 
 # @implements s-e7yn9b
 # @implements s-k5z4jc
+# @implements s-r4b7mw
+# @implements s-u5k3wh
 # @tested-by #ut-n7k4ms
+# @tested-by #ut-y9t3xf
 # #im-7c18d349
 CURSOR_SHAPES = {
     None: 0,
@@ -106,8 +109,13 @@ CURSOR_SHAPES = {
 }
 
 
+def supports_cursor_shape(shape):
+    return shape in CURSOR_SHAPES
+
+
 def set_cursor_shape(fd, shape):
-    os.write(fd, f"\033[{CURSOR_SHAPES[shape]} q".encode("ascii"))
+    if supports_cursor_shape(shape):
+        os.write(fd, f"\033[{CURSOR_SHAPES[shape]} q".encode("ascii"))
 
 
 # @implements s-fw6v2n

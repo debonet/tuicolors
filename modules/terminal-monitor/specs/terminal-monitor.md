@@ -48,7 +48,11 @@ Statement ids: complete
 * {#s-wm39gt <m-p9q6jf,arch} When an applied selection color channel clears, including during monitor restart, the monitor passes `None` only to the corresponding adapter operation to restore its default.
 * {#s-tm2m8j <m-h6m4vs,arch} When a supported cursor, wallpaper, or shader setting ceases to apply after the monitor set it, the monitor asks the adapter to restore its default for that setting.
 * {#s-tm2m8k <m-h6m4vs,arch} When the active configuration supplies a wallpaper or shader that the adapter cannot apply, the monitor logs that unavailable effect once per consecutive selection and continues applying the available visual settings.
+* {#s-w7a9kx <m-v7q9jm,arch} The monitor treats a configured cursor shape as unavailable if the adapter lacks a shape setter or its optional `supports_cursor_shape(shape)` operation returns false.
+* {#s-t4s9mq <m-v7q9jm,s-tm2m8k} When the active configuration supplies an unavailable cursor shape, the monitor logs it once per consecutive selection and continues applying the available visual settings.
 * {#s-tm2m8l <m-h6m4vs} A status title substitution takes the current unmodified terminal title as input whenever the monitor has that title available.
+* {#s-n2gv5h <m-v7q9jm,s-tm2m8e} A status title substitution receives the effective application name of the applied status as its `app` argument.
+* {#s-c6p8qx <m-v7q9jm,s-tm2m8e} A status title substitution receives the absolute working directory of the applied status as its `directory` argument.
 * {#s-tm2m8n <m-h6m4vs,arch} The monitor recalculates the displayed title when the underlying title changes while a title rule applies.
 * {#s-tm2m8p <m-h6m4vs,arch} A title request identifies the last override the monitor successfully set so the adapter can preserve independently supplied overrides.
 * {#s-tm2m8q <m-h6m4vs,arch} When a title rule ceases to apply, the monitor requests removal of its own title override if it has one.

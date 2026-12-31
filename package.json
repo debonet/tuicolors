@@ -32,6 +32,9 @@
     "requirements.txt",
     "theme-packs/coolors-trending/*.yml",
     "theme-packs/coolors-trending/README.md",
+    "theme-packs/visual-styles/*.yml",
+    "theme-packs/visual-styles/README.md",
+    "theme-packs/visual-styles/wallpapers/*/*.png",
     "modules/default-theme-pack/*.yml",
     "modules/default-theme-pack/LICENSE",
     "modules/default-theme-pack/README.md"

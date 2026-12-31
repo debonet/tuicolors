@@ -138,6 +138,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors describe [FIELD ...]` | Shows the combined configuration or selected effective values. |
 | `tuicolors describe themes` | Lists theme names and descriptions, including the bundled default. |
 | `tuicolors describe theme NAME` | Shows an installed theme's description and YAML settings. |
+| `tuicolors find themes PATTERN` | Searches theme names, descriptions, and settings. |
 | `tuicolors reset [DIRECTORY]` | Restores home defaults or empties the selected directory's config. Defaults to the current directory. |
 | `tuicolors allow-in-git [true\|false]` | Sets whether Git can track the selected config. The default argument is `true`. |
 
@@ -225,8 +226,10 @@ dir(*):
       selection: $theme.lighter
 ```
 
-Use `block`, `bar`, or `underline` for a steady cursor. Add `blinking` before
-the shape for Ghostty's native on-and-off blink. `cursor.colors` and
+Use `block`, `bar`, `underline`, or `box` for a steady cursor. Add `blinking`
+before the shape for native on-and-off blinking. A `box` is a hollow block.
+Ghostty can select a hollow block as its configured default, and changing to
+that shape live requires a terminal adapter that supports it. `cursor.colors` and
 `selection.colors` each take independent `bg` and `font` patterns. Supported
 channels follow their own frame timing and hold the first frame on input.
 
@@ -240,7 +243,17 @@ On macOS with Ghostty 1.4, a title rule uses the terminal's original title as
 input. Enable `title-report = true` in Ghostty and allow macOS Automation for
 the title override. A title rule takes one sed-style substitution with an
 optional `g` flag. Use unescaped parentheses for capture groups, `&` for the
-whole match, and `\1` through `\9` for captures.
+whole match, and `\1` through `\9` for captures. In the replacement, `$app`
+inserts the current app and `$dir` inserts its absolute working directory.
+Use `${app}` and `${dir}` to mark the end of a variable next to other text.
+Escape the dollar sign to keep a variable literal.
+
+```yaml
+status(working*):
+  title: 's/^(.*)$/($app) working: \1/'
+status(blocked):
+  title: 's/^(.*)$/BLOCKED — $dir — \1/'
+```
 
 An explicit YAML `null` clears an inherited visual field. Each field resolves
 independently, so a status can inherit a cursor shape while setting its own color.
@@ -401,9 +414,20 @@ shell leaves them intact.
 
 ## Themes
 
-Both installers register the default palette, 20 iTerm2-derived themes, and
-192 themes from Coolors Trending. The Coolors pack can also be installed
-separately. [Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md)
+Setup registers 21 stock palettes, 192 Coolors palettes, and a visual styles
+pack with cursor shapes, title formats, wallpaper images, and combined themes.
+Each color palette includes cursor fill and text colors for its lighter and
+darker variants. [Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md) · [Visual styles pack](theme-packs/visual-styles/README.md)
+
+Search themes by name, description, or setting. Matches ignore case and
+include settings from constituent themes. Quote a shell glob to pass it to
+tuicolors. Results show matching names and descriptions.
+
+```sh
+tuicolors find themes block
+tuicolors find themes wallpaper
+tuicolors find themes '*denim'
+```
 
 Open the picker to compare the lighter and darker colors side by side with
 the list. Recent choices from `pick theme` and `set theme` appear first, and
@@ -427,6 +451,7 @@ To apply a theme directly, specify its name or use `random`.
 
 ```sh
 tuicolors set 'app(codex).theme' one_half_dark
+tuicolors set 'app(codex).theme' style_focus
 tuicolors set 'app(codex).theme' random
 ```
 
@@ -516,8 +541,17 @@ With no directory selector, the theme also applies to descendants. With no
 app selector in the theme field, it expands at directory scope.
 Use `include: sea_foam` for an installed theme or
 `include: ./sea_foam.yml` for a file relative to the including file.
-An include inserts the file's rules at that position. Save the following
-as `sea_foam_alert.yml` to extend the installed `sea_foam` theme.
+An include inserts the file's rules at that position. An installed theme
+also sets `theme.name` in the same scope. If a named theme includes other
+themes, its own name is the final name for that include. Inspect the name
+with `tuicolors describe theme.name`.
+
+A variant can have `colors`, `cursor`, `selection`, `title`, `wallpaper`, and
+`shader` fields. Set a status to the whole variant to use all its fields.
+Separate includes can supply different fields of the same variant.
+
+Save the following as `sea_foam_alert.yml` to extend the installed
+`sea_foam` theme.
 
 ```yaml
 - include: sea_foam
@@ -548,11 +582,20 @@ references to a theme you uninstall.
 A theme pack is a directory of YAML themes. Each file keeps its own
 name, so the same `include: NAME` works whether the theme came from a pack
 or an individual file.
+For a portable wallpaper, put the image at `wallpapers/NAME/IMAGE.png` next
+to the theme file and use that relative path in its `wallpaper` rule.
+The installer copies the referenced image with the theme.
 
 ```sh
 tuicolors theme install ./coastal-themes
 tuicolors theme install --replace ./coastal-themes
 ```
+
+Setup keeps existing installed themes. From a checkout, use
+`tuicolors theme install --replace ./modules/default-theme-pack` or
+`tuicolors theme install --replace ./theme-packs/coolors-trending` to refresh
+the corresponding pack. The replacement applies to every matching name in
+the pack.
 
 A running monitor reloads changes to
 referenced themes, including nested ones. If a reload fails, it keeps its
@@ -710,6 +753,8 @@ name so `tuicolors restart` can select the same adapter from another terminal.
   `set_selection_background(fd, color)`, `set_selection_foreground(fd, color)`,
   `set_wallpaper(fd, path)`, or `set_shader(fd, name)` when the terminal can
   apply them to one live pane.
+  An adapter with limited cursor shapes can implement
+  `supports_cursor_shape(shape)`.
   Accept `None` to restore the adapter default. A title adapter can implement
   `set_title(fd, value, previous)` to update its override only when it still
   owns the previous value and return whether the change applied.

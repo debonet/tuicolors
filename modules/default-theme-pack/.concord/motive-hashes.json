@@ -1,6 +1,10 @@
 {
   "version": 1,
   "motives": {
+    "m-b4w82k": {
+      "hash": "0e9f385a08b8214a50e1e8d9946c93cb0461f473c5d92e98e049c6099120d7f9",
+      "status": "active"
+    },
     "m-c8q3pr": {
       "hash": "afde5467b8ed086d6502b70871b491e76d2020bb107289bf57e1a751150b1267",
       "status": "retired"

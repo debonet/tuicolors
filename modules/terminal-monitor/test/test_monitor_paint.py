@@ -33,20 +33,21 @@ class Step:
     accept_title: bool = True
     title_error: str | None = None
     visual_errors: tuple = ()
+    directory: Path | None = None
 
 
 @dataclass(frozen=True)
 class TitlePrefix:
     prefix: str
 
-    def apply(self, title):
+    def apply(self, title, *, app="", directory=""):
         return self.prefix + title
 
 
 class TerminalPaintTests(unittest.TestCase):
     def timeline(self, steps, palettes, *, application=None,
                  separate_repaint=True, visuals=None, supports=(),
-                 restart_at=None):
+                 supports_cursor_shape=None, restart_at=None):
         directory = ROOT / "tmp"
         context = directory / "terminal.context"
         source = directory / ".tuicolors"
@@ -132,6 +133,8 @@ class TerminalPaintTests(unittest.TestCase):
         for field in supports:
             setter = color_setters.get(field, f"set_{field.replace('.', '_')}")
             setattr(terminal, setter, set_title if field == "title" else effect(field))
+        if supports_cursor_shape is not None:
+            terminal.supports_cursor_shape = supports_cursor_shape
         if "title" in supports:
             terminal.get_title = lambda fd: current.raw_title
         if separate_repaint:
@@ -144,7 +147,7 @@ class TerminalPaintTests(unittest.TestCase):
             stack.enter_context(patch.object(monitor, "config_sources", return_value=[source]))
             stack.enter_context(patch.object(monitor, "stamp", side_effect=stamp))
             stack.enter_context(patch.object(monitor, "shell_context", side_effect=lambda *_: (
-                directory, "1", current.foreground,
+                current.directory or directory, "1", current.foreground,
             )))
             stack.enter_context(patch.object(monitor, "selected_state", side_effect=select_state))
             stack.enter_context(patch.object(monitor, "log_error", side_effect=errors.append))
@@ -436,6 +439,79 @@ class TerminalPaintTests(unittest.TestCase):
         self.assertEqual(len(errors), 4)
         self.assertEqual(sum("wallpaper" in message for message in errors), 2)
         self.assertEqual(sum("shader" in message for message in errors), 2)
+
+    # @proves s-w7a9kx
+    # @proves s-t4s9mq
+    # {#ut-p9z3mh}
+    def test_cursor_shape_capability_restores_its_default_without_stopping_effects(self):
+        visuals = {0: {
+            "completed": {"cursor.shape": "bar"},
+            "blocked": {"cursor.shape": "blinking box", "shader": "halo"},
+        }}
+        steps = [Step(0), Step(0.05, "blocked"), Step(0.1, "blocked"),
+                 Step(0.15), Step(0.2, "blocked")]
+        block_shape = (
+            "cursor.shape is unavailable in this terminal: blinking box"
+        )
+        writes, _, errors = self.timeline(
+            steps, {0: {}}, visuals=visuals, supports=("cursor.shape", "shader"),
+            supports_cursor_shape=lambda shape: shape == "bar",
+        )
+        self.assertEqual(writes, [
+            (0, "cursor.shape", "bar"),
+            (0.05, "cursor.shape", None), (0.05, "shader", "halo"),
+            (0.15, "cursor.shape", "bar"), (0.15, "shader", None),
+            (0.2, "cursor.shape", None), (0.2, "shader", "halo"),
+        ])
+        self.assertEqual(errors, [block_shape, block_shape])
+
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked")], {0: {}}, visuals=visuals, supports=("shader",),
+            supports_cursor_shape=lambda shape: True,
+        )
+        self.assertEqual(writes, [(0, "shader", "halo")])
+        self.assertEqual(errors, [block_shape])
+
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked")], {0: {}}, visuals=visuals,
+            supports=("cursor.shape", "shader"),
+            supports_cursor_shape=lambda shape: shape == "blinking box",
+        )
+        self.assertEqual(writes, [
+            (0, "cursor.shape", "blinking box"), (0, "shader", "halo"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-n2gv5h
+    # @proves s-c6p8qx
+    # {#ut-a4cm6d}
+    def test_title_context_follows_the_applied_app_and_directory(self):
+        first_directory = ROOT / "tmp" / "first"
+        next_directory = ROOT / "tmp" / "next"
+
+        def apply(original, *, app="", directory=""):
+            return f"{app} @ {directory}: {original}"
+
+        title_rule = SimpleNamespace(apply=apply)
+        visuals = {0: {status: {"title": title_rule}
+                       for status in ("blocked", "working")}}
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked", app="first-app", foreground="wrapper",
+                  raw_title="First", directory=first_directory),
+             Step(2, "working", app="next-app", foreground="wrapper",
+                  raw_title="Next", directory=next_directory),
+             Step(2.21, "working", app="next-app", foreground="wrapper",
+                  raw_title="Next", directory=next_directory)],
+            {0: {}}, visuals=visuals, supports=("title",),
+        )
+        first = f"first-app @ {first_directory}: First"
+        pending = f"first-app @ {first_directory}: Next"
+        applied = f"next-app @ {next_directory}: Next"
+        self.assertEqual(writes, [
+            (0, "title", (first, None)), (2, "title", (pending, first)),
+            (2.21, "title", (applied, pending)),
+        ])
+        self.assertEqual(errors, [])
 
     # @proves s-tm2m8l
     # @proves s-tm2m8n

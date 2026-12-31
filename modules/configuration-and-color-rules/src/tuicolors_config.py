@@ -264,17 +264,21 @@ class AppRules:
         # @implements s-tc0077
         # @implements s-tc0078
         # @implements s-tc0080
+        # @implements s-nh2f6k
+        # @implements s-nv5d9m
         # @tested-by #ut-h5c7pq
+        # @tested-by #ut-q8mv9r
         # #im-ee7176a3
         if not isinstance(rule.value, dict):
             raise rule.error(f"{rule.key} must be a mapping of named variants")
         for name, variant, node, variant_node in rule_entries(
             rule.value, rule.source, rule.value_node, rule.chain
         ):
-            if rule.key == "theme" and name == "description":
+            if rule.key == "theme" and name in ("name", "description"):
+                key = f"theme.{name}"
                 if not isinstance(variant, str) or not variant.strip():
-                    raise rule.error("theme.description must be a nonempty string")
-                self.values["theme.description"] = replace(rule, key="theme.description", value=variant)
+                    raise rule.error(f"{key} must be a nonempty string")
+                self.values[key] = replace(rule, key=key, value=variant)
                 continue
             if not isinstance(name, str) or not VARIANT.fullmatch(f"$theme.{name}") or not isinstance(variant, dict):
                 raise rule.error(f"each {rule.key} variant needs a name and a mapping")
@@ -524,6 +528,7 @@ class Config:
         # @implements s-tc0015
         # @implements s-tc0055
         # @implements s-tc0082
+        # @implements s-vr2n7m
         # @tested-by #ut-b9r5ph
         # #im-141ab5f9
         effective = AppRules(path=self.directory / DEFAULT_STATE_FILE)

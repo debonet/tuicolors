@@ -14,8 +14,8 @@ To register only this file manually, run `tuicolors theme install
 The bundled fallback palette is [default.yml](default.yml). A checkout
 installation stores it at `~/.local/share/tuicolors/themes/default.yml`.
 
-Add `--app codex` to apply the theme to Codex, or `--dir .` to limit the change
-to the current directory.
+Use `tuicolors set 'dir(.).app(codex).theme' catppuccin_mocha` to apply the theme
+to Codex in the current directory only.
 
 | Family | Dark | Light |
 | --- | --- | --- |
@@ -32,6 +32,9 @@ luminance. Your status selectors decide which variant to use for working and com
 uses a 30% blend of ANSI color 1. The themes inherit app-specific blocked
 colors. With the Codex defaults, blocked alternates between the active
 working and completed colors for both channels.
+
+Each lighter and darker variant includes a coordinated cursor fill and text
+pair. A status can use the whole variant to apply its terminal and cursor colors.
 
 The source palettes are the iTerm2 exports at revision `7f9d673`. The
 collection's license index identifies the selected palettes as MIT-licensed.

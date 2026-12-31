@@ -11,8 +11,15 @@ import tempfile
 import time
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[3]
+VISUAL_PACK = Path("theme-packs/visual-styles")
+WALLPAPERS = {
+    "wallpaper_blocked": Path("wallpapers/wallpaper_blocked/blocked.png"),
+    "wallpaper_error": Path("wallpapers/wallpaper_error/error.png"),
+}
 
 
 class DistributionEvidenceTests(unittest.TestCase):
@@ -56,6 +63,68 @@ class DistributionEvidenceTests(unittest.TestCase):
             self.assertIn(target, manifest["files"])
             self.assertIn(".Dt TUICOLORS " + target[-1], (ROOT / target).read_text())
 
+    # @proves s-r9d4n7
+    # {#ut-m7r4x9}
+    def test_npm_packages_the_visual_styles_and_wallpaper_images(self):
+        manifest = json.loads((ROOT / "package.json").read_text())
+        self.assertIn(str(VISUAL_PACK / "*.yml"), manifest["files"])
+        packed, = json.loads(self.run_command(
+            "npm", "pack", "--dry-run", "--json", "--ignore-scripts",
+            env={**self.env,
+                 "npm_config_cache": str(self.workspace / "npm-cache")},
+        ))
+        files = {file["path"] for file in packed["files"]}
+        for theme in (ROOT / VISUAL_PACK).glob("*.yml"):
+            self.assertIn(str(VISUAL_PACK / theme.name), files)
+        for wallpaper in WALLPAPERS.values():
+            self.assertIn(str(VISUAL_PACK / wallpaper), files)
+
+    def visual_theme(self, name):
+        return yaml.safe_load((ROOT / VISUAL_PACK / f"{name}.yml").read_text())
+
+    # @proves s-f5v8c2
+    # {#ut-c3r9w5}
+    def test_visual_styles_supply_independent_cursor_shapes(self):
+        for shape in ("block", "bar", "underline", "box"):
+            with self.subTest(shape=shape):
+                preset = self.visual_theme(f"cursor_{shape}")
+                self.assertEqual(preset["status(*)"]["cursor"]["shape"], shape)
+
+    # @proves s-n4q8m2
+    # {#ut-t5m2g7}
+    def test_visual_styles_supply_app_and_directory_title_formats(self):
+        app = self.visual_theme("title_app_status")
+        directory = self.visual_theme("title_directory")
+        self.assertIn("$app", app["status(working*)"]["title"])
+        self.assertRegex(directory["status(*)"]["title"], r"\$(dir|\{dir\})")
+
+    # @proves s-e3d7w6
+    # {#ut-v8h3s6}
+    def test_visual_styles_supply_distinct_wallpaper_images(self):
+        images = []
+        for name, status in (("wallpaper_blocked", "blocked"),
+                             ("wallpaper_error", "error*")):
+            preset = self.visual_theme(name)
+            path = WALLPAPERS[name]
+            self.assertEqual(preset[f"status({status})"]["wallpaper"], str(path))
+            image = (ROOT / VISUAL_PACK / path).read_bytes()
+            self.assertTrue(image.startswith(b"\x89PNG\r\n\x1a\n"))
+            images.append(image)
+        self.assertNotEqual(*images)
+
+    # @proves s-c6p9r2
+    # {#ut-k6q8x4}
+    def test_visual_styles_compose_palette_title_and_cursor_themes(self):
+        for name, expected in (
+            ("style_focus", {"nord", "title_app_status", "cursor_bar"}),
+            ("style_alert", {"github_dark_default", "title_working",
+                             "cursor_underline"}),
+        ):
+            with self.subTest(theme=name):
+                includes = {row["include"] for row in self.visual_theme(name)
+                            if "include" in row}
+                self.assertLessEqual(expected, includes)
+
     # @proves s-x5q3b8
     # @proves s-r6t4m2
     # @proves s-j7d2n5
@@ -86,6 +155,34 @@ class DistributionEvidenceTests(unittest.TestCase):
             f"global {ROOT} test --full",
             "python -B -m unittest discover -s test",
         ])
+
+    # @proves s-j8z4fv
+    # @proves s-w7r3kx
+    # {#ut-w5q9mv}
+    def test_pre_commit_validates_staged_theme_pack_with_the_full_gate(self):
+        self.command(
+            "git", 'printf "git %s\\n" "$*"; exit "$TEST_GIT_STATUS"\n',
+        )
+        self.command(
+            "concord",
+            'printf "concord %s\\n" "$*"; exit "$TEST_CONCORD_STATUS"\n',
+        )
+        for staged, validation in ((0, "validate"), (1, "validate --full")):
+            for validator_status in (0, 3):
+                with self.subTest(staged=staged, validator=validator_status):
+                    result = subprocess.run(
+                        [ROOT / ".githooks/pre-commit"], cwd=ROOT, env={
+                            **self.env,
+                            "TEST_GIT_STATUS": str(staged),
+                            "TEST_CONCORD_STATUS": str(validator_status),
+                        },
+                        capture_output=True, text=True, timeout=5,
+                    )
+                    self.assertEqual(result.stdout.splitlines(), [
+                        "git diff --cached --quiet -- modules/default-theme-pack/",
+                        f"concord {validation}",
+                    ])
+                    self.assertEqual(result.returncode, validator_status)
 
     # @proves s-c8h2df
     # @proves s-f6k3zp
@@ -152,6 +249,12 @@ fi
             self.assertTrue(expected)
             self.assertTrue(expected <= {theme.name for theme in registry.glob("*.yml")})
 
+    def verify_visual_theme_pack(self, registry):
+        for name, wallpaper in WALLPAPERS.items():
+            self.assertTrue((registry / f"{name}.yml").is_file())
+            self.assertEqual((registry / wallpaper).read_bytes(),
+                             (ROOT / VISUAL_PACK / wallpaper).read_bytes())
+
     def verify_no_enabled_apps(self):
         for name in (".zshrc", ".bashrc", ".tcshrc", ".codex/hooks.json",
                      ".claude/settings.json", "config/fish/config.fish"):
@@ -159,6 +262,7 @@ fi
 
     # @proves s-k2b6dx
     # @proves s-u4qh8p
+    # @proves s-h4m8j2
     # @proves s-e7tp5v
     # @proves s-n6d4yf
     # {#ut-t3f8rx}
@@ -171,6 +275,9 @@ fi
             installed = self.home / ".local/share/man" / path
             self.assertEqual(installed.read_bytes(), (ROOT / "man" / path).read_bytes())
         self.verify_both_theme_packs(local)
+        self.verify_visual_theme_pack(local.parent)
+        installed_app = self.home / ".local/share/tuicolors/app"
+        self.verify_visual_theme_pack(installed_app / VISUAL_PACK)
         self.verify_no_enabled_apps()
 
     # @proves s-v3rf9k
@@ -179,9 +286,19 @@ fi
     def test_npm_launcher_registers_both_packs_and_keeps_existing_themes(self):
         self.use_existing_python_environment()
         local = self.register_existing_theme()
+        manifest = json.loads((ROOT / "package.json").read_text())
+        stale_stamp = local.parent.parent / "npm-setup"
+        stale_stamp.write_text(f"{manifest['version']}:4", encoding="utf-8")
+        python = self.home / ".local/share/tuicolors/npm/venv/bin/python"
+        python.parent.mkdir(parents=True)
+        python.write_text(
+            f"#!/bin/sh\nexec {shlex.quote(sys.executable)} \"$@\"\n"
+        )
+        python.chmod(0o755)
         out = self.run_command(sys.executable, "bin/tuicolors-npm", "theme", "list")
         self.assertIn(local.stem, out.splitlines())
         self.verify_both_theme_packs(local)
+        self.verify_visual_theme_pack(local.parent)
         self.verify_no_enabled_apps()
 
     # @proves s-h5q8zb
@@ -266,6 +383,7 @@ esac
         return json.loads(result)
 
     # @proves s-c4j7vg
+    # @proves s-w2p6g3
     # @proves s-b2f6qd
     # @proves s-n6d4yf
     # @proves s-v8k3am
@@ -291,6 +409,7 @@ esac
             self.assertTrue(expected)
             self.assertEqual(expected, {file.name for file in
                                         (first / "libexec" / pack).glob("*.yml")})
+        self.verify_visual_theme_pack(first / "libexec" / VISUAL_PACK)
         self.assertEqual(config.read_text(), "# user settings\n")
         self.assertEqual(local.read_text(), "# local theme override\n")
         self.verify_no_enabled_apps()

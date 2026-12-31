@@ -16,7 +16,7 @@ from tuicolors_config import (
     GLOB_TOKENS, clear_scoped_variable, normalize_rules, set_allow_in_git,
     set_colors, set_palette, set_scoped_variable, set_theme, split_field_path,
 )
-from tuicolors_describe import describe
+from tuicolors_describe import describe, find_themes
 from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
 from tuicolors_platforms import macos_ghostty
@@ -215,6 +215,16 @@ def parse_args(argv):
             "setting or scoped field, such as "
             "'app(codex).status(working).colors.bg'"
         ),
+    )
+
+    search = add_command(sub, "find", "Search the theme catalog.").add_subparsers(
+        dest="subject", required=True
+    )
+    theme_search = add_command(
+        search, "themes", "Search theme names, descriptions, and settings."
+    )
+    theme_search.add_argument(
+        "pattern", metavar="PATTERN", help="case-insensitive substring or glob"
     )
 
     reset = add_command(
@@ -591,6 +601,8 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             shader_command(args)
         elif args.command == "describe":
             print(describe(directory, args.fields, current_app()), end="")
+        elif args.command == "find":
+            print(find_themes(args.pattern), end="")
         elif args.command == "reset":
             reset_config(directory)
         elif args.command == "statefile":

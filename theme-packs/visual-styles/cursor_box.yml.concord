@@ -1,0 +1,6 @@
+--- a/theme-packs/visual-styles/cursor_box.yml
++++ b/theme-packs/visual-styles/cursor_box.yml
+@@ -2,0 +3,3 @@
++@implements s-f5v8c2
++@tested-by #ut-c3r9w5
++#im-8e491f2c

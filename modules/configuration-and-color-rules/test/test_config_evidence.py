@@ -135,7 +135,6 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     # @proves s-3hwq9j
     # @proves s-8a7c4t
-    # @proves s-q3gn6r
     # @proves s-7t3nkq
     # @proves s-6crx8k
     # @proves s-u8qw6b
@@ -285,7 +284,6 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         })
 
     # @proves s-3hwq9j
-    # @proves s-q3gn6r
     # @proves s-w8k3yn
     # @proves s-b2wn6f
     # @proves s-j9sv3h
@@ -514,23 +512,36 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-tc0015
     # @proves s-tc0055
     # @proves s-tc0082
+    # @proves s-vr2n7m
     # {#ut-b9r5ph}
     def test_resolves_each_inherited_palette_field_and_value_independently(self):
         self.write(self.home_config, {
             "accent": "blue",
-            "theme": {"darker": {"colors": {"bg": "#010203", "font": "white"}}},
+            "theme": {"darker": {
+                "colors": {"bg": "#010203", "font": "white"},
+                "cursor": {"shape": "bar", "colors": {"bg": "green"}},
+                "selection": {"colors": {"font": "white"}},
+            }},
             "status(working)": {"colors": {
                 "bg": "$accent", "font": "$theme.darker.colors.font",
             }},
-            "status(completed)": {"colors": {"bg": "$theme.darker.colors.bg"}},
+            "status(completed)": "$theme.darker",
         })
         self.write(self.local, {"accent": "green", "theme": {
-            "darker": {"colors": {"font": "pink"}},
+            "darker": {"colors": {"font": "pink"},
+                       "cursor": {"colors": {"font": "white"}},
+                       "selection": {"colors": {"bg": "navy"}}},
         }})
         app = self.app()
         self.assertEqual(app.color("working"), [("green", None)])
         self.assertEqual(app.color("working", channel="font"), [("pink", None)])
         self.assertEqual(app.color("completed"), [("#010203", None)])
+        self.assertEqual(app.visuals("completed"), {
+            "cursor.shape": "bar", "cursor.colors.bg": [("green", None)],
+            "cursor.colors.font": [("white", None)],
+            "selection.colors.bg": [("navy", None)],
+            "selection.colors.font": [("white", None)],
+        })
 
     # @proves s-tc0037
     # @proves s-tc0054
@@ -625,6 +636,46 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.values["theme.lighter.colors.bg"].value, "teal")
         self.assertEqual(app.color("working"), [("navy", None)])
         self.assertEqual(app.color("working", channel="font"), [("yellow", None)])
+
+    # @proves s-nh2f6k
+    # @proves s-nv5d9m
+    # {#ut-q8mv9r}
+    def test_composed_variant_retains_independent_visual_fields_and_theme_name(self):
+        self.write(self.themes / "base-palette.yml", {"theme": {"lighter": {
+            "colors": {"bg": "navy", "font": "white"},
+            "cursor": {"shape": "bar", "colors": {"bg": "gold", "font": "black"}},
+            "selection": {"colors": {"bg": "teal", "font": "white"}},
+            "title": "s/^/Working: /",
+            "wallpaper": "art.png",
+            "shader": "pane-glow",
+        }}})
+        self.write(self.themes / "highlight.yml", {"theme": {"lighter": {
+            "cursor": {"colors": {"font": "navy"}},
+            "selection": {"colors": {"bg": "blue"}},
+        }}})
+        self.write(self.themes / "editor-style.yml", [
+            {"include": "base-palette"}, {"include": "highlight"},
+        ])
+        self.write(self.local, [
+            {"include": "base-palette"},
+            {"app(editor)": [
+                {"include": "editor-style"}, {"status(working)": "$theme.lighter"},
+            ]},
+        ])
+        app = self.app()
+        visual = app.visuals("working")
+        self.assertEqual(visual, {
+            "cursor.shape": "bar", "cursor.colors.bg": [("gold", None)],
+            "cursor.colors.font": [("navy", None)],
+            "selection.colors.bg": [("blue", None)],
+            "selection.colors.font": [("white", None)],
+            "title": TitleSubstitution.parse("s/^/Working: /"),
+            "wallpaper": str(self.themes / "art.png"), "shader": "pane-glow",
+        })
+        self.assertEqual(app.color("working"), [("navy", None)])
+        self.assertEqual(app.values["theme.name"].value, "editor-style")
+        self.assertEqual(self.app("viewer").values["theme.name"].value,
+                         "base-palette")
 
     # @proves s-tc0066
     # {#ut-m8b2qf}

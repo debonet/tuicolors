@@ -61,8 +61,12 @@ Statement ids: complete
 * {#s-3hwq9j <m-h6m4vs,arch} A status `wallpaper` accepts a nonempty file path, resolving relative paths from the file that defines the field and expanding `~/` from the user's home directory.
 * {#s-4d6vqw <m-h6m4vs,arch} A status `title` accepts a single sed-style `s/pattern/replacement/` substitution with an optional `g` flag.
 * {#s-v9k3fy <m-h6m4vs,arch} A title substitution accepts numbered capture references and `&` for the whole match in the replacement.
+* {#s-ty6q9p <m-v7q9jm} In a title replacement, `$app` and `${app}` expand to the application supplied to `.apply(original, app=...)`.
+* {#s-tt8k2r <m-v7q9jm} In a title replacement, `$dir` and `${dir}` expand to the working directory path supplied to `.apply(original, directory=...)`.
+* {#s-td4m7v <m-v7q9jm,arch} A backslash before the dollar sign keeps a title replacement variable literal.
+* {#s-tr5c8n <m-v7q9jm,arch} A title replacement inserts application and directory values literally, without interpreting any characters in the values as substitution syntax.
 * {#s-8a7c4t <m-h6m4vs,arch} A status `shader` accepts a lowercase extension identifier containing letters, digits, underscores, or hyphens and beginning with a letter or digit.
-* {#s-q3gn6r <m-h6m4vs} A status `cursor.shape` accepts `block`, `bar`, or `underline`, optionally prefixed by `blinking`.
+* {#s-bc7h4m <m-h6m4vs,m-v7q9jm} A `cursor.shape` accepts `block`, `box`, `bar`, or `underline`, optionally prefixed by `blinking`.
 * {#s-w8k3yn <m-n8c4yp,m-h6m4vs} The `cursor.colors.bg` and `cursor.colors.font` fields independently accept the color expressions and animations described in [Color expressions](#color-expressions) and [References](#references).
 * {#s-b4rv6x <m-n8c4yp,arch} A `cursor` rule outside a status applies to every status in its enclosing directory or application scope.
 * {#s-c7hf2z <m-n8c4yp} A rule such as `cursor: $theme.lighter` takes its cursor colors from the corresponding `colors` channels of the named theme variant after the configuration cascade.
@@ -107,25 +111,31 @@ Statement ids: complete
 
 * {#s-tc0068 <arch} An installed theme accepts a YAML mapping or a sequence of one-key entries.
 * {#s-tc0069 <m-d3v8b7} `include: name` inserts the installed theme's entries at the position of the include.
+* {#s-nh2f6k <m-v7q9jm,s-tc0069,s-tc0073} Including a named theme assigns that name to `theme.name` at the position and scope of the include, even when the theme contains only rules.
 * {#s-tc0070 <arch} An include may name a YAML file relative to the file containing the include.
+* {#s-nr8g4w <m-v7q9jm,s-tc0070} An include by YAML path leaves `theme.name` to the entries it expands.
 * {#s-tc0071 <m-d3v8b7} `theme: name` remains a legacy spelling for an installed theme reference.
 * {#s-tc0072 <arch} Directory and application scopes may contain color rules, named values, state-file settings, palette definitions, theme references, and child scopes.
 * {#s-tc0073 <m-d3v8b7} A theme's entries take the scope of the include.
 * {#s-tc0074 <arch} A theme may include other installed themes.
+* {#s-ni7c3q <m-v7q9jm,s-tc0074} A named theme's own `theme.name` takes precedence over the names of its constituent themes in the same scope.
 * {#s-tc0075 <arch} A theme may expand at more than one position.
 * {#s-tc0076 <arch} A `theme` mapping accepts a human-readable `description`.
 * {#s-tc0077 <arch} A `theme` mapping defines named palette variants, such as `lighter` and `darker`.
 * {#s-tc0078 <arch} A palette variant can contain a `colors` mapping with `bg` and `font` entries.
+* {#s-nv5d9m <m-v7q9jm,s-h9yc4k} A palette variant accepts `cursor`, `selection`, `title`, `wallpaper`, and `shader` fields alongside `colors`, using the same syntax as status visuals.
 * {#s-tc0079 <arch} A status accepts an inline `colors` mapping or a whole palette variant such as `$theme.darker`.
 * {#s-tc0080 <arch} A color channel accepts a palette field reference such as `$theme.darker.colors.bg` or `$theme.darker.colors.font`.
 * {#s-tc0081 <arch} Directory, app, and status selectors are optional.
 * {#s-tc0082 <arch} Palette fields follow the configuration cascade and can be overridden independently.
+* {#s-vr2n7m <m-v7q9jm,s-tc0082} When themes compose or override the same variant, each visual field cascades independently, including individual cursor and selection color channels.
 * {#s-tc0084 <arch} Bundled themes define palette variants independently of assignments to working and completed statuses.
 
 ## Theme installation and selection
 
 * {#s-tc0085 <arch} `tuicolors theme install [--replace] FILE` stores the theme in `$XDG_CONFIG_HOME/tuicolors/themes` or, by default, in `~/.config/tuicolors/themes`.
 * {#s-tc0086 <arch} The installed name is a lowercase identifier derived from the file's stem.
+* {#s-nm4r8p <m-v7q9jm,s-tc0086} Theme names can contain hyphens and underscores.
 * {#s-tc0087 <arch} Replacing an installed theme requires `--replace`.
 * {#s-tc0088 <arch} `tuicolors theme list` lists installed theme names.
 * {#s-tc0089 <arch} `tuicolors theme uninstall NAME` removes the installed theme and preserves its configuration references.
@@ -146,11 +156,13 @@ Statement ids: complete
 * {#s-f8nd6q <m-y6d4k2} Theme packs can be installed and updated independently of the tuicolors application.
 * {#s-c9qy2h <arch,m-y6d4k2} A theme installed from a pack resolves by the same name as the matching YAML theme installed individually.
 * {#s-d3vp9w <m-y6d4k2} The Default Theme Pack uses the same installation operation as other theme packs.
+* {#s-wa6p2x <m-v7q9jm,s-3hwq9j} Installing a theme from a file or pack carries its referenced wallpaper assets under `wallpapers/<theme-name>/` alongside the installed theme, preserving their relative paths.
 
 ### Coolors Trending Theme Pack
 
 * {#s-q9cx3m <arch,m-r4h8zk} The separately installable Coolors Trending Theme Pack contains between 180 and 220 distinct palettes from `https://coolors.co/palettes/trending`.
 * {#s-t6vq2b <arch,m-r4h8zk} Each Coolors theme assigns palette colors to the `colors.bg` and `colors.font` fields of its `lighter` and `darker` variants.
+* {#s-cc9g5r <m-v7q9jm,s-t6vq2b} Each Coolors theme provides a cursor background and foreground that coordinate with each of its two palette variants.
 * {#s-z8kn3p <arch,m-r4h8zk} Each Coolors theme's lighter background has higher luminance than its darker background.
 * {#s-h7dm4w <arch,m-r4h8zk} Each Coolors theme uses foreground and background colors chosen for legible contrast in each variant.
 * {#s-mx9t6c <m-rw7g2h} The Coolors Trending Theme Pack publishes its themes under names that omit the `coolors_` prefix.

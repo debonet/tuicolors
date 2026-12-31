@@ -1,0 +1,8 @@
+- include: github_dark_default
+- include: cursor_underline
+- include: title_working
+- include: wallpaper_blocked
+- theme:
+    description: Dark navy colors with an underline cursor, simple activity titles, and an amber blocked wallpaper.
+- status(blocked):
+    title: 's/^(.*)$/Blocked: \1/'

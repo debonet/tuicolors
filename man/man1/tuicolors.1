@@ -203,6 +203,12 @@ List installed themes and the bundled default with their descriptions.
 .It Cm describe theme Op Ar name
 Show the effective palette or, with a name, show that theme's
 description and YAML settings.
+.It Cm find themes Ar pattern
+Search installed themes and the bundled default by name, description, and
+setting keys or values, including settings from constituent themes.
+Matching ignores case.
+Supply a substring or quote a shell glob.
+Results list matching names and descriptions in alphabetical order.
 .It Cm reset Op Ar directory
 Restore the bundled home configuration and installed integration defaults
 when the target is the home directory.
@@ -251,6 +257,7 @@ tuicolors set theme.lighter.colors.bg '#123456'
 tuicolors color --state 'working-telnet' green
 tuicolors set theme random in ~/
 tuicolors describe 'app(codex).status(*).colors.bg'
+tuicolors find themes wallpaper
 tuicolors theme install --help
 .Ed
 .Sh SEE ALSO

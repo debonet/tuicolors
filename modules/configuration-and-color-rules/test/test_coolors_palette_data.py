@@ -57,3 +57,29 @@ class CoolorsPaletteDataTests(unittest.TestCase):
             low, high = sorted((bg, font))
             self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
         self.assertLess(*backgrounds)
+
+    # @proves s-cc9g5r
+    # {#ut-a4f9k2}
+    def test_cursor_colors_are_legible_and_coordinate_across_the_pack(self):
+        directory = ROOT / "theme-packs" / "coolors-trending"
+        for path in sorted(directory.glob("*.yml")):
+            content = path.read_text(encoding="utf-8")
+            swatches = set(content.splitlines()[0].rsplit("/", 1)[1].split("-"))
+            theme = yaml.safe_load(content)["theme"]
+            for label in ("darker", "lighter"):
+                with self.subTest(theme=path.stem, variant=label):
+                    terminal = theme[label]["colors"]
+                    cursor = theme[label]["cursor"]["colors"]
+                    self.assertEqual(set(cursor), {"bg", "font"})
+                    chosen = cursor["bg"].removeprefix("#")
+                    self.assertIn(chosen, swatches | {
+                        terminal["font"].removeprefix("#"), "000000", "ffffff",
+                    })
+                    terminal_bg, cursor_bg, cursor_font = (
+                        relative_luminance(bytes.fromhex(color.removeprefix("#")))
+                        for color in (terminal["bg"], cursor["bg"], cursor["font"])
+                    )
+                    low, high = sorted((terminal_bg, cursor_bg))
+                    self.assertGreaterEqual((high + 0.05) / (low + 0.05), 3)
+                    low, high = sorted((cursor_bg, cursor_font))
+                    self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)

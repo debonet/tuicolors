@@ -10,6 +10,8 @@ Statement ids: complete
 
 * {#s-e7yn9b <m-h6m4vs,arch} `set_cursor_shape(fd, shape)` sends DECSCUSR to the pane, using codes 2, 6, and 4 for steady block, bar, and underline, and codes 1, 5, and 3 for their blinking forms.
 * {#s-k5z4jc <m-h6m4vs,arch} `set_cursor_shape(fd, None)` sends DECSCUSR with code 0 to restore Ghostty's configured cursor style.
+* {#s-r4b7mw <m-v7q9jm,arch} `supports_cursor_shape(shape)` reports that Ghostty can apply block, bar, and underline with or without blinking and that hollow `box` shapes are unavailable for live changes.
+* {#s-u5k3wh <m-v7q9jm,arch} `set_cursor_shape(fd, shape)` leaves the terminal unchanged for `box` and `blinking box`.
 * {#s-fw6v2n <m-h6m4vs,arch} `set_cursor_color(fd, color)` sends OSC 12 to set the pane's cursor color independently of its shape and the text colors.
 * {#s-q8tr6c <m-h6m4vs,arch} `set_cursor_color(fd, None)` sends OSC 112 to restore the pane's default cursor color.
 * {#s-bv26py <m-n8c4yp,arch} The Ghostty adapter exposes cursor fill as its sole live cursor color control.

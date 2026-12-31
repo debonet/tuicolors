@@ -68,6 +68,7 @@ class SetupUnitTests(unittest.TestCase):
 
     # @proves s-k9r4dw
     # @proves s-w5g7zm
+    # @proves s-z4j6g8
     # {#ut-p6s9xd}
     def test_initialization_creates_home_defaults_and_installs_only_missing_themes(self):
         registry = self.home / "config"
@@ -75,13 +76,24 @@ class SetupUnitTests(unittest.TestCase):
             tuicolors_setup.initialize_profile(self.home)
             config = self.home / ".tuicolors"
             self.assertIn("include: default", config.read_text())
-            installed = registry / "tuicolors" / "themes" / "one_half_dark.yml"
+            themes = registry / "tuicolors" / "themes"
+            installed = themes / "one_half_dark.yml"
             self.assertTrue(installed.is_file())
+            visual = themes / "wallpaper_blocked.yml"
+            wallpaper = themes / "wallpapers/wallpaper_blocked/blocked.png"
+            bundled = ROOT / "theme-packs/visual-styles"
+            self.assertTrue(visual.is_file())
+            source = bundled / wallpaper.relative_to(themes)
+            self.assertEqual(wallpaper.read_bytes(), source.read_bytes())
             installed.write_text("# customized\n")
             config.write_text("# customized\n")
+            visual.write_text("# custom visual theme\n")
+            wallpaper.write_bytes(b"custom wallpaper")
             tuicolors_setup.initialize_profile(self.home)
             self.assertEqual(installed.read_text(), "# customized\n")
             self.assertEqual(config.read_text(), "# customized\n")
+            self.assertEqual(visual.read_text(), "# custom visual theme\n")
+            self.assertEqual(wallpaper.read_bytes(), b"custom wallpaper")
 
     # @proves s-e8r4nk
     # @proves s-o6j8wr

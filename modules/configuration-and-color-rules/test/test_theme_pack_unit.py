@@ -113,17 +113,19 @@ class ThemePackUnitTests(unittest.TestCase):
             )
             self.assertEqual({path.stem for path in self.installed.glob("*.yml")},
                              stock_names | {"ocean"})
-            [rule] = ThemeResolver().expand(
+            rule, identity = ThemeResolver().expand(
                 {"include": "ocean"}, self.workspace / ".tuicolors",
             )
             self.assertEqual(rule.value, {"colors": {"bg": "teal"}})
+            self.assertEqual(identity.value, {"name": "ocean"})
 
     # @proves s-tc0085
     # @proves s-tc0086
     # @proves s-tc0087
+    # @proves s-nm4r8p
     # {#ut-m7p2fd}
     def test_install_named_yaml_with_explicit_replacement(self):
-        theme = self.put_theme("ocean_2.yaml", palette("blue"))
+        theme = self.put_theme("deep-ocean_2.yaml", palette("blue"))
         invalid = self.put_theme("Ocean.yaml", palette("blue"))
         for environment, registry in (
             (self.env, self.installed),
@@ -131,7 +133,8 @@ class ThemePackUnitTests(unittest.TestCase):
         ):
             with self.subTest(registry=registry), patch.dict(os.environ, environment, clear=True):
                 install_theme(theme, replace=False, normalize=lambda value: value)
-                self.assertEqual((registry / "ocean_2.yml").read_text(), theme.read_text())
+                self.assertEqual((registry / "deep-ocean_2.yml").read_text(),
+                                 theme.read_text())
                 with self.assertRaisesRegex(ValueError, "use --replace"):
                     install_theme(theme, replace=False, normalize=lambda value: value)
                 with self.assertRaisesRegex(ValueError, "lowercase identifier"):
@@ -141,7 +144,7 @@ class ThemePackUnitTests(unittest.TestCase):
     # @proves s-tc0088
     # {#ut-v8f3nc}
     def test_list_reads_only_installed_theme_names(self):
-        for name in ("b.yml", "a.yml", "invalid-name.yml", "c.yaml"):
+        for name in ("b.yml", "a.yml", "invalid name.yml", "c.yaml"):
             write_text(self.installed / name, palette("blue"))
         (self.installed / "directory.yml").mkdir()
         with patch.dict(os.environ, self.env):
@@ -167,20 +170,28 @@ class ThemePackUnitTests(unittest.TestCase):
     # @proves s-tc0071
     # @proves s-tc0074
     # @proves s-tc0075
+    # @proves s-nh2f6k
+    # @proves s-nr8g4w
+    # @proves s-ni7c3q
     # {#ut-e8j7px}
     def test_named_includes_expand_in_place_and_can_repeat(self):
         write_text(self.installed / "blue.yml", "accent: blue\n")
         write_text(self.installed / "nested.yml", "- theme: blue\n- accent: teal\n")
         config = self.workspace / ".tuicolors"
+        write_text(self.workspace / "relative.yml", "accent: silver\n")
         with patch.dict(os.environ, self.env):
             result = list(ThemeResolver().expand([
                 {"accent": "red"},
                 {"include": "nested"},
+                {"include": "./relative.yml"},
                 {"include": "blue"},
             ], config))
         self.assertEqual([(rule.key, rule.value) for rule in result], [
             ("accent", "red"), ("accent", "blue"),
-            ("accent", "teal"), ("accent", "blue"),
+            ("theme", {"name": "blue"}),
+            ("accent", "teal"), ("theme", {"name": "nested"}),
+            ("accent", "silver"),
+            ("accent", "blue"), ("theme", {"name": "blue"}),
         ])
 
     # @proves s-tc0070
@@ -197,8 +208,69 @@ class ThemePackUnitTests(unittest.TestCase):
             resolver = ThemeResolver()
             [rule] = resolver.expand({"include": "config.yml"}, source)
             self.assertEqual(rule.value, "red")
-            [rule] = resolver.expand({"include": "coolors_onyx_denim"}, source)
+            rule, _ = resolver.expand({"include": "coolors_onyx_denim"}, source)
             self.assertEqual(rule.value, "black")
+
+    # @proves s-wa6p2x
+    # {#ut-az7s3k}
+    def test_theme_installs_only_its_referenced_wallpapers_for_file_and_pack(self):
+        portrait = Path("wallpapers/ocean/portrait.png")
+        landscape = Path("wallpapers/dune/assets/landscape.png")
+        ocean = self.put_theme("ocean.yml",
+                               f"theme:\n  lighter:\n    wallpaper: {portrait}\n")
+        self.put_theme("dune.yml", f"app(editor):\n  - status(blocked):\n"
+                                 f"      wallpaper: {landscape}\n")
+        for path, data in ((portrait, b"portrait"), (landscape, b"landscape")):
+            image = self.pack / path
+            image.parent.mkdir(parents=True, exist_ok=True)
+            image.write_bytes(data)
+        unused = portrait.with_name("unused.png")
+        (self.pack / unused).write_bytes(b"unused")
+        with patch.dict(os.environ, self.env):
+            install_theme(ocean, replace=False, normalize=lambda value: value)
+            self.assertEqual((self.installed / portrait).read_bytes(), b"portrait")
+            self.assertFalse((self.installed / landscape).exists())
+            self.assertFalse((self.installed / unused).exists())
+            (self.pack / portrait).write_bytes(b"changed")
+            install_theme(self.pack, replace=False,
+                          normalize=lambda value: value, skip_existing=True)
+            self.assertEqual((self.installed / portrait).read_bytes(), b"portrait")
+            self.assertEqual((self.installed / landscape).read_bytes(), b"landscape")
+            self.assertFalse((self.installed / unused).exists())
+            self.assertEqual((self.installed / "dune.yml").read_text(),
+                             (self.pack / "dune.yml").read_text())
+
+            (self.pack / landscape).unlink()
+            with self.assertRaisesRegex(ValueError, "cannot read wallpaper"):
+                install_theme(self.pack, replace=True, normalize=lambda value: value)
+            self.assertEqual((self.installed / portrait).read_bytes(), b"portrait")
+            self.assertEqual((self.installed / landscape).read_bytes(), b"landscape")
+
+    # @proves s-h5xy9z
+    # {#ut-sc8pn4}
+    def test_pack_failure_restores_updated_wallpapers_with_shared_basename(self):
+        for name in ("first", "second"):
+            path = Path("wallpapers") / name / "status.png"
+            self.put_theme(f"{name}.yml",
+                           f"status(working):\n  wallpaper: {path}\n")
+            source_image = self.pack / path
+            source_image.parent.mkdir(parents=True)
+            source_image.write_text(f"updated {name}")
+            write_text(self.installed / path, f"original {name}")
+
+        def fail_on_second(target, content):
+            if target.name == "second.yml":
+                raise OSError("simulated write failure")
+            write_text(target, content)
+
+        with patch.dict(os.environ, self.env):
+            with patch("tuicolors_themes.write_text", side_effect=fail_on_second):
+                with self.assertRaisesRegex(OSError, "simulated write failure"):
+                    install_theme(self.pack, replace=True, normalize=lambda value: value)
+        self.assertFalse((self.installed / "first.yml").exists())
+        for name in ("first", "second"):
+            path = self.installed / "wallpapers" / name / "status.png"
+            self.assertEqual(path.read_text(), f"original {name}")
 
     # @proves s-tc0099
     # @proves s-tc0100

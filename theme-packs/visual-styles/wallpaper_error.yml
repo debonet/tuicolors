@@ -1,0 +1,4 @@
+theme:
+  description: A large muted rose ERROR label on a dark red background.
+status(error*):
+  wallpaper: wallpapers/wallpaper_error/error.png

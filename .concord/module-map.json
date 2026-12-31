@@ -46,6 +46,7 @@
       "purpose": "Expose the commands and picker, install the application, and connect app hooks and terminal adapters.",
       "directory": "modules/cli-and-integrations",
       "source_files": [
+        ".githooks/pre-commit",
         "bin/tuicolors-npm",
         "bin/tuicolors_bootstrap.py",
         "concord.json",
@@ -55,7 +56,11 @@
         "install.sh",
         "man/man1/tuicolors.1",
         "man/man5/tuicolors.5",
-        "package.json"
+        "package.json",
+        "theme-packs/visual-styles/cursor_box.yml",
+        "theme-packs/visual-styles/style_focus.yml",
+        "theme-packs/visual-styles/title_app_status.yml",
+        "theme-packs/visual-styles/wallpaper_blocked.yml"
       ],
       "dependencies": [
         "module-1e293bb0f15d4053",

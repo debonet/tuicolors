@@ -9,7 +9,7 @@ from tuicolors_themes import rule_entries
 
 
 SHADER_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
-CURSOR_SHAPE = re.compile(r"(?:blinking )?(?:block|bar|underline)")
+CURSOR_SHAPE = re.compile(r"(?:blinking )?(?:block|box|bar|underline)")
 VARIANT = re.compile(r"\$theme\.[^\s.,$\[\]*?]+")
 VISUAL_FIELDS = frozenset({"wallpaper", "title", "shader"})
 PAIRED_VISUALS = frozenset({"cursor", "selection"})
@@ -31,7 +31,12 @@ def shader_name(value):
 # @implements s-4d6vqw
 # @implements s-v9k3fy
 # @implements s-c4x9jy
+# @implements s-ty6q9p
+# @implements s-tt8k2r
+# @implements s-td4m7v
+# @implements s-tr5c8n
 # @tested-by #ut-t4d7k2
+# @tested-by #ut-j6w2qb
 # #im-c4ec2a81
 @dataclass(frozen=True)
 class TitleSubstitution:
@@ -40,8 +45,31 @@ class TitleSubstitution:
     replacement: str
     count: int
 
-    def apply(self, original):
-        return self.pattern.sub(self.replacement, original, count=self.count)
+    def apply(self, original, *, app="", directory=""):
+        replacement = self._replacement_template(
+            self.replacement, app=app, directory=directory
+        )
+        return self.pattern.sub(replacement, original, count=self.count)
+
+    @staticmethod
+    def _replacement_template(replacement, *, app="", directory=""):
+        values = {"app": app, "dir": directory}
+
+        def expand_token(token):
+            escaped, braced, bare = token.groups()
+            if variable := braced or bare:
+                return str(values[variable]).replace("\\", r"\\")
+            if escaped is None:
+                return r"\g<0>"
+            if escaped in "123456789":
+                return rf"\g<{escaped}>"
+            return escaped.replace("\\", r"\\")
+
+        return re.sub(
+            r"\\(.)|&|\$(?:\{(app|dir)\}|(app|dir)(?!\w))",
+            expand_token,
+            replacement,
+        )
 
     @classmethod
     def parse(cls, source):
@@ -61,26 +89,17 @@ class TitleSubstitution:
         if match is None:
             raise ValueError(syntax_error)
 
-        def replacement_token(token):
-            escaped = token[1]
-            if escaped is None:
-                return r"\g<0>"
-            if escaped in "123456789":
-                return rf"\g<{escaped}>"
-            return escaped.replace("\\", r"\\")
-
         expression, replacement, flag = match.groups()
-        replacement = re.sub(r"\\(.)|&", replacement_token, replacement)
         try:
             pattern = re.compile(expression)
-            pattern.sub(replacement, "")
+            pattern.sub(cls._replacement_template(replacement), "")
         except re.error as exc:
             raise ValueError(f"invalid title substitution: {exc}") from exc
         return cls(source, pattern, replacement, 0 if flag else 1)
 
 
 # @implements s-3hwq9j
-# @implements s-q3gn6r
+# @implements s-bc7h4m
 # @implements s-w8k3yn
 # @implements s-b2wn6f
 # @implements s-j9sv3h
@@ -90,6 +109,7 @@ class TitleSubstitution:
 # @implements s-r5twq8
 # @tested-by #ut-v8f2p4
 # @tested-by #ut-w5k8h3
+# @tested-by #ut-q9k3nt
 # #im-1f965dae
 def visual_rule(field, rule, scope):
     value = rule.value
@@ -111,7 +131,9 @@ def visual_rule(field, rule, scope):
             else:
                 value = " ".join(value.split()) if isinstance(value, str) else ""
                 if not CURSOR_SHAPE.fullmatch(value):
-                    raise ValueError("expected [blinking] block, bar, or underline")
+                        raise ValueError(
+                            "expected [blinking] block, box, bar, or underline"
+                        )
     except (ValueError, OSError, OverflowError) as exc:
         raise rule.error(f"{scope}.{field}: {exc}") from exc
     return replace(rule, key=f"{scope}.{field}", value=value)

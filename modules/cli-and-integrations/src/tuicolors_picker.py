@@ -50,6 +50,9 @@ def viewport(columns, rows):
     )
 
 
+# @implements s-c4tb8w
+# @tested-by #ut-7g4k6m
+# #im-48ea311c
 def theme_preview(name, directory):
     source = directory / ".tuicolors"
     settings = AppRules()
@@ -58,7 +61,7 @@ def theme_preview(name, directory):
         if selector is None:
             settings.add(rule)
         elif selector[0] == "status":
-            settings.add_status(rule, selector[1])
+            settings.add_status(rule, selector[1], directory)
     config = AppConfig("theme preview", source, settings.colors, settings.values)
     palette = {}
     for variant in VARIANTS:

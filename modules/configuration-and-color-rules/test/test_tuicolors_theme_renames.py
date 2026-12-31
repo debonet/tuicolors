@@ -51,7 +51,7 @@ class ThemeRenameTests(unittest.TestCase):
         path.write_text(yaml.safe_dump(history), encoding="utf-8")
 
     def resolve(self, resolver, name):
-        [rule] = resolver.expand({"include": name}, self.directory / ".tuicolors")
+        rule, _ = resolver.expand({"include": name}, self.directory / ".tuicolors")
         return rule.value
 
     # @proves s-w6mv4z

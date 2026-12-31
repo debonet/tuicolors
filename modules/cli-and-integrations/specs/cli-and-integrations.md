@@ -29,6 +29,17 @@ Statement ids: complete
 * {#s-n6mp2v <arch,m-r4h8zk} A successful named or random `tuicolors set theme` records the applied theme's last-use time.
 * {#s-g5kd7x <arch,m-r4h8zk} A successful picker selection records the applied theme's last-use time.
 
+## Finding themes
+
+* {#s-p4c9mv <m-p6t4jw,s-tc0103} `tuicolors find themes PATTERN` searches the installed themes and bundled default independently of the active configuration.
+* {#s-a8n3qw <m-p6t4jw} A theme matches when its name, description, or a setting key or value matches the pattern.
+* {#s-r7h2zx <m-p6t4jw,s-tc0074} A composed theme is searchable by settings from its resolvable constituent themes.
+* {#s-m5e8bt <m-p6t4jw,arch} Theme search matches plain patterns as substrings and shell glob patterns as globs, both case-insensitively.
+* {#s-k6y3dg <m-p6t4jw,s-tc0103} The command prints one YAML entry per matching theme, keyed by name in alphabetical order and valued with its description.
+* {#s-w9u4pc <m-p6t4jw,arch} A search with no matches succeeds and prints an empty YAML mapping.
+* {#s-v2x8mj <m-p6t4jw,arch} An unreadable theme or constituent leaves the rest of the catalog searchable, including readable settings from the containing theme.
+* {#s-c7q5zr <m-p6t4jw,s-tc0115} Finding themes leaves the theme registry, configuration, session state, and theme history unchanged.
+
 ## Configuration inspection
 
 * {#s-r3v5g8 <m-y3k9fd,arch} An ordinary value under a specific status is available for inspection in that status.
@@ -40,6 +51,8 @@ Statement ids: complete
 * {#s-tc0108 <arch} A theme description may be supplied at the top level or under `theme`.
 * {#s-tc0109 <arch} `tuicolors describe` prints the combined configuration for the current directory as YAML.
 * {#s-tc0110 <arch} Describing the combined configuration merges compatible settings and preserves rule order where selectors overlap.
+* {#s-u2v7c9 <m-v7q9jm} `tuicolors describe` exposes the included theme name as `theme.name` in its configuration scope.
+* {#s-b5x8n2 <m-v7q9jm} `tuicolors describe theme.name` prints the effective theme name for the current context.
 * {#s-q9p3dw <m-y3k9fd,arch} `tuicolors describe FIELD [FIELD ...]` prints the requested fields with optional dot-separated `dir(PATH)`, `app(PATTERN)`, and `status(PATTERN)` selectors in that order.
 * {#s-g8v5dm <m-h6m4vs,m-n8c4yp,m-p9q6jf,arch} A scoped describe query shows the effective visual settings with independent `colors.bg` and `colors.font` members under `cursor` and `selection`.
 * {#s-r6v8hj <m-h6m4vs,arch} `tuicolors shader install FILE [--replace]` stores one nonempty UTF-8 `.glsl` extension under its filename's lowercase identifier in `$XDG_CONFIG_HOME/tuicolors/shaders`, with `~/.config` as the fallback for the config home.
@@ -110,6 +123,7 @@ Statement ids: complete
 * {#s-k8v2zr <arch,m-v4r7xz} Setup leaves app startup files and hooks untouched when all integrations are declined, no supported apps are detected, or a terminal is unavailable.
 * {#s-h3f6wb <arch,m-v4r7xz} Each integration's install and uninstall commands preserve unrelated shell startup statements and application hooks.
 * {#s-w5g7zm <arch,m-v4r7xz} Setup registers missing bundled themes and preserves existing home configuration and installed themes.
+* {#s-z4j6g8 <m-v7q9jm,s-w5g7zm} Setup registers missing themes and wallpaper images from the Visual Styles Theme Pack.
 
 ## Additional shell integrations
 

@@ -14,12 +14,14 @@ from tuicolors_themes import install_theme
 THEME_PACKS = (
     ROOT / "modules" / "default-theme-pack",
     ROOT / "theme-packs" / "coolors-trending",
+    ROOT / "theme-packs" / "visual-styles",
 )
 
 
 def initialize_profile(home):
     # @implements s-k9r4dw
     # @implements s-w5g7zm
+    # @implements s-z4j6g8
     # @tested-by #ut-p6s9xd
     # #im-d5b48e29
     config = home / ".tuicolors"

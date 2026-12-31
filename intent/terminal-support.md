@@ -83,3 +83,55 @@
 
 
   `tuicolors clear app(codex).cursor.colors`'
+* {#m-v7q9jm} USER: 'Next we need to revisit all our themes.
+
+  we have
+
+  ```
+  - theme:
+    description:
+    lighter:
+      colors:
+    darker:
+      colors:
+  ```
+
+  but we should also have standard slots for all the other things we''ve enabled
+
+
+  ```
+  - theme:
+    description:
+    lighter:
+      colors:
+      cursor:
+      wallpaper:
+      etc.
+    darker:
+      colors:
+  ```
+
+
+  Mission 1: revisit all our color themes and figure out coordinating cursor colors
+
+  Mission 2: make a few themes for cursor styles (also, I forgot to mention, we should also have a "box" style, which is a hollow "block")
+
+  Mission 3: make a few title themes, e.g. "s/(.*)/working:\\1" etc. This points out that we need to have accessible variables for that subsitution for the current directory and current app, e.g. "s/(.*)/($app):working:\\1"
+
+  Mission 4: make a couple of wallpaper themes (big text saying what state it''s in, e.g. "BLOCKED")
+
+  Mission 5: make some style themes which combine a bunch of the consituent themes (e.g. a color, title, cursor, etc)
+
+  Mission 6: it''s important that including a theme puts its name into the tuicolors hierarchy:
+
+  ```
+  - include foo-theme
+  ```
+
+  results in:
+
+  ```
+  - theme:
+    name: foo-theme
+    <contents of theme file>
+  ```'

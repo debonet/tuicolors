@@ -41,6 +41,7 @@ class GhosttyOscTests(unittest.TestCase):
 
     # @proves s-e7yn9b
     # @proves s-k5z4jc
+    # @proves s-r4b7mw
     # {#ut-n7k4ms}
     def test_cursor_shape_uses_each_terminal_style_and_reset(self):
         for shape, sequence in (
@@ -55,8 +56,20 @@ class GhosttyOscTests(unittest.TestCase):
             with self.subTest(shape=shape), patch.object(
                 macos_ghostty.os, "write"
             ) as write:
+                self.assertTrue(macos_ghostty.supports_cursor_shape(shape))
                 macos_ghostty.set_cursor_shape(9, shape)
                 write.assert_called_once_with(9, sequence)
+
+    # @proves s-r4b7mw
+    # @proves s-u5k3wh
+    # {#ut-y9t3xf}
+    def test_hollow_cursor_requests_do_not_write_a_sequence(self):
+        with patch.object(macos_ghostty.os, "write") as write:
+            for shape in ("box", "blinking box"):
+                with self.subTest(shape=shape):
+                    self.assertFalse(macos_ghostty.supports_cursor_shape(shape))
+                    macos_ghostty.set_cursor_shape(9, shape)
+            write.assert_not_called()
 
     # @proves s-fw6v2n
     # @proves s-q8tr6c

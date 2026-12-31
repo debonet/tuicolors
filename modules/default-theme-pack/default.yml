@@ -4,7 +4,15 @@ theme:
     colors:
       bg: 0.64 * gray
       font: default
+    cursor:
+      colors:
+        bg: '#f5f5f5'
+        font: '#525252'
   darker:
     colors:
       bg: black
       font: default
+    cursor:
+      colors:
+        bg: '#dedede'
+        font: '#000000'

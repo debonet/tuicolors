@@ -39,7 +39,8 @@ class Tuicolors < Formula
     (libexec/"modules/default-theme-pack").install Dir["modules/default-theme-pack/*.yml"],
                                                    "modules/default-theme-pack/LICENSE",
                                                    "modules/default-theme-pack/README.md"
-    (libexec/"theme-packs").install "theme-packs/coolors-trending"
+    (libexec/"theme-packs").install "theme-packs/coolors-trending",
+                                   "theme-packs/visual-styles"
     man1.install "man/man1/tuicolors.1"
     man5.install "man/man5/tuicolors.5"
 

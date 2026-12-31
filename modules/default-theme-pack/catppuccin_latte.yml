@@ -10,10 +10,18 @@ theme:
     colors:
       bg: '#bdd0f5'
       font: '#4c4f69'
+    cursor:
+      colors:
+        bg: '#8839ef'
+        font: '#ffffff'
   lighter:
     colors:
       bg: '#eff1f5'
       font: '#4c4f69'
+    cursor:
+      colors:
+        bg: '#1e66f5'
+        font: '#ffffff'
 status(error*):
   colors:
     bg: '#e6adbd'

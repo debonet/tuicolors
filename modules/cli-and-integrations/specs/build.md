@@ -13,6 +13,8 @@ Statement ids: complete
 * {#s-j2w5me <arch} `npm run test:unittest` runs the Python suite directly through unittest.
 * {#s-c8h2df <m-w2k3cx,m-n7r3pz} Concord indexes tuicolors's Python source and tests.
 * {#s-f6k3zp <arch,m-n7r3pz} Concord runs the Python test suite through pytest when measuring specification coverage.
+* {#s-j8z4fv <m-e7w2kh,s-r6t4m2} The pre-commit hook runs `concord validate --full` when staged changes include the bundled Default Theme Pack and `concord validate` otherwise.
+* {#s-w7r3kx <m-e7w2kh,s-r6t4m2} The pre-commit hook prevents a commit when Concord validation fails.
 
 ## Distribution and installation
 
@@ -29,3 +31,13 @@ Statement ids: complete
 * {#s-u4qh8p <arch,m-r4h8zk} The checkout installer registers the Coolors Trending Theme Pack alongside the Default Theme Pack.
 * {#s-v3rf9k <arch,m-r4h8zk} The npm launcher setup registers the Coolors Trending Theme Pack alongside the Default Theme Pack.
 * {#s-e7tp5v <arch,m-r4h8zk} Automatic installation of the Coolors Trending Theme Pack preserves already installed themes.
+* {#s-h4m8j2 <m-v7q9jm} The checkout installer registers the bundled Visual Styles Theme Pack with its wallpaper images.
+* {#s-r9d4n7 <m-v7q9jm} The npm distribution includes the Visual Styles Theme Pack and its wallpaper images for registration by the launcher.
+* {#s-w2p6g3 <m-v7q9jm} The Homebrew formula installs the Visual Styles Theme Pack and its wallpaper images as bundled package data.
+
+## Visual Styles Theme Pack
+
+* {#s-f5v8c2 <m-v7q9jm} The Visual Styles Theme Pack supplies separately selectable cursor-style themes, including a hollow block.
+* {#s-n4q8m2 <m-v7q9jm} The Visual Styles Theme Pack supplies separately selectable title themes, including one that uses the current app and one that uses the current directory.
+* {#s-e3d7w6 <m-v7q9jm} The Visual Styles Theme Pack supplies wallpaper themes with distinct text images for blocked and error states.
+* {#s-c6p9r2 <m-v7q9jm} The Visual Styles Theme Pack supplies composed themes that include a palette, a title theme, and a cursor-style theme.

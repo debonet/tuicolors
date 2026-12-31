@@ -93,8 +93,11 @@ class ColorTrack:
 class StatusVisuals:
     # @implements s-tm2m8j
     # @implements s-tm2m8k
+    # @implements s-w7a9kx
+    # @implements s-t4s9mq
     # @tested-by #ut-v7c4kl
     # @tested-by #ut-j8k6pf
+    # @tested-by #ut-p9z3mh
     # #im-b5139f2a
     def __init__(self, terminal, fd):
         self.fd = fd
@@ -103,6 +106,9 @@ class StatusVisuals:
             "wallpaper": getattr(terminal, "set_wallpaper", None),
             "shader": getattr(terminal, "set_shader", None),
         }
+        self.supports_cursor_shape = getattr(
+            terminal, "supports_cursor_shape", lambda shape: True,
+        )
         self.paint_title = getattr(terminal, "set_title", None)
         self.selection = {}
         self.pending = {}
@@ -116,9 +122,12 @@ class StatusVisuals:
             if value == self.selection.get(field):
                 continue
             self.selection[field] = value
+            available = paint is not None
+            if available and field == "cursor.shape" and value is not None:
+                available = self.supports_cursor_shape(value)
             if paint is not None:
-                self.pending[field] = value
-            elif value is not None:
+                self.pending[field] = value if available else None
+            if not available and value is not None:
                 log_error(f"{field} is unavailable in this terminal: {value}")
 
     def update(self, *, retry=True):
@@ -285,6 +294,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tm2m8l
     # @implements s-tm2m8n
     # @implements s-tm2m8q
+    # @implements s-n2gv5h
+    # @implements s-c6p8qx
     # #im-a562b0fe
     # @tested-by #ut-k7w4fn
     # @tested-by #ut-m7j9rb
@@ -296,6 +307,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @tested-by #ut-k7r5ht
     # @tested-by #ut-c4b6nm
     # @tested-by #ut-s6n2hp
+    # @tested-by #ut-a4cm6d
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
     optional_painters = {
         channel: paint
@@ -434,7 +446,9 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                     for track in tracks.values():
                         track.next_paint = 0.0
                 if title_rule is not None and title is not None:
-                    new_title = title_rule.apply(title)
+                    new_title = title_rule.apply(
+                        title, app=plan[1], directory=str(plan[0].absolute()),
+                    )
                     visuals.update_title((new_title or None)
                                          if new_title != title else None)
                 next_title = now + 2
