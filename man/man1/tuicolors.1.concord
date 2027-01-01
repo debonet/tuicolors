@@ -1,13 +1,14 @@
 --- a/man/man1/tuicolors.1
 +++ b/man/man1/tuicolors.1
-@@ -1,0 +2,6 @@
+@@ -1,0 +2,7 @@
 +@implements s-yr5j82
++@implements s-n4v7jk
 +@implements s-j2n8v6
 +@implements s-a9b3wn
 +@implements s-r1k7mt
 +@tested-by #ut-g4v8xj
 +#im-a9bd8a2e
-@@ -291,0 +298,3 @@
+@@ -292,0 +300,3 @@
 +@implements s-a9dp4w
 +@tested-by #ut-s6ch8p
 +#im-d0f317bc

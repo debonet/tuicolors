@@ -187,6 +187,7 @@ Statement ids: complete
 ## Command documentation
 
 * {#s-p3fx9a <m-h2r9kv} `tuicolors --help` lists the public commands with short descriptions.
+* {#s-q8j4vw <m-f7q4vn,m-v4p8sx} The CLI help explains that setup initializes home settings, app installation references the packaged theme when available, theme listing includes bundled and personal themes, and theme uninstallation removes personal themes.
 * {#s-y8m3wf <m-r5j8vk,arch} `tuicolors --version` prints the release number used for new configuration and session state files.
 * {#s-d4j7vc <m-v6k2hp} `tuicolors -v` prints the same release number as `tuicolors --version`.
 * {#s-z4th8n <m-h2r9kv} The top-level help synopsis and command list exclude private entry points.
@@ -195,6 +196,7 @@ Statement ids: complete
 * {#s-j6w2pb <m-h2r9kv} Help for a command that accepts a configuration edit target describes the `in DIRECTORY` form.
 * {#s-c7m4rg <arch,m-h2r9kv} Top-level help identifies the `tuicolor` alias and the installed manual pages.
 * {#s-yr5j82 <m-h2r9kv} The section 1 `tuicolors` manual page documents the public command syntax, option defaults, and examples.
+* {#s-n4v7jk <m-f7q4vn,m-v4p8sx} The section 1 manual documents the `include: app(APP)` entry written by app installation and distinguishes shared themes from personal themes in the theme commands.
 * {#s-w3kt8n <m-h2r9kv} The section 5 `tuicolors` manual page documents configuration locations, precedence, rule syntax, color expressions, and the state file format.
 * {#s-r1k7mt <m-r5j8vk} The section 1 `tuicolors` manual page documents the required reason and optional process owner for state-setting commands.
 * {#s-k2j8vr <m-k6r4yp,s-w3kt8n} The section 5 `tuicolors` manual page documents how a total duration bounds a nested color pattern or reference while preserving its internal frame timing.

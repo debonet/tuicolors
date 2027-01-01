@@ -320,7 +320,7 @@ class TuicolorsTests(unittest.TestCase):
     # @proves s-5c0057
     # @proves s-5c0044
     # @proves s-tc0116
-    # @proves s-f8d3w1
+    # @proves s-v5q8kn
     # @proves s-kg7jra
     # @proves s-tc0159
     # @proves s-v2f9gt
@@ -598,7 +598,7 @@ class TuicolorsTests(unittest.TestCase):
 
         file = yaml.safe_load(self.states.read_bytes())
         self.assertEqual(file["version"], self.cli("--version").stdout.strip())
-        record = file["states"]["app(editor)"]["compile"]
+        record = file["states"]["app(editor)"]["state(compile)"]
         self.assertEqual(record["state"], "working")
         self.assertEqual(record["pid"], pid)
         self.assertEqual(record["reason"], "Compiling the editor")
@@ -2258,16 +2258,16 @@ class TuicolorsTests(unittest.TestCase):
             ("pick",): ("THEME-FIELD", "in DIRECTORY"),
             ("theme",): ("install", "list", "uninstall"),
             ("theme", "install"): ("--replace", "FILE"),
-            ("theme", "list"): ("installed themes",),
-            ("theme", "uninstall"): ("NAME",),
+            ("theme", "list"): ("bundled and personal themes",),
+            ("theme", "uninstall"): ("NAME", "personal theme"),
             ("describe",): ("FIELD", "theme [NAME]", "themes"),
             ("find",): ("themes",),
             ("find", "themes"): ("PATTERN", "case-insensitive"),
             ("reset",): ("in DIRECTORY",),
             ("allow-in-git",): ("true", "false", "in DIRECTORY"),
-            ("install",): ("codex", "zsh"),
+            ("install",): ("codex", "zsh", "include: app(APP)"),
             ("uninstall",): ("codex", "zsh"),
-            ("setup",): ("bundled themes", "choose app integrations"),
+            ("setup",): ("home configuration", "choose app integrations"),
         }
         before = set(self.root.rglob("*"))
         for command, phrases in cases.items():

@@ -475,9 +475,9 @@ class SetupTests(unittest.TestCase):
                 self.assertFalse((self.project / ".tuicolors-state").exists())
                 sessions = document["states"].get("app(claude)", {})
                 if state is None:
-                    self.assertNotIn("conversation", sessions)
+                    self.assertNotIn("state(conversation)", sessions)
                 else:
-                    record = sessions["conversation"]
+                    record = sessions["state(conversation)"]
                     self.assertEqual(record["state"], state)
                     self.assertEqual(record["pid"], os.getpid())
                     if state == "blocked":

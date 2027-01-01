@@ -7,7 +7,7 @@ Statement ids: complete
 * {#s-tc0116 <arch} The state file is separate from configuration.
 * {#s-tc0117 <arch} State writers use a lock to serialize read-modify-write updates.
 * {#s-tc0118 <arch} State writers replace the state file atomically.
-* {#s-f8d3w1 <m-r5j8vk} The state file contains a `states` mapping keyed by `app(APP)`, each of whose values is a mapping of session IDs to records with `state`, `pid`, `timestamp`, and `reason` fields.
+* {#s-v5q8kn <m-r5j8vk,m-k7v4cm} The state file contains a `states` mapping keyed by `app(APP)`, each of whose values maps `state(SESSION_ID)` to records with `state`, `pid`, `timestamp`, and `reason` fields.
 * {#s-r3h7w8 <m-r5j8vk,arch} Each session record's `timestamp` represents the time of the update in UTC.
 * {#s-tc0120 <arch} Session IDs are unique within an app's entries, allowing different apps to use the same session ID.
 * {#s-v2f9gt <m-r5j8vk,arch} Session state writes use the app's configured state file.
@@ -18,13 +18,13 @@ Statement ids: complete
 version: 5.0.0
 states:
   app(zsh):
-    '4021':
+    state(4021):
       state: working-telnet
       pid: 4021
       timestamp: '2027-01-01T12:30:00Z'
       reason: telnet example.net
   app(codex):
-    example-session:
+    state(example-session):
       state: blocked
       pid: 8131
       timestamp: '2027-01-01T12:30:30Z'
@@ -36,6 +36,8 @@ states:
 * {#s-h9r5dw <m-r5j8vk,arch} Every read of an existing state file checks its version against the running major version.
 * {#s-x4v6jp <m-r5j8vk,arch} When the running major version differs, each registered migration advances the document to its own target version until the document reaches the running major version.
 * {#s-c9v4fk <m-r5j8vk} The migration to version 5 replaces the unversioned or version 4 state stack with an empty `states` mapping.
+* {#s-w8m4kj <m-k7v4cm,arch} Reading a version 5 state file with bare session keys wraps those keys in `state(...)` under the writer lock and preserves their record values.
+* {#s-b6j8qp <m-k7v4cm,s-tc0120,arch} If the same session is present in bare and wrapped form within an app, state operations report the duplicate and preserve the file.
 * {#s-g6f2ra <m-r5j8vk,arch} A successful state-file migration atomically persists the new document using the same lock as state writers.
 * {#s-d7qw4r <m-r5j8vk,arch} A state file with a malformed version or without a complete migration path raises an error and is preserved.
 * {#s-h7w8jk <m-r5j8vk,arch} Reading an absent state file returns empty session state without creating the file.

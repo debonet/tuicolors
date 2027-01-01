@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-VERSION = "5.0.0"
+VERSION = "5.0.1"
 DEFAULT_STATE_FILE = ".tuicolors-state"
 STATE_IGNORE_RULES = (os.fsencode(DEFAULT_STATE_FILE), os.fsencode(f"{DEFAULT_STATE_FILE}.lock"))
 CONFIG_POLICY_MARKER = b"# tuicolors allow-in-git"
@@ -156,6 +156,11 @@ def serialize_versioned(document):
     return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
 
 
+def running_version(document):
+    return {"version": VERSION, **{key: value for key, value in document.items()
+                                    if key != "version"}}
+
+
 def read_versioned(path, migrations, *, default, with_node=False,
                    persist=True, versioned=has_version):
     # @implements s-5c0069
@@ -170,6 +175,7 @@ def read_versioned(path, migrations, *, default, with_node=False,
             previous, node = versioned_yaml(path, default)
             document = migrate_version(path, previous, migrations, versioned=versioned)
             if document is not previous:
+                document = running_version(document)
                 write_text(path, serialize_versioned(document))
     if with_node and document is not previous:
         _, node = parse_yaml(serialize_versioned(document))
@@ -186,7 +192,7 @@ def update_versioned(path, migrations, edit, *, default, versioned=has_version):
         document = migrate_version(path, previous, migrations, versioned=versioned)
         updated = edit(document)
         if updated != previous:
-            updated = {"version": VERSION, **{k: v for k, v in updated.items() if k != "version"}}
+            updated = running_version(updated)
             write_text(path, serialize_versioned(updated))
         return updated
 

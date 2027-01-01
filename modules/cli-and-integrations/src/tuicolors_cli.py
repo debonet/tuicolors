@@ -68,6 +68,7 @@ def parse_args(argv):
     # @implements s-x4r8kf
     # @implements s-ht8p5r
     # @implements s-p3fx9a
+    # @implements s-q8j4vw
     # @implements s-z4th8n
     # @implements s-vx7d4m
     # @implements s-k8q3zn
@@ -98,7 +99,7 @@ def parse_args(argv):
         sub, "restart", "Restart every running monitor with this installation."
     )
     add_command(
-        sub, "setup", "Set up bundled themes and choose app integrations."
+        sub, "setup", "Initialize the home configuration and choose app integrations."
     )
 
     for name, summary in (
@@ -202,17 +203,17 @@ def parse_args(argv):
     themes = add_command(sub, "theme", "Manage installed themes.").add_subparsers(
         dest="action", required=True
     )
-    install = add_command(themes, "install", "Install a YAML theme or a theme pack.")
+    install = add_command(themes, "install", "Install a personal YAML theme or theme pack.")
     install.add_argument(
-        "--replace", action="store_true", help="replace a theme of the same name"
+        "--replace", action="store_true", help="replace a personal theme of the same name"
     )
     install.add_argument(
         "file", type=Path, metavar="FILE|DIRECTORY",
         help="one YAML theme file or a directory containing a theme pack",
     )
-    add_command(themes, "list", "List installed themes.")
-    uninstall = add_command(themes, "uninstall", "Remove an installed theme.")
-    uninstall.add_argument("name", metavar="NAME", help="installed theme name")
+    add_command(themes, "list", "List bundled and personal themes.")
+    uninstall = add_command(themes, "uninstall", "Remove a personal theme.")
+    uninstall.add_argument("name", metavar="NAME", help="personal theme name")
 
     shaders = add_command(sub, "shader", "Manage installed shaders.").add_subparsers(
         dest="action", required=True
@@ -272,10 +273,12 @@ def parse_args(argv):
         help="permit or prevent tracking (default: %(default)s)",
     )
     for name, summary in (
-        ("install", "Install an application integration and its bundled theme, if present."),
+        ("install", "Install an application integration."),
         ("uninstall", "Remove an application integration."),
     ):
-        integration = add_command(sub, name, summary)
+        epilog = ("If the app has a theme, ~/.tuicolors references its packaged theme "
+                  "with 'include: app(APP)'." if name == "install" else None)
+        integration = add_command(sub, name, summary, epilog=epilog)
         integration.add_argument(
             "app", choices=APPS, help="application integration"
         )

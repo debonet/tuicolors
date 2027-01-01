@@ -12,19 +12,18 @@ named includes after the palette in `.tuicolors`.
 | `style_focus` | Nord, bar cursor, and app and activity titles |
 
 ```sh
-tuicolors theme install theme-packs/visual-styles
 tuicolors set theme style_focus
 ```
 
 The `style_focus` theme references `nord` from
-the [Default Theme Pack](../../modules/default-theme-pack/README.md). Tuicolors
-setup registers both packs. If you install the Visual Styles pack separately,
-install the Default Theme Pack to use `style_focus`.
+the [Default Theme Pack](../../modules/default-theme-pack/README.md). Both are
+included in the shared installation. If you install personal copies of this
+pack separately, `style_focus` still needs `nord` in the theme catalog.
 
 ```yaml
-- include: nord
-- include: cursor_underline
-- include: title_directory
+- include: theme(nord)
+- include: theme(cursor_underline)
+- include: theme(title_directory)
 ```
 
 Live hollow cursor support depends on the terminal adapter. Ghostty's live

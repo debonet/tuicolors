@@ -14,6 +14,7 @@ from tuicolors_processes import process_info as _process_info
 
 PRIORITY = {"completed": 0, "active": 1, "working": 2, "error": 4, "blocked": 5}
 APP_SELECTOR = re.compile(r"app\(([^()]+)\)")
+SESSION_SELECTOR = re.compile(r"state\((.*)\)", re.DOTALL)
 EMPTY_STATE = {"version": VERSION, "states": {}}
 
 
@@ -49,12 +50,14 @@ def _stamp(value):
     return _timestamp(value).isoformat().replace("+00:00", "Z")
 
 
-# @implements s-f8d3w1
+# @implements s-v5q8kn
 # @implements s-r3h7w8
 # @implements s-q4fx6v
+# @implements s-b6j8qp
 # @tested-by #ut-d6f3w8
+# @tested-by #ut-b4w9xm
 # #im-9f78a410
-def read_states(document):
+def read_states(document, *, preserve_timestamps=False):
     states = document.get("states", {})
     if not isinstance(states, dict):
         raise ValueError("states must be a mapping of app selectors to sessions")
@@ -65,23 +68,37 @@ def read_states(document):
         if match is None or not _text(match[1]) or not isinstance(sessions, dict):
             raise ValueError("states must map app(NAME) selectors to session mappings")
         records = apps.setdefault(match[1], {})
-        for session, record in sessions.items():
+        for key, record in sessions.items():
+            wrapped = SESSION_SELECTOR.fullmatch(key) if isinstance(key, str) else None
+            session = wrapped[1] if wrapped else key
             if not _text(session) or not isinstance(record, dict):
                 raise ValueError("session IDs must be nonempty and map to records")
+            if session in records:
+                raise ValueError(f"duplicate session {session!r} in {selector}")
             if not _text(record.get("state")) or not _text(record.get("reason")):
                 raise ValueError("session records require a nonempty state and reason")
             if not _positive_pid(record.get("pid")):
                 raise ValueError("session records require a positive integer PID")
-            records[session] = {
-                **record, "timestamp": _stamp(record.get("timestamp")),
-            }
+            timestamp = _stamp(record.get("timestamp"))
+            records[session] = record if preserve_timestamps else {**record, "timestamp": timestamp}
     return apps
 
 
 def _state_document(document, states):
     return {**document, "states": {
-        f"app({app})": sessions for app, sessions in states.items() if sessions
+        f"app({app})": {f"state({session})": record for session, record in sessions.items()}
+        for app, sessions in states.items() if sessions
     }}
+
+
+def _wrap_session_keys(document):
+    states = document.get("states", {})
+    if isinstance(states, dict) and any(
+        isinstance(key, str) and SESSION_SELECTOR.fullmatch(key) is None
+        for sessions in states.values() if isinstance(sessions, dict) for key in sessions
+    ):
+        return _state_document(document, read_states(document, preserve_timestamps=True))
+    return document
 
 
 def _owner_validity(app, record, process):
@@ -98,7 +115,7 @@ def _owner_validity(app, record, process):
 # @tested-by #ut-x8m2v6
 # #im-5abc0754
 def _prune_states(document):
-    states = read_states(document)
+    states = read_states(document, preserve_timestamps=True)
     processes = {}
     changed = False
     for app, sessions in states.items():
@@ -109,7 +126,7 @@ def _prune_states(document):
             if _owner_validity(app, record, processes[pid]) is False:
                 del sessions[session]
                 changed = True
-    return _state_document(document, states) if changed else document
+    return _state_document(document, states) if changed else _wrap_session_keys(document)
 
 
 # @implements s-h9r5dw
@@ -118,6 +135,7 @@ def _prune_states(document):
 # @implements s-d7qw4r
 # @implements s-h7w8jk
 # @implements s-q4fx6v
+# @implements s-w8m4kj
 # @tested-by #ut-f3g4v8
 # @tested-by #ut-w3h8b5
 # #im-eada0276
@@ -128,6 +146,10 @@ def read_state_file(path, *, prune=False):
         )
     else:
         document = read_versioned(path, STATE_MIGRATIONS, default=EMPTY_STATE)
+        if _wrap_session_keys(document) is not document:
+            document = update_versioned(
+                path, STATE_MIGRATIONS, _wrap_session_keys, default=EMPTY_STATE,
+            )
     return read_states(document)
 
 
@@ -160,7 +182,7 @@ def set_state(directory, app, session, state, reason=None, *, pid=None,
     # @implements s-tc0116
     # @implements s-tc0117
     # @implements s-tc0118
-    # @implements s-f8d3w1
+    # @implements s-v5q8kn
     # @implements s-r3h7w8
     # @implements s-tc0120
     # @implements s-tc0159
@@ -187,16 +209,16 @@ def set_state(directory, app, session, state, reason=None, *, pid=None,
     path = Config(directory).for_app(app).path
 
     def edit(document):
-        states = read_states(document)
+        states = read_states(document, preserve_timestamps=True)
         sessions = states.setdefault(app, {})
         previous = sessions.get(session)
         if state is None:
             if previous is None:
-                return document
+                return _wrap_session_keys(document)
             del sessions[session]
         elif (keep_blocked and previous is not None
               and previous["state"] == "blocked"):
-            return document
+            return _wrap_session_keys(document)
         else:
             owner = pid if pid is not None else _resolve_owner_pid(app, previous)
             sessions[session] = {

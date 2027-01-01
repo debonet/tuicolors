@@ -22,11 +22,10 @@ from tuicolors_bootstrap import add_module_paths
 add_module_paths()
 
 from tuicolors_config import Config
-from tuicolors_state import SHELL_APPS, selected_state, set_state
+from tuicolors_state import SHELL_APPS, VERSION, selected_state, set_state
 import tuicolors_state
 
 
-VERSION = "5.0.0"
 TIMESTAMP = "2027-01-01T12:30:00Z"
 
 
@@ -38,7 +37,8 @@ def record(state, *, pid=8121, timestamp=TIMESTAMP, reason="test command"):
 
 def state_document(states):
     return {"version": VERSION, "states": {
-        f"app({app})": sessions for app, sessions in states.items()
+        f"app({app})": {f"state({session})": record for session, record in sessions.items()}
+        for app, sessions in states.items()
     }}
 
 
@@ -62,7 +62,7 @@ class StateEvidenceTests(unittest.TestCase):
         self.state.write_text(yaml.safe_dump(state_document(states), sort_keys=False))
 
     # @proves s-tc0116
-    # @proves s-f8d3w1
+    # @proves s-v5q8kn
     # @proves s-r3h7w8
     # @proves s-w2v9f3
     # @proves s-tc0120
@@ -79,8 +79,8 @@ class StateEvidenceTests(unittest.TestCase):
         self.assertEqual(document["version"], VERSION)
         self.assertEqual(set(document["states"]), {"app(shell)", "app(editor)"})
         snapshot = document["states"]
-        self.assertEqual(snapshot["app(shell)"]["shared"]["state"], "working")
-        editor = snapshot["app(editor)"]["shared"]
+        self.assertEqual(snapshot["app(shell)"]["state(shared)"]["state"], "working")
+        editor = snapshot["app(editor)"]["state(shared)"]
         changed = datetime.fromisoformat(editor["timestamp"].replace("Z", "+00:00"))
         self.assertEqual(changed.tzinfo, timezone.utc)
         self.assertEqual(editor, record(
@@ -93,7 +93,7 @@ class StateEvidenceTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(), original)
         self.assertFalse(self.config.with_suffix(".bak").exists())
 
-    # @proves s-f8d3w1
+    # @proves s-v5q8kn
     # @proves s-r3h7w8
     # @proves s-q4fx6v
     # {#ut-d6f3w8}
@@ -121,7 +121,7 @@ class StateEvidenceTests(unittest.TestCase):
 
         with self.state.open() as previous, patch.object(Path, "replace", verify_replace):
             set_state(self.directory, "editor", "one", "completed", "lint src", pid=10)
-            old_record = yaml.safe_load(previous)["states"]["app(editor)"]["one"]
+            old_record = yaml.safe_load(previous)["states"]["app(editor)"]["state(one)"]
             self.assertEqual(old_record["state"], "linting")
         self.assertEqual(tuicolors_state.read_state_file(self.state)["editor"]["one"]["state"], "completed")
 
@@ -140,6 +140,7 @@ class StateEvidenceTests(unittest.TestCase):
     # @proves s-g6f2ra
     # @proves s-h7w8jk
     # @proves s-q4fx6v
+    # @proves s-w8m4kj
     # {#ut-f3g4v8}
     def test_read_migrates_existing_legacy_state_under_the_writer_lock(self):
         self.assertEqual(tuicolors_state.read_state_file(self.state), {})
@@ -164,6 +165,43 @@ class StateEvidenceTests(unittest.TestCase):
         self.write_states(records)
         self.assertEqual(tuicolors_state.read_state_file(self.state), records)
 
+        stored = record("working", timestamp="2027-01-01T13:30:00+01:00",
+                        reason="Scan the workspace\nReview results")
+        other = record("blocked", pid=44)
+        legacy = {"version": "5.0.0", "states": {"app(editor)": {
+            "old": stored, "state(other)": other,
+        }}}
+        for prune in (False, True):
+            with self.subTest(prune=prune):
+                self.state.write_text(yaml.safe_dump(legacy, sort_keys=False))
+                with patch.object(Path, "replace", verify_replace), patch.object(
+                    tuicolors_state, "_process_info", return_value=None,
+                ):
+                    result = tuicolors_state.read_state_file(self.state, prune=prune)
+                self.assertEqual(result, {"editor": {
+                    "old": {**stored, "timestamp": TIMESTAMP}, "other": other,
+                }})
+                self.assertEqual(yaml.safe_load(self.state.read_text()), state_document({
+                    "editor": {"old": stored, "other": other},
+                }))
+                inode = self.state.stat().st_ino
+                self.assertEqual(tuicolors_state.read_state_file(self.state), result)
+                self.assertEqual(self.state.stat().st_ino, inode)
+
+    # @proves s-b6j8qp
+    # {#ut-b4w9xm}
+    def test_duplicate_bare_and_wrapped_session_keys_leave_the_file_intact(self):
+        self.state.write_text(yaml.safe_dump({"version": VERSION, "states": {
+            "app(editor)": {"duplicate": record("working"),
+                            "state(duplicate)": record("completed")},
+        }}))
+        original = self.state.read_bytes()
+        with self.assertRaisesRegex(ValueError, "duplicate.*duplicate"):
+            tuicolors_state.read_state_file(self.state)
+        with self.assertRaisesRegex(ValueError, "duplicate.*duplicate"):
+            set_state(self.directory, "editor", "duplicate", None)
+        self.assertEqual(self.state.read_bytes(), original)
+
     # @proves s-c9v4fk
     # {#ut-r9m5x4}
     def test_version_five_migration_discards_unversioned_and_version_four_records(self):
@@ -171,7 +209,7 @@ class StateEvidenceTests(unittest.TestCase):
         for major, version in ((0, {}), (4, {"version": "4.0.2"})):
             with self.subTest(major=major):
                 migrated = tuicolors_state.STATE_MIGRATIONS[major]({**version, **stack})
-                self.assertEqual(migrated, state_document({}))
+                self.assertEqual(migrated, {"version": "5.0.0", "states": {}})
 
     # @proves s-x4v6jp
     # @proves s-d7qw4r

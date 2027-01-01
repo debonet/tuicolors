@@ -29,7 +29,7 @@ Use the sequence form to repeat a key such as
 .Ic include .
 The canonical hierarchy is directory, application, then state. For example
 .Bd -literal -offset indent
-version: 5.0.0
+version: 5.0.1
 rules:
   - include: theme(default)
   - dir(*):
@@ -396,10 +396,10 @@ Each entry records the state, owner PID, UTC timestamp, and reason for an
 application session. The header records the Tuicolors release that wrote it.
 For example
 .Bd -literal -offset indent
-version: 5.0.0
+version: 5.0.1
 states:
   app(codex):
-    example-session:
+    state(example-session):
       state: working
       pid: 4021
       timestamp: '2027-01-01T12:00:00Z'
@@ -421,8 +421,10 @@ When writing a state, provide a nonempty reason. Use
 when the caller is outside the app and the session does not yet have a live owner.
 The monitor removes sessions whose recorded owner has exited or whose PID
 identifies a different or newer process when it first reads the file or when
-the file changes. Upgrading an older state file to version 5 discards its
-records. App integrations replace them as they report state.
+the file changes. Upgrading a pre-5 state file discards its records.
+Existing version 5 files with bare session IDs are updated in place to
+.Ql state(SESSION_ID)
+keys while preserving their records.
 The built-in zsh integration reports
 .Ic working- Ns Ar command ,
 .Ic completed- Ns Ar command ,
@@ -446,7 +448,7 @@ is unset, the directory is
 .El
 .Sh EXAMPLES
 .Bd -literal -offset indent
-version: 5.0.0
+version: 5.0.1
 rules:
   - include: theme(default)
   - dir(*):

@@ -1,5 +1,7 @@
 # Versioned configuration and state
 
+* {#m-k7v4cm} USER: "Hmm our .tuicolors state should look like this:" The example used `version: 5.0.0`, with `app(codex)` containing `state(SESSION_ID)` keys above each record's `state`, `pid`, `timestamp`, and `reason` fields. They specified "with state() around the state hash keys".
+
 * {#m-b7v4qc} USER: “shell hooks need some tlc:” An already-open zsh session printed `tuicolors: provide a nonempty reason for the state change` before and after running `echo foo` following the upgrade to version 5.
 
 * {#m-r5j8vk} USER: "1) we need to stop using state and status for the same thing. Use state everywhere.

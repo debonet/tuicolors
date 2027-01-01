@@ -85,7 +85,7 @@ class CliEvidenceTests(unittest.TestCase):
     def record_state(self, path, app, session, state):
         path.write_text(yaml.safe_dump({
             "version": VERSION,
-            "states": {f"app({app})": {session: {
+            "states": {f"app({app})": {f"state({session})": {
                 "state": state, "pid": os.getpid(),
                 "timestamp": "2027-01-01T12:00:00Z", "reason": "Test record",
             }}},
@@ -316,6 +316,7 @@ class CliEvidenceTests(unittest.TestCase):
     # @proves s-x4r8kf
     # @proves s-ht8p5r
     # @proves s-p3fx9a
+    # @proves s-q8j4vw
     # @proves s-z4th8n
     # @proves s-vx7d4m
     # @proves s-k8q3zn
@@ -326,7 +327,7 @@ class CliEvidenceTests(unittest.TestCase):
     def test_parser_exposes_public_help_and_resolves_supported_scopes(self):
         public = {
             "run": ("monitor",), "restart": ("monitor",),
-            "setup": ("integrations",),
+            "setup": ("home configuration", "integrations"),
             "color": ("--state", "in DIRECTORY"),
             "statefile": ("in DIRECTORY",),
             "state": ("--app", "--session", "--clear", "--pid", "REASON"),
@@ -338,8 +339,8 @@ class CliEvidenceTests(unittest.TestCase):
             "pick": ("in DIRECTORY", "PATTERN", "THEME-FIELD"),
             "theme": ("install", "list", "uninstall"),
             "theme install": ("--replace", "FILE"),
-            "theme list": ("installed themes",),
-            "theme uninstall": ("NAME",),
+            "theme list": ("bundled and personal themes",),
+            "theme uninstall": ("NAME", "personal theme"),
             "shader": ("install", "list", "uninstall"),
             "shader install": ("--replace", "FILE"),
             "shader list": ("installed shaders",),
@@ -349,7 +350,7 @@ class CliEvidenceTests(unittest.TestCase):
             "find themes": ("PATTERN", "case-insensitive"),
             "reset": ("in DIRECTORY",),
             "allow-in-git": ("true", "false", "in DIRECTORY"),
-            "install": ("codex", "zsh"),
+            "install": ("codex", "zsh", "references its packaged theme", "include: app(APP)"),
             "uninstall": ("codex", "zsh"),
         }
         top = io.StringIO()
@@ -1297,6 +1298,7 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertIn({"include": "theme(default)"}, read_config(template, persist=False))
 
     # @proves s-yr5j82
+    # @proves s-n4v7jk
     # @proves s-j2n8v6
     # @proves s-a9b3wn
     # @proves s-r1k7mt
@@ -1322,6 +1324,9 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertIn('tuicolors set theme.lighter.colors.bg', manual)
         self.assertIn("installation warns once\nfor that terminal kind", manual)
         self.assertIn("one installation warning per terminal kind and effect", manual)
+        self.assertIn("include: app(APP)", manual)
+        self.assertIn("List bundled and personal theme names.", manual)
+        self.assertIn("Remove a personal theme.", manual)
         self.assertIn(
             "tuicolors set 'state(blocked).colors.bg' "
             "'[[red, lime, stop], 2000, blue, stop]'", manual,
@@ -1363,7 +1368,7 @@ class CliEvidenceTests(unittest.TestCase):
         for example in ("#050505", "(12,23,45)", "0.8 * blue", "500 ms default"):
             self.assertIn(example, manual)
         self.assertIn(f"version: {VERSION}", manual)
-        for name in ("states:", "app(codex):", "state:", "pid:", "timestamp:",
+        for name in ("states:", "app(codex):", "state(example-session):", "state:", "pid:", "timestamp:",
                      "reason:"):
             self.assertIn(name, manual)
         self.assertIn(".Sh ANSI PALETTE", manual)

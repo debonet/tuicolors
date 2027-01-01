@@ -180,10 +180,11 @@ In a terminal, offer to install support for all, selected, or none of the
 detected apps. Selected mode asks for confirmation for each app.
 .It Cm install Ar app
 Install the named integration.
-If the application bundles a theme, register it as
-.Pa app_<app>
-and add its include to
+If the application bundles a theme, add
+.Ql "include: app(APP)"
+to
 .Pa ~/.tuicolors .
+The include reads the theme from the installed app package.
 Available apps are
 .Cm bash ,
 .Cm claude ,
@@ -202,17 +203,17 @@ Remove the selected app integration.
 .Op Fl Fl replace
 .Ar file Ns | Ns Ar directory
 .Xc
-Install a YAML theme from a file or the themes in a local pack directory.
+Install a personal YAML theme from a file or the themes in a local pack directory.
 Each installed name comes from the corresponding filename stem.
 Use
 .Fl Fl replace
-to replace existing themes with the same names.
+to replace existing personal themes with the same names.
 A theme that uses a wallpaper or shader unavailable on the current terminal
 produces one installation warning per terminal kind and effect.
 .It Cm theme list
-List installed theme names.
+List bundled and personal theme names.
 .It Cm theme uninstall Ar name
-Remove the installed theme.
+Remove a personal theme.
 Existing references stay in the configuration.
 .It Cm describe Oo Ar field ... Oc
 Print the combined configuration when no fields are given.
@@ -224,12 +225,12 @@ and
 selectors.
 Omitted selectors use the current directory, app, and session state.
 .It Cm describe themes
-List installed themes and the bundled default with their descriptions.
+List bundled and personal themes with their descriptions.
 .It Cm describe theme Op Ar name
 Show the effective palette or, with a name, show that theme's
 description and YAML settings.
 .It Cm find themes Ar pattern
-Search installed themes and the bundled default by name, description, and
+Search bundled and personal themes by name, description, and
 setting keys or values, including settings from constituent themes.
 Matching ignores case.
 Supply a substring or quote a shell glob.

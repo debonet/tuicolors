@@ -99,7 +99,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.color("completed", channel="font"), [("red", None)])
         saved = yaml.safe_load(self.local.read_text(encoding="utf-8"))
         self.assertEqual(list(saved), ["version", "rules"])
-        self.assertEqual(saved["version"], "5.0.0")
+        self.assertEqual(saved["version"], configuration.VERSION)
         self.assertEqual(saved["rules"], {"app(editor)": [
             {"state(working)": {"colors": {"bg": "blue", "font": "red"}}},
             {"state(working)": {"colors": {"bg": "green"}}},
@@ -159,7 +159,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(configuration.read_config(self.local), {
             "state(working)": {"colors": {"bg": "green"}},
         })
-        self.assertEqual(self.local.read_text().splitlines()[0], "version: 5.0.0")
+        self.assertEqual(self.local.read_text().splitlines()[0], f"version: {configuration.VERSION}")
         self.local.write_text("version: 4.0.0\nstatus(working): {colors: {bg: blue}}\n")
         self.assertEqual(configuration.read_config(self.local), {
             "state(working)": {"colors": {"bg": "blue"}},
@@ -177,7 +177,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
         with patch.dict(configuration.CONFIG_MIGRATIONS, {3: advance}):
             self.assertEqual(self.app().color("working"), [("red", None)])
-        self.assertEqual(yaml.safe_load(self.local.read_text())["version"], "5.0.0")
+        self.assertEqual(yaml.safe_load(self.local.read_text())["version"], configuration.VERSION)
 
     # @proves s-5c0061
     # @proves s-5c0070
@@ -191,7 +191,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         update_config(self.project, lambda body: {**body, "label": "edited"})
         saved = yaml.safe_load(self.local.read_text())
         self.assertEqual(list(saved), ["version", "rules"])
-        self.assertEqual(saved["version"], "5.0.0")
+        self.assertEqual(saved["version"], configuration.VERSION)
         self.assertEqual(saved["rules"], {
             "state(working)": {"colors": {"bg": "blue"}}, "label": "edited",
         })
@@ -202,8 +202,8 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         body = [{"state(working)": {"colors": {"bg": "blue"}}},
                 {"state(working)": {"colors": {"font": "white"}}}]
         text = configuration.serialize_config(body)
-        self.assertEqual(text.splitlines()[:2], ["version: 5.0.0", "rules:"])
-        self.assertEqual(yaml.safe_load(text), {"version": "5.0.0", "rules": body})
+        self.assertEqual(text.splitlines()[:2], [f"version: {configuration.VERSION}", "rules:"])
+        self.assertEqual(yaml.safe_load(text), {"version": configuration.VERSION, "rules": body})
 
     # @proves s-5c0073
     # {#ut-z4r8hw}

@@ -28,14 +28,14 @@ Build and install the package from a checkout with npm and Python 3.10 or newer.
 ```sh
 mkdir -p ./tmp
 npm pack --pack-destination ./tmp
-npm install --global ./tmp/tuicolors-4.0.0.tgz
+npm install --global ./tmp/tuicolors-5.0.1.tgz
 tuicolors theme list
 ```
 
 npm provides both `tuicolors` and `tuicolor` on its global executable path.
-The first run sets up a private Python environment and installs any missing
-themes from the bundled theme packs. Use the integration commands below to
-register hooks for this installation.
+The first run sets up a private Python environment and creates a home
+configuration if absent. Bundled themes are read from the npm package. Use
+the integration commands below to register hooks for this installation.
 To remove the npm installation, uninstall the integrations you enabled and
 run `npm uninstall --global tuicolors`.
 
@@ -51,8 +51,8 @@ tuicolors theme list
 
 Add the PATH line to your shell startup file if needed. The installer adds
 `tuicolors` and its `tuicolor` alias to `~/.local/bin`, creates a private
-Python environment, installs any missing themes from the bundled stock
-and Coolors packs, and seeds `~/.tuicolors` if absent. Run the same script to upgrade.
+Python environment, stores the bundled packs with the installation, and seeds
+`~/.tuicolors` if absent. Run the same script to upgrade.
 When run in a terminal, the installer also offers app setup.
 Run `tuicolors restart` afterward
 to load the updated code in all running Ghostty monitors.
@@ -129,10 +129,10 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors clear FIELD` | Removes a locally stored configuration field or an exact session state. |
 | `tuicolors setup` | Prepares home defaults and offers to enable detected app integrations. |
 | `tuicolors install APP` / `tuicolors uninstall APP` | Adds or removes an app integration. |
-| `tuicolors theme list` | Lists installed themes. |
-| `tuicolors theme install [--replace] FILE` | Registers one YAML theme under its filename stem. |
-| `tuicolors theme install [--replace] DIRECTORY` | Registers the YAML themes in a local theme pack. |
-| `tuicolors theme uninstall NAME` | Removes an installed theme. |
+| `tuicolors theme list` | Lists bundled and personal themes. |
+| `tuicolors theme install [--replace] FILE` | Installs one personal YAML theme under its filename stem. |
+| `tuicolors theme install [--replace] DIRECTORY` | Installs a local pack into the personal theme registry. |
+| `tuicolors theme uninstall NAME` | Removes a personal theme. |
 | `tuicolors shader install FILE [--replace]` | Registers one named `.glsl` extension for shader settings. |
 | `tuicolors shader list` | Lists the installed shader extensions. |
 | `tuicolors shader uninstall NAME` | Removes an extension by name. |
@@ -178,7 +178,7 @@ app hooks, and session state stay in place.
 The installer seeds `~/.tuicolors` with a version header and ordered rules.
 
 ```yaml
-version: 5.0.0
+version: 5.0.1
 rules:
   - include: theme(default)
   - dir(*):
@@ -200,7 +200,8 @@ Tuicolors checks the file's major version on each read. Upgrading older
 configuration adds the header and renames `status(...)` rules and references
 to `state(...)`. A newer major version or an unsupported migration produces
 an error and leaves the file intact.
-Open a fresh shell after upgrading to load the hooks that report reasons.
+Open a fresh shell after upgrading to load hooks that report command excerpts.
+Already-open zsh shells with v4 hooks report the command name as the reason.
 
 Any directory can have its own `.tuicolors`. Settings cascade from the home
 file through parent directories to the current directory. If no config file
@@ -502,11 +503,10 @@ leaves them intact.
 
 ## Themes
 
-Setup registers 21 stock palettes, 192 Coolors palettes, and a visual styles
-pack with cursor shapes, title formats, and combined themes. Each color theme
-includes cursor and ANSI palette colors in its lighter and darker variants.
-Setup fills in missing palettes and cursor colors for older bundled copies
-with otherwise matching definitions.
+The installation provides 21 stock palettes, 192 Coolors palettes, and a
+visual styles pack with cursor shapes, title formats, and combined themes.
+Each color theme includes cursor and ANSI palette colors in its lighter and
+darker variants.
 [Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md) · [Visual styles pack](theme-packs/visual-styles/README.md)
 
 Search themes by name, description, or setting. Matches ignore case and
@@ -810,10 +810,10 @@ relative path. Each record stores the owner process, the UTC time of the
 state change, and the reason.
 
 ```yaml
-version: 5.0.0
+version: 5.0.1
 states:
   app(editor):
-    window-2:
+    state(window-2):
       state: indexing
       pid: 4021
       timestamp: '2027-01-01T12:00:00Z'
@@ -823,8 +823,9 @@ states:
 The monitor clears stale records when it first reads a state file or sees it
 change. A record is stale when its owner exits, the PID belongs to another
 app, or the current process at that PID started after the state was recorded.
-The upgrade to version 5 resets legacy state files because they lack this
-ownership information. Integrations write fresh records as they report state.
+The upgrade from version 4 resets state files that lack ownership information.
+Version 5 files with bare session IDs are updated in place to `state(SESSION_ID)`
+keys, preserving the records.
 
 When available, the monitor uses the app running in the foreground of the
 shell. For shared state, blocked and error states take precedence, followed
@@ -889,8 +890,10 @@ command-specific states. Add rules such as `state(working-telnet)` under
 3. Register commands that set and clear a session path, or implement a `hook()`
    function and register `tuicolors hook builder`. The CLI passes the
    app's hook input through standard input. A Python hook can use
-   `set_state(directory, app, session, state)` from `tuicolors_state`.
-   Pass `None` for the state on session exit to clear it.
+   `set_state(directory, app, session, state, reason)` from `tuicolors_state`.
+   Supply a nonempty reason when reporting a state. Pass `pid=PID` when the
+   session owner cannot be inferred. To clear the session on exit, call
+   `set_state(directory, app, session, None)`.
 4. Define `detected(home, environ)` to suggest the integration during setup.
    Return true when the app has an installation or a user configuration.
 5. Optionally define `color_preset(color, *, channel="bg")` to return a mapping

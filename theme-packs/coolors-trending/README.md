@@ -16,13 +16,13 @@ The theme descriptions and names are written for this pack.
 Themes use short names such as `cobalt_denim`. Upgrading migrates themes with
 the former `coolors_` prefix and preserves older includes and recent-use order.
 
-Checkout and npm setup both register the pack. To install it separately, run
-the following from the tuicolors checkout.
+Tuicolors includes this pack in the shared installation. Browse it with
 
 ```sh
-tuicolors theme install theme-packs/coolors-trending
 tuicolors pick theme '*denim'
 ```
 
-Add `--replace` to `theme install` when you want to replace themes that share
-the pack's names.
+To install personal copies from a separate checkout, run
+`tuicolors theme install theme-packs/coolors-trending`. Use `--replace` to
+replace matching personal copies. `include: theme(cobalt_denim)` prefers the
+bundled definition when both copies exist.
