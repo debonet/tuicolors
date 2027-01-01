@@ -11,3 +11,5 @@
 
   Allow pick theme to take a theme-pattern e.g. `tuicolors pick theme '*denim'`"
 * {#m-c8r5kp} USER: "I see. So we need `tuicolors add theme cursor_block`" The user had selected `style_focus` and then used `set theme cursor_block`, which replaced the selected theme rather than layering the cursor style.
+* {#m-h7v3qa} USER: "escape and q should exit the picker without making any changes. Make that fix"
+* {#m-v4p8sx} USER: “Tuicolors should read themes directly from a shared directory owned by the installation. include: app_codex, the picker, and theme search can all use that directory. The installer can add include: app_codex to ~/.tuicolors, and everyone using the same installation gets theme updates automatically.” They also requested `include: app(codex)` to read `tuicolors_apps/codex/theme` and symmetric `include: theme(<themename>)` for palette themes.

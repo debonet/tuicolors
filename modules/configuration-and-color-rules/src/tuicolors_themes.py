@@ -18,7 +18,13 @@ from tuicolors_files import (
 )
 
 NAME = re.compile(r"[a-z][a-z0-9_-]*")
-PACKAGED_DEFAULT = ROOT / "modules/default-theme-pack/default"
+NAMED_INCLUDE = re.compile(rf"(app|theme)\(({NAME.pattern})\)")
+SHARED_THEME_DIRS = (
+    ROOT / "modules/default-theme-pack",
+    ROOT / "theme-packs/coolors-trending",
+    ROOT / "theme-packs/visual-styles",
+)
+APP_THEME_DIR = ROOT / "modules/cli-and-integrations/src/tuicolors_apps"
 COOLORS_ALIASES = ".coolors-renames"
 COOLORS_LEGACY_PREFIX = "coolors_"
 COOLORS_NAMES = Path(__file__).with_name("tuicolors_coolors_renames")
@@ -29,6 +35,20 @@ def theme_name(value):
     if not isinstance(value, str) or not NAME.fullmatch(value):
         raise ValueError(f"invalid theme name {value!r}; use a lowercase identifier such as sea_foam")
     return value
+
+
+def theme_include(name):
+    return f"theme({theme_name(name)})"
+
+
+def app_theme_reference(value):
+    if isinstance(value, str):
+        match = NAMED_INCLUDE.fullmatch(value)
+        if match and match[1] == "app":
+            return match[2]
+        if value.startswith("app_") and NAME.fullmatch(value[4:]):
+            return value[4:]
+    return None
 
 
 def theme_directory():
@@ -269,12 +289,13 @@ def install_theme(source, *, replace, normalize, skip_existing=False,
 
 def installed_themes():
     # @implements s-tc0088
+    # @implements s-w4k7tv
     # @tested-by #ut-v8f3nc
     # #im-79c3d51a
-    directory = theme_directory()
-    return sorted({path.stem for path in directory.iterdir()
+    return sorted({path.stem for directory in (*SHARED_THEME_DIRS, theme_directory())
+                   if directory.is_dir() for path in directory.iterdir()
                    if path.suffix in ("", *LEGACY_THEME_SUFFIXES)
-                   and NAME.fullmatch(path.stem) and path.is_file()}) if directory.is_dir() else []
+                   and NAME.fullmatch(path.stem) and path.is_file()})
 
 
 def uninstall_theme(name):
@@ -315,8 +336,10 @@ class ThemeResolver:
                 continue
             path, entries, entries_node, include_chain = self.load(rule)
             yield from self.expand(entries, path, entries_node, include_chain)
-            if NAME.fullmatch(rule.value):
-                yield replace(rule, key="theme", value={"name": rule.value},
+            named = NAMED_INCLUDE.fullmatch(rule.value)
+            theme = named[2] if named else rule.value
+            if NAME.fullmatch(theme):
+                yield replace(rule, key="theme", value={"name": theme},
                               value_node=None)
 
     def load(self, rule):
@@ -350,28 +373,27 @@ class ThemeResolver:
     def locate(self, rule):
         # @implements s-tc0070
         # @implements s-x7dp2x
+        # @implements s-v7x3nd
+        # @implements s-m4d8tk
+        # @implements s-h9v3cm
+        # @implements s-j3k8wm
         # @tested-by #ut-e2d6jq
         # @tested-by #ut-w7p4z3
         # #im-a7214e9f
         name = rule.value
+        typed = NAMED_INCLUDE.fullmatch(name)
+        if typed and typed[1] == "app":
+            path = APP_THEME_DIR / typed[2] / "theme"
+            return self.packaged_app(typed[2]) or path, f"app {typed[2]!r} has no installed theme"
+        if typed and typed[1] == "theme":
+            return self.named(typed[2], shared_first=True)
+        if name.startswith(("theme(", "app(")):
+            raise rule.error(f"invalid named include {name!r}")
         if NAME.fullmatch(name):
-            path = self.directory / name
-            missing = f"theme {name!r} is not installed"
-            for candidate in registry_paths(self.directory, name):
-                if self.watch(candidate) and not candidate.is_dir():
-                    return candidate, missing
-            if canonical := unprefixed_coolors_name(name):
-                self.watch(self.directory / COOLORS_ALIASES)
-                target = migrated_coolors_target(self.directory, name, canonical)
-                if self.watch(target):
-                    return target, missing
-            if name != "default":
-                return path, missing
-            if self.watch(PACKAGED_DEFAULT):
-                return PACKAGED_DEFAULT, missing
-            default = registry_path(Path.home() / ".local/share/tuicolors/themes", "default")
-            self.watch(default)
-            return default, missing
+            app = app_theme_reference(name)
+            if app is not None and (path := self.packaged_app(app)) is not None:
+                return path, f"app {app!r} has no installed theme"
+            return self.named(name, shared_first=False)
 
         file = Path(name)
         path = rule.source.parent / file
@@ -385,6 +407,32 @@ class ThemeResolver:
                     if self.watch(installed) and installed.is_file():
                         return installed, missing
         return path, missing
+
+    def find_named(self, directories, name):
+        for directory in directories:
+            for candidate in registry_paths(directory, name):
+                if self.watch(candidate) and candidate.is_file():
+                    return candidate
+        return None
+
+    def packaged_app(self, name):
+        return self.find_named((APP_THEME_DIR / name,), "theme")
+
+    def named(self, name, *, shared_first):
+        missing = f"theme {name!r} is not installed"
+        if shared_first and (path := self.find_named(SHARED_THEME_DIRS, name)) is not None:
+            return path, missing
+        if (path := self.find_named((self.directory,), name)) is not None:
+            return path, missing
+        if canonical := unprefixed_coolors_name(name):
+            self.watch(self.directory / COOLORS_ALIASES)
+            target = migrated_coolors_target(self.directory, name, canonical)
+            if self.watch(target) and target.is_file():
+                return target, missing
+            name = canonical
+        if (path := self.find_named(SHARED_THEME_DIRS, name)) is not None:
+            return path, missing
+        return self.directory / name, missing
 
     def watch(self, path):
         if path not in self.stamps:

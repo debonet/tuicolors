@@ -43,6 +43,10 @@ class ThemePackUnitTests(unittest.TestCase):
         config_home = self.workspace / "config"
         self.installed = config_home / "tuicolors" / "themes"
         self.env = {"XDG_CONFIG_HOME": str(config_home)}
+        self.shared = self.workspace / "installation" / "themes"
+        shared = patch("tuicolors_themes.SHARED_THEME_DIRS", (self.shared,))
+        shared.start()
+        self.addCleanup(shared.stop)
 
     def put_theme(self, file, content):
         source = self.pack / file
@@ -145,13 +149,16 @@ class ThemePackUnitTests(unittest.TestCase):
                 install_theme(theme, replace=True, normalize=lambda value: value)
 
     # @proves s-tc0088
+    # @proves s-w4k7tv
     # {#ut-v8f3nc}
     def test_list_reads_only_installed_theme_names(self):
         for name in ("b", "a", "invalid name", "c.yaml"):
             write_text(self.installed / name, palette("blue"))
+        write_text(self.shared / "c", palette("orange"))
+        write_text(self.shared / "shared_only", palette("orange"))
         (self.installed / "directory").mkdir()
         with patch.dict(os.environ, self.env):
-            self.assertEqual(installed_themes(), ["a", "b", "c"])
+            self.assertEqual(installed_themes(), ["a", "b", "c", "shared_only"])
 
     # @proves s-h9r3kx
     # {#ut-n4y7pr}
@@ -222,6 +229,10 @@ class ThemePackUnitTests(unittest.TestCase):
 
     # @proves s-tc0070
     # @proves s-x7dp2x
+    # @proves s-v7x3nd
+    # @proves s-m4d8tk
+    # @proves s-h9v3cm
+    # @proves s-j3k8wm
     # {#ut-e2d6jq}
     def test_registry_resolution_and_relative_theme_paths(self):
         write_text(self.installed / "onyx_denim", "accent: black\n")
@@ -230,7 +241,15 @@ class ThemePackUnitTests(unittest.TestCase):
         nested.mkdir()
         write_text(nested / "config.yml", "accent: red\n")
         source = nested / ".tuicolors"
-        with patch.dict(os.environ, self.env):
+        apps = self.workspace / "installation" / "tuicolors_apps"
+        app_theme = apps / "editor" / "theme"
+        write_text(app_theme, "accent: yellow\n")
+        write_text(self.installed / "app_editor", "accent: gray\n")
+        write_text(self.installed / "personal", "accent: teal\n")
+        write_text(self.installed / "shared", "accent: purple\n")
+        shared_theme = self.shared / "shared"
+        write_text(shared_theme, "accent: blue\n")
+        with patch.dict(os.environ, self.env), patch("tuicolors_themes.APP_THEME_DIR", apps):
             resolver = ThemeResolver()
             [rule] = resolver.expand({"include": "config.yml"}, source)
             self.assertEqual(rule.value, "red")
@@ -239,6 +258,18 @@ class ThemePackUnitTests(unittest.TestCase):
             self.assertEqual(rule.value, "teal")
             rule, _ = resolver.expand({"include": "coolors_onyx_denim"}, source)
             self.assertEqual(rule.value, "black")
+            for name, color in (("theme(shared)", "blue"), ("shared", "purple"),
+                                ("theme(personal)", "teal"), ("app(editor)", "yellow"),
+                                ("app_editor", "yellow")):
+                with self.subTest(name=name):
+                    rule, _ = resolver.expand({"include": name}, source)
+                    self.assertEqual(rule.value, color)
+            self.assertEqual({shared_theme, app_theme} - resolver.stamps.keys(), set())
+            with self.assertRaisesRegex(ValueError, "invalid named include"):
+                list(resolver.expand({"include": "app(../../editor)"}, source))
+            write_text(shared_theme, "accent: orange\n")
+            rule, identity = ThemeResolver().expand({"include": "theme(shared)"}, source)
+            self.assertEqual((rule.value, identity.value), ("orange", {"name": "shared"}))
 
     # @proves s-5c0042
     # @proves s-b7m5rx

@@ -13,7 +13,7 @@ from tuicolors_config import (
     Config, normalize_rules, scope_selector, split_field_path, state_sequence,
 )
 from tuicolors_state import read_state_file, selected_state
-from tuicolors_themes import Rule, ThemeResolver, installed_themes, rules, theme_name
+from tuicolors_themes import Rule, ThemeResolver, installed_themes, rules, theme_include, theme_name
 
 
 COLOR_PAIRS = ("cursor", "selection")
@@ -28,7 +28,7 @@ def dump(value):
 def theme_rules(resolver, name):
     name = theme_name(name)
     source = resolver.directory / name
-    path, settings, node, chain = resolver.load(Rule("include", name, source, None, (), None))
+    path, settings, node, chain = resolver.load(Rule("include", theme_include(name), source, None, (), None))
     normalized = normalize_rules(settings)
     if normalized != settings:
         settings, node = normalized, None
@@ -111,6 +111,7 @@ def find_themes(pattern):
     # @implements s-k6y3dg
     # @implements s-w9u4pc
     # @implements s-f1z8mq
+    # @implements s-g6r9vn
     # @tested-by #ut-s3j8mr
     # #im-25accb11
     pattern = pattern.casefold()
@@ -135,6 +136,7 @@ def find_themes(pattern):
 
 def describe_theme(name):
     # @implements s-tc0107
+    # @implements s-g6r9vn
     # @tested-by #ut-z6mk3d
     # #im-042bb378
     entries, mapping = theme_rules(ThemeResolver(), name)

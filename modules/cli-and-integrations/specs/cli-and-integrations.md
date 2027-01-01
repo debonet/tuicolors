@@ -19,15 +19,21 @@ Statement ids: complete
 * {#s-q8b2dx <arch,m-rw7g2h} A picker pattern with no matches leaves configuration and theme history unchanged.
 * {#s-p8kc5r <m-r4h8zk} The up and down arrow keys move the highlight to the adjacent theme when one exists.
 * {#s-c4tb8w <m-r4h8zk} The right column has separate lighter and darker previews showing the highlighted theme's foreground and background colors.
+* {#s-g4n7xq <m-b7p9tg,m-f9q2vd} The lighter and darker panels divide all terminal rows from the first row to the last, giving the lighter panel the extra row when the terminal height is odd.
 * {#s-s7c5nk <m-y6w3kn} Each variant preview with a palette shows swatches for all eight ANSI roles using their foreground and background colors.
+* {#s-r6k9qn <m-t3q8ny,m-w4n8jc} Each ANSI role is shown as one swatch five rows high and 30 columns wide in that role's background color.
+* {#s-t5v8fb <m-t3q8ny,m-y6w3kn} Each swatch shows the full name of its ANSI role centered on the patch in that role's foreground color.
+* {#s-v8j3bw <m-b7p9tg} When full-size swatches fit, the grid spaces them evenly on both axes and leaves at least two panel background rows or columns around every swatch.
+* {#s-c8v4nh <m-w4n8jc,arch} When the swatches require more room than the preview provides, left and right arrows navigate palette pages for both variants while preserving the full swatch dimensions and margins.
+* {#s-y5p7dg <m-w4n8jc,arch} If the preview cannot fit a single full-size swatch and its margins, it displays a resize hint.
 * {#s-pd3k8n <m-y6w3kn,arch} Palette preview colors resolve theme references and use the first frame of any color pattern.
-* {#s-xp4f8r <m-y6w3kn,arch} Palette previews use abbreviated role labels when the available space cannot fit full labels for both variants.
 * {#s-k5r9vz <m-y6w3kn,arch} Palette previews use the terminal's ANSI colors for slots the selected theme leaves unset.
-* {#s-b6xq7m <arch,m-r4h8zk} When the terminal is too narrow for both columns, the picker places the previews below the list.
+* {#s-h2t8mv <arch,m-r4h8zk,m-f9q2vd} When the terminal is too narrow for a theme list beside the previews, the full-width previews show the selected theme's name in the lighter panel heading and the theme navigation keys remain available.
 * {#s-f3mn5p <m-r4h8zk} Enter applies the highlighted theme using the same configuration edit as `tuicolors set theme`.
 * {#s-v6h2nd <m-y3k9fd,m-r4h8zk} The picker accepts a theme field prefixed with `dir(...)`, `app(...)`, or both in canonical order to target the same scope as the corresponding `set` command.
 * {#s-x4r8kf <m-r4h8zk,arch} The theme picker accepts a trailing `in DIRECTORY` to select an existing directory's configuration.
 * {#s-d7zh4n <m-r4h8zk} Escape exits the picker with configuration and theme history unchanged.
+* {#s-q6m4ht <m-h7v3qa} Pressing `q` cancels the picker the same way as Escape.
 * {#s-x8tw4k <arch,m-r4h8zk} The picker restores the terminal display and input mode on exit.
 * {#s-m8b5yr <arch,m-r4h8zk} If standard input or standard output is not connected to a terminal, the picker reports that a terminal is required and leaves the display unchanged.
 * {#s-n6mp2v <arch,m-r4h8zk} A successful named or random `tuicolors set theme` records the applied theme's last-use time.
@@ -129,10 +135,11 @@ Statement ids: complete
 
 * {#s-tc0160 <arch} `tuicolors install APP` and `tuicolors uninstall APP` manage only the selected app's integration.
 * {#s-q6k3rv <arch} The CLI discovers application integrations by module name in the installed application package, including independently supplied modules, and dispatches each app command to its matching module.
-* {#s-f7z3wk <m-y4c8nk} Direct app installation and interactive setup automatically register the app package's bundled `theme` or `theme.yml` under `app_<app>` and add one top-level include to the home configuration.
+* {#s-m3k8yd <m-y4c8nk,m-v4p8sx} Direct app installation and interactive setup add one top-level `include: app(NAME)` for an application package with a theme.
 * {#s-j6t8ra <m-y4c8nk,arch} App installation leaves the home theme configuration alone when the selected app ships no theme.
 * {#s-p3n8kr <m-y4c8nk,arch} Home reset restores a bundled theme for an app that reports its integration installed or, when the app has no installation check, has a top-level app theme include in the previous home configuration.
 * {#s-k9r4dw <arch,m-v4r7xz} The checkout installer and `tuicolors setup` create the bundled home configuration when `~/.tuicolors` is absent.
+* {#s-w7k3pc <m-r5j8vk,s-5c0061,s-k9r4dw} Local and npm installations create a missing home configuration with the running release version and bundled rules on the initial write.
 * {#s-rr6mt8 <m-t7v5wp,arch} The bundled home configuration includes the default palette and assigns its darker variant to `state(completed*)` and its lighter variant to `state(working*)`.
 * {#s-qm5kx7 <m-t7v5wp} The bundled home configuration uses the named color `dark red` for the `state(error*)` background.
 * {#s-tc0164 <arch} The bundled home configuration uses the directory-local `.tuicolors-state` file.
@@ -155,9 +162,8 @@ Statement ids: complete
 * {#s-k8v2zr <arch,m-v4r7xz} Setup leaves app startup files and hooks untouched when all integrations are declined, no supported apps are detected, or a terminal is unavailable.
 * {#s-h3f6wb <arch,m-v4r7xz} Each integration's install and uninstall commands preserve unrelated shell startup statements and application hooks.
 * {#s-z9x7c2 <m-v4r7xz,m-p7k2za,arch} Setup preserves an existing home configuration.
-* {#s-y8z5g4 <m-v4r7xz,m-v7q9jm,arch} Setup registers missing bundled themes, including the themes in the Visual Styles Theme Pack.
-* {#s-q8m3v6 <m-p7k2za,arch} When a previously installed theme's parsed content equals a current bundled theme with only its ANSI palettes omitted, setup updates it to the current bundled theme.
-* {#s-z7n5x4 <m-p7k2za,m-v4r7xz,arch} Automatic theme registration preserves an installed theme if the corresponding bundled theme has additional differences beyond the ANSI palette additions, or if the corresponding theme is absent from the bundle.
+* {#s-p8k4xf <m-v4p8sx} Setup leaves bundled theme files in the installation and leaves personal theme definitions in the user's registry.
+* {#s-g6r9vn <m-v4p8sx} Theme picking, description, and search read shared regular themes through the same named lookup used by `include: theme(NAME)`.
 
 ## Shell integrations
 
@@ -180,6 +186,7 @@ Statement ids: complete
 
 * {#s-p3fx9a <m-h2r9kv} `tuicolors --help` lists the public commands with short descriptions.
 * {#s-y8m3wf <m-r5j8vk,arch} `tuicolors --version` prints the release number used for new configuration and session state files.
+* {#s-d4j7vc <m-v6k2hp} `tuicolors -v` prints the same release number as `tuicolors --version`.
 * {#s-z4th8n <m-h2r9kv} The top-level help synopsis and command list exclude private entry points.
 * {#s-vx7d4m <m-h2r9kv} Each public command and nested subcommand accepts `--help` and displays its supported invocation forms and options.
 * {#s-k8q3zn <arch,m-h2r9kv} A valid help request exits successfully without executing the selected command.
@@ -238,15 +245,14 @@ Statement ids: complete
 * {#s-tc0182 <arch} The SessionEnd hook removes the session entry.
 * {#s-c2j9pn <m-r5j8vk,arch} The Codex integration uses the first 120 characters of the submitted prompt as its working reason and reuses that prefix as the reason when the turn completes.
 * {#s-x9h4nr <m-r5j8vk,arch} When a Codex state transition has no prompt text available, the integration uses an explanation drawn from the hook event as its reason.
-* {#s-v5j7nq <m-c4p8vy} Installing the Codex integration makes the bundled `app_codex` theme available in the user theme registry before referencing it in the home configuration.
-* {#s-b4r9kh <m-c4p8vy,arch} Codex integration installation preserves an existing installed `app_codex` theme.
-* {#s-t6z3pc <m-c4p8vy} Codex integration installation adds its default settings to `~/.tuicolors` through one top-level `include: app_codex` entry.
+* {#s-v5d7kn <m-v4p8sx} Codex integration installation uses the packaged theme directly and leaves any personal `app_codex` file intact.
+* {#s-t6r4kc <m-c4p8vy,m-v4p8sx} Codex integration installation adds its default settings through one top-level `include: app(codex)` entry.
 * {#s-w8g5my <m-c4p8vy,arch} A newly added Codex theme include precedes existing home rules so personal overrides retain precedence.
-* {#s-j2n7vd <m-c4p8vy,arch} Reinstalling the Codex integration leaves an existing top-level `include: app_codex` at its configured position.
+* {#s-j2r7vk <m-c4p8vy,m-v4p8sx} Reinstalling an app normalizes its legacy include to `app(NAME)` in place and keeps the last occurrence if both spellings are present.
 * {#s-q5p4zk <m-c4p8vy,arch} On installation, the Codex integration removes inline blocked defaults in the home configuration that exactly match defaults generated by previous versions of the integration.
 * {#s-tc0185 <arch} Installing the Codex integration preserves custom blocked colors.
 * {#s-r9c7ms <m-c4p8vy,arch} Installing the Codex integration preserves the ordering of the existing personal rules in the home configuration.
-* {#s-c4w8ge <m-c4p8vy,s-tc0148} A home reset with Codex hooks installed restores the `app_codex` include and makes its theme available in the user theme registry.
+* {#s-c4k8ve <m-c4p8vy,m-v4p8sx,s-tc0148} A home reset with Codex hooks installed restores `include: app(codex)`.
 * {#s-q6w4mt <m-c4p8vy,arch} The bundled `app_codex` theme supplies the bundled default palette for Codex at its include position, allowing later palette rules to take precedence.
 * {#s-n8p3sw <m-c4p8vy,m-r5j8vk} The bundled `app_codex` theme applies the active theme's darker variant to Codex states matching `completed*`.
 * {#s-k5d2tx <m-c4p8vy,m-r5j8vk} The bundled `app_codex` theme applies the active theme's lighter variant to Codex states matching `working*`.

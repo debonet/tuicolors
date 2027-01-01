@@ -57,8 +57,8 @@ class Tuicolors < Formula
 
   def caveats
     <<~EOS
-      Run tuicolors setup to register bundled themes and choose app support.
-      To do both steps together, use brew install-tuicolors.
+      Bundled themes are available immediately. Run tuicolors setup to choose app support.
+      To install and configure in one command, use brew install-tuicolors.
     EOS
   end
 
@@ -68,11 +68,14 @@ class Tuicolors < Formula
     assert_predicate man5/"tuicolors.5", :exist?
     refute_predicate testpath/".tuicolors", :exist?
     ENV["XDG_CONFIG_HOME"] = (testpath/"config").to_s
+    theme_names = shell_output("#{bin}/tuicolors theme list").lines.map(&:chomp)
+    %w[default cobalt_denim style_focus].each { |name| assert_includes theme_names, name }
+    refute_predicate testpath/"config/tuicolors/themes", :exist?
     system bin/"tuicolors", "setup"
     assert_predicate testpath/".tuicolors", :exist?
     refute_predicate testpath/".zshrc", :exist?
     refute_predicate testpath/".codex/hooks.json", :exist?
-    assert_includes shell_output("#{bin}/tuicolors theme list").lines.map(&:chomp), "default"
+    refute_predicate testpath/"config/tuicolors/themes", :exist?
 
     %w[bash fish tcsh zsh].each do |shell|
       script = shell_output("#{bin}/tuicolors _shell-path #{shell}").strip

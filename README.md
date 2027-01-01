@@ -17,8 +17,9 @@ brew install-tuicolors
 ```
 
 Use `brew install debonet/tap/tuicolors` for a package-only install. Run
-`tuicolors setup` afterward to register the bundled themes, initialize a missing
-home configuration, and choose app support. Upgrade with `brew upgrade tuicolors`.
+`tuicolors setup` afterward to initialize a missing home configuration and
+choose app support. Bundled themes are available as soon as the package is
+installed. Upgrade with `brew upgrade tuicolors`.
 
 ### From an existing npm checkout workflow
 
@@ -90,7 +91,7 @@ integration, run `tuicolors` or `tuicolors run` from the directory you want
 the monitor to watch. The command starts one monitor per terminal and returns.
 
 The Codex integration adds lifecycle hooks to `$CODEX_HOME/hooks.json` or
-`~/.codex/hooks.json` and adds `include: app_codex` to `~/.tuicolors`.
+`~/.codex/hooks.json` and adds `include: app(codex)` to `~/.tuicolors`.
 Review and enable the `tuicolor` entries in Codex's
 `/hooks` menu. A prompt sets that conversation to `working`. Stop and
 Interrupt set it to `completed` and preserve an explicit `blocked` state.
@@ -114,7 +115,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | Command | Effect |
 | --- | --- |
 | `tuicolors [run]` | Starts the monitor in the current terminal. |
-| `tuicolors --version` | Prints the running release version. |
+| `tuicolors -v` or `tuicolors --version` | Prints the running release version. |
 | `tuicolors restart` | Restarts the running monitors on their existing terminals using this installation. |
 | `tuicolors set FIELD VALUE` | Writes a named value or scoped field such as `app(codex).state(working).colors.bg`. |
 | `tuicolors set color COLOR` | Builds an inline palette for both channels from one base color. |
@@ -126,7 +127,7 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | `tuicolors set 'state.app(APP).session(ID)' STATE REASON` | Reports a state and reason for one session. Use `session()` for the parent PID. |
 | `tuicolors state [--app APP] [--session ID] [--pid PID] STATE REASON` | Reports the same session state using separate selectors. |
 | `tuicolors clear FIELD` | Removes a locally stored configuration field or an exact session state. |
-| `tuicolors setup` | Prepares bundled themes and home defaults, and offers to enable detected app integrations. |
+| `tuicolors setup` | Prepares home defaults and offers to enable detected app integrations. |
 | `tuicolors install APP` / `tuicolors uninstall APP` | Adds or removes an app integration. |
 | `tuicolors theme list` | Lists installed themes. |
 | `tuicolors theme install [--replace] FILE` | Registers one YAML theme under its filename stem. |
@@ -179,7 +180,7 @@ The installer seeds `~/.tuicolors` with a version header and ordered rules.
 ```yaml
 version: 5.0.0
 rules:
-  - include: default
+  - include: theme(default)
   - dir(*):
       app(*):
         state(completed*): $theme.darker
@@ -204,7 +205,7 @@ Open a fresh shell after upgrading to load the hooks that report reasons.
 Any directory can have its own `.tuicolors`. Settings cascade from the home
 file through parent directories to the current directory. If no config file
 exists, the monitor leaves the terminal's colors as they are. Use
-`include: default` to load the bundled default palette explicitly. Within a file, more
+`include: theme(default)` to load the bundled default palette explicitly. Within a file, more
 specific top-level directory patterns override broad patterns. Within a scope
 body, the last matching rule wins for each channel. Put catchalls before specific exceptions. Each
 directory glob matches a path relative to that configuration file. Use `.` for
@@ -504,6 +505,8 @@ leaves them intact.
 Setup registers 21 stock palettes, 192 Coolors palettes, and a visual styles
 pack with cursor shapes, title formats, and combined themes. Each color theme
 includes cursor and ANSI palette colors in its lighter and darker variants.
+Setup fills in missing palettes and cursor colors for older bundled copies
+with otherwise matching definitions.
 [Stock theme catalog](modules/default-theme-pack/README.md) · [Coolors theme pack](theme-packs/coolors-trending/README.md) · [Visual styles pack](theme-packs/visual-styles/README.md)
 
 Search themes by name, description, or setting. Matches ignore case and
@@ -516,11 +519,16 @@ tuicolors find themes palette
 tuicolors find themes '*denim'
 ```
 
-Open the picker to compare the lighter and darker colors side by side with
-the list. Each preview shows the base colors and all eight ANSI color pairs,
-using terminal colors for any palette slots the theme leaves unset. Recent choices from `pick theme`, `set theme`,
-and `add theme` appear first, and the rest are alphabetical. Use the up and down arrows to move, Enter to apply
-the highlighted theme, and Escape to leave the current settings in place.
+Open the picker to compare the lighter and darker previews beside the theme
+list. Lighter fills the top half of the terminal, and darker fills the bottom
+half. Narrow windows show the selected theme name within the preview. Each
+ANSI role has a swatch 5 rows high and 30 columns wide in its background
+color, with its name centered in the matching font color. At least two cells
+of panel background separate the swatches. Left and right arrows page
+through the swatches when the window has limited room. Unset palette slots
+use the terminal's ANSI colors. Recent choices from `pick theme`, `set theme`,
+and `add theme` appear first, followed by unused themes alphabetically. Use
+the up and down arrows to move, Enter to apply, and Escape or `q` to cancel.
 Pass a quoted shell glob to filter the list by theme name. The pattern is
 case-sensitive.
 
@@ -550,7 +558,7 @@ default directory selector saves this section in `.tuicolors`.
 ```yaml
 dir(*):
 - app(codex):
-  - include: one_half_dark
+  - include: theme(one_half_dark)
 ```
 
 To customize the theme afterward, add rules below its include. Remove that
@@ -570,12 +578,12 @@ tuicolors add theme cursor_block
 Use `tuicolors add 'dir(.).app(codex).theme' cursor_block` to apply the
 overlay to Codex in the current directory only.
 
-`tuicolors install codex` registers the [Codex app theme](modules/cli-and-integrations/src/tuicolors_apps/codex/theme),
-adds this include to `~/.tuicolors`, and installs the Codex hooks. The include
-goes before existing rules so personal settings can override it.
+`tuicolors install codex` adds this include to `~/.tuicolors` and installs the
+Codex hooks. It points to `tuicolors_apps/codex/theme` in the installation.
+The include goes before existing rules so personal settings can override it.
 
 ```yaml
-- include: app_codex
+- include: app(codex)
 ```
 
 The app theme uses the selected palette's darker variant for completed and
@@ -591,7 +599,7 @@ rules use the lighter pair while working. To make working darker for every
 app, use these directives in `~/.tuicolors`. Keep your other settings.
 
 ```yaml
-- include: default
+- include: theme(default)
 - dir(*):
     app(*):
       state(working*): $theme.darker
@@ -641,7 +649,7 @@ saves it in `.tuicolors`.
 
 With no directory selector, the theme also applies to descendants. With no
 app selector in the theme field, it expands at directory scope.
-Use `include: sea_foam` for an installed theme or
+Use `include: theme(sea_foam)` for a named theme or
 `include: ./sea_foam` for a file relative to the including file.
 An include inserts the file's rules at that position. An installed theme
 also sets `theme.name` in the same scope. If a named theme includes other
@@ -685,7 +693,7 @@ tuicolors set 'dir(*).app(codex).state(working).palette.red.font' '#ff9aa6'
 ```
 
 ```yaml
-- include: shades_of_blue
+- include: theme(shades_of_blue)
 - app(codex):
     state(completed): $theme.lighter
     state(working): $theme.darker
@@ -701,7 +709,7 @@ Save the following as `sea_foam_alert` to extend the installed
 `sea_foam` theme.
 
 ```yaml
-- include: sea_foam
+- include: theme(sea_foam)
 - state(blocked):
     colors:
       font: [white, 600, yellow, 400]
@@ -709,7 +717,7 @@ Save the following as `sea_foam_alert` to extend the installed
 
 ```yaml
 dir(.):
-- include: sea_foam
+- include: theme(sea_foam)
 - app(*):
     state(*): {colors: {font: red}}
 - app(codex):
@@ -720,16 +728,23 @@ dir(.):
 The red rule overrides the theme's text colors. The last rule gives only
 blocked Codex sessions yellow text.
 
-Installed themes live in `$XDG_CONFIG_HOME/tuicolors/themes`, which defaults
-to `~/.config/tuicolors/themes` when `XDG_CONFIG_HOME` is unset.
-Setup adds ANSI palette data to installed bundled themes that still match
-their original definitions. It preserves customized settings and custom themes.
-Use `tuicolors theme install --replace sea_foam` to replace a theme and
+Tuicolors reads bundled themes from its installation. Upgrading that installation
+updates the themes for everyone who uses it. The picker, list, and search show
+bundled and personal themes together.
+
+Personal themes live in `$XDG_CONFIG_HOME/tuicolors/themes`, or
+`~/.config/tuicolors/themes` by default. `theme(NAME)` uses the bundled definition
+when both locations have that name. Existing bare-name includes still prefer
+the personal copy. Legacy app includes such as `include: app_codex` use the packaged
+app theme when available. Reinstalling the integration updates the spelling in
+your home config in place.
+
+Use `tuicolors theme install --replace sea_foam` to replace a personal theme and
 `tuicolors theme uninstall sea_foam` to remove it. Remove or replace any
 references to a theme you uninstall.
 
 A theme pack is a directory of YAML themes. Each file keeps its own
-name, so the same `include: NAME` works whether the theme came from a pack
+name, so the same `include: theme(NAME)` works whether the theme came from a pack
 or an individual file.
 For a portable wallpaper, put the image at `wallpapers/NAME/IMAGE.png` next
 to the theme file and use that relative path in its `wallpaper` rule.
@@ -740,11 +755,7 @@ tuicolors theme install ./coastal-themes
 tuicolors theme install --replace ./coastal-themes
 ```
 
-Setup keeps existing installed themes. From a checkout, use
-`tuicolors theme install --replace ./modules/default-theme-pack` or
-`tuicolors theme install --replace ./theme-packs/coolors-trending` to refresh
-the corresponding pack. The replacement applies to every matching name in
-the pack.
+Use your normal installation upgrade to refresh the bundled packs.
 
 A running monitor reloads changes to
 referenced themes, including nested ones. If a reload fails, it keeps its
@@ -887,8 +898,8 @@ command-specific states. Add rules such as `state(working-telnet)` under
    Define `in_session()` if the CLI should select your integration for
    `tuicolors set` when no app selector is present.
 6. To supply theme defaults, put a YAML file named `theme` beside
-   `install.py`. Installation registers it as `app_builder` and adds
-   `include: app_builder` to `~/.tuicolors`. Define `is_installed()` if a home
+   `install.py`. The app installer adds `include: app(builder)` to
+   `~/.tuicolors`, which reads the file in the app package. Define `is_installed()` if a home
    reset should restore the include based on the app's installed hooks.
 
 Use the [zsh installer](modules/cli-and-integrations/src/tuicolors_apps/zsh/install.py) as an example of managing

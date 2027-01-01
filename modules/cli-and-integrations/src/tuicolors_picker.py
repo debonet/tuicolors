@@ -10,7 +10,7 @@ import tty
 
 from tuicolors_colors import COLOR_CHANNELS, color_expressions, resolve
 from tuicolors_config import AppConfig, AppRules, rule_color, scope_selector
-from tuicolors_themes import ThemeResolver
+from tuicolors_themes import ThemeResolver, theme_include
 from tuicolors_visuals import ANSI_COLOR_FIELDS, ANSI_PALETTE_NAMES
 
 
@@ -18,8 +18,9 @@ ALTERNATE_SCREEN = "\033[?1049h"
 RESTORE_SCREEN = "\033[0m\033[?1049l"
 RESET_STYLE = "\033[0m"
 VARIANTS = ("lighter", "darker")
-PALETTE_LABELS = ("Bk", "Rd", "Gn", "Yl", "Bl", "Pu", "Cy", "Wh")
-SWATCH_WIDTH = 8
+SWATCH_WIDTH = 30
+SWATCH_HEIGHT = 5
+SWATCH_MARGIN = 2
 
 
 @dataclass(frozen=True)
@@ -35,32 +36,28 @@ class Viewport:
 
 
 def viewport(columns, rows):
-    width = max(1, (columns or 80) - 1)
+    width = max(0, (columns or 80) - 1)
     rows = rows or 24
     start = 2 if rows >= 4 else 1
-    body_rows = rows - start + 1
-    if width >= 44:
-        list_width = min(36, width // 3)
+    min_preview_width = SWATCH_WIDTH + 2 * SWATCH_MARGIN
+    list_width = min(30, width // 3, width - min_preview_width - 2)
+    if list_width >= 8:
         return Viewport(
-            width, start, list_width, body_rows, start, list_width + 3,
-            width - list_width - 2, body_rows,
+            width, start, list_width, rows - start + 1, 1, list_width + 3,
+            width - list_width - 2, rows,
         )
-    preview_rows = min(11, max(4, body_rows // 2), body_rows - 1)
-    list_rows = body_rows - preview_rows
-    return Viewport(
-        width, start, width, list_rows, start + list_rows, 1, width,
-        preview_rows,
-    )
+    return Viewport(width, 1, 0, 0, 1, 1, width, rows)
 
 
 # @implements s-c4tb8w
 # @implements s-pd3k8n
+# @implements s-g6r9vn
 # @tested-by #ut-7g4k6m
 # #im-48ea311c
 def theme_preview(name, directory):
     source = directory / ".tuicolors"
     settings = AppRules()
-    for rule in ThemeResolver().expand({"include": name}, source):
+    for rule in ThemeResolver().expand({"include": theme_include(name)}, source):
         selector = scope_selector(rule.key)
         if selector is None:
             settings.add(rule)
@@ -111,60 +108,90 @@ def at(row, column, text):
     return f"\033[{row};{column}H{text}"
 
 
-def palette_rows(width, height, palette, style):
-    roles = len(ANSI_PALETTE_NAMES)
-    full_columns = width // SWATCH_WIDTH
-    if full_columns * height >= roles:
-        row_count = (roles + full_columns - 1) // full_columns
-        columns = (roles + row_count - 1) // row_count
-        cell_width = width // columns
-        labels = ANSI_PALETTE_NAMES
-    else:
-        cell_width = max(1, min(3, width // roles))
-        columns = min(roles, width // cell_width)
-        labels = PALETTE_LABELS
-
-    swatches = []
-    for index, (role, label) in enumerate(zip(ANSI_PALETTE_NAMES, labels)):
-        colors = palette.get(role, {})
-        if not colors:
-            caption = label[:cell_width - 1].center(cell_width - 1)
-            swatches.append(style + caption + f"\033[{40 + index}m ")
-            continue
-        cell_style = style + "".join(
-            color_style(channel, colors.get(channel)) or f"\033[{base + index}m"
-            for channel, base in (("bg", 40), ("font", 30))
-        )
-        swatches.append(cell_style + label[:cell_width].center(cell_width))
-
-    rows = []
-    for start in range(0, min(roles, columns * height), columns):
-        group = swatches[start:start + columns]
-        rows.append("".join(group) + style + " " * (width - len(group) * cell_width))
-    return rows
+# @implements s-g4n7xq
+# @implements s-r6k9qn
+# @implements s-t5v8fb
+# @implements s-v8j3bw
+# @implements s-c8v4nh
+# @implements s-y5p7dg
+# @tested-by #ut-g3p9zd
+# @tested-by #ut-w7c3vm
+# @tested-by #ut-h6n8ps
+# @tested-by #ut-t4d6kv
+# #im-a89a44c5
+def swatch_slots(length, size):
+    return max(0, (length - SWATCH_MARGIN) // (size + SWATCH_MARGIN))
 
 
-def preview_panel(view, colors, variant, row, height):
+def swatches_per_page(view):
+    columns = swatch_slots(view.preview_width, SWATCH_WIDTH)
+    rows = swatch_slots(view.preview_rows // 2 - 1, SWATCH_HEIGHT)
+    return columns * rows
+
+
+def distribute(total, size, count):
+    space = total - size * count
+    return [
+        index * size + (index + 1) * space // (count + 1)
+        for index in range(count)
+    ]
+
+
+def palette_rows(width, height, palette, style, swatches):
+    count = len(swatches)
+    cols = min(count, swatch_slots(width, SWATCH_WIDTH))
+    rows = (count + cols - 1) // cols
+    lines = [style + " " * width] * height
+    for row, start in zip(distribute(height, SWATCH_HEIGHT, rows),
+                          range(0, count, cols)):
+        end = min(start + cols, count)
+        blank = []
+        labeled = []
+        written = 0
+        for col, index in zip(
+            distribute(width, SWATCH_WIDTH, end - start), swatches[start:end],
+        ):
+            role = ANSI_PALETTE_NAMES[index]
+            colors = palette.get(role, {})
+            font = color_style("font", colors.get("font")) or f"\033[{30 + index}m"
+            bg = color_style("bg", colors.get("bg")) or f"\033[{40 + index}m"
+            prefix = style + " " * (col - written) + font + bg
+            blank.append(prefix + " " * SWATCH_WIDTH)
+            labeled.append(prefix + role.center(SWATCH_WIDTH))
+            written = col + SWATCH_WIDTH
+        trailing = style + " " * (width - written)
+        padding = ["".join(blank) + trailing] * (SWATCH_HEIGHT // 2)
+        lines[row:row + SWATCH_HEIGHT] = [
+            *padding, "".join(labeled) + trailing, *padding,
+        ]
+    return lines
+
+
+def preview_panel(view, colors, title, row, height, swatches):
     style = RESET_STYLE + "".join(
         color_style(channel, colors.get(channel)) for channel in COLOR_CHANNELS
     )
     width = view.preview_width
-    swatches = palette_rows(width, height - 1, colors.get("palette", {}), style) if colors and height > 1 else []
-    labels = [variant.capitalize()]
-    if height > len(swatches) + 1:
-        labels.append("Aa Bb 123" if colors else "Preview unavailable")
-    lines = [style + label[:width].center(width) for label in labels[:height]]
-    lines.extend(swatches)
+    if not height:
+        return ""
+    if colors and swatches:
+        lines = [style + title[:width].center(width)]
+        lines.extend(palette_rows(width, height - 1,
+                                  colors.get("palette", {}), style, swatches))
+    else:
+        hint = "Resize for swatches" if colors else "Preview unavailable"
+        labels = (title, hint) if height > 1 or not colors else (hint,)
+        lines = [style + label[:width].center(width) for label in labels[:height]]
     lines.extend([style + " " * width] * (height - len(lines)))
     return "".join(at(row + index, view.preview_col, line + RESET_STYLE)
                    for index, line in enumerate(lines))
 
 
-def draw_picker(output, names, selected, first, view, palette):
+def draw_picker(output, names, selected, first, view, palette, swatches, page):
     rendered = [RESET_STYLE, "\033[2J"]
-    if view.start_row == 2:
-        title = "Select a theme   Up/Down move   Enter apply   Esc cancel"
-        rendered.append(at(1, 1, title[:view.width]))
+    if view.list_rows and view.start_row == 2:
+        title = "Up/Down Left/Right Enter Esc/q"
+        rendered.append(at(1, 1, title[:view.list_width]))
     for index, name in enumerate(names[first:first + view.list_rows], start=first):
         active = index == selected
         label = (("> " if active else "  ") + name)[:view.list_width]
@@ -172,21 +199,26 @@ def draw_picker(output, names, selected, first, view, palette):
             label = "\033[7m" + label.ljust(view.list_width) + RESET_STYLE
         rendered.append(at(view.start_row + index - first, 1, label))
     if view.preview_rows:
-        gap = int(view.preview_rows >= 5)
-        columns = max(1, view.preview_width // SWATCH_WIDTH)
-        swatch_rows = (len(ANSI_PALETTE_NAMES) + columns - 1) // columns
-        panel_rows = min(view.preview_rows - gap, 2 * (2 + swatch_rows))
-        lighter_rows = (panel_rows + 1) // 2
-        darker_rows = panel_rows // 2
+        lighter_rows = (view.preview_rows + 1) // 2
+        darker_rows = view.preview_rows - lighter_rows
+        lighter_title = "Lighter"
+        if not view.list_rows:
+            prefix = "Lighter  > "
+            name_width = max(0, view.preview_width - len(prefix) - len(page))
+            lighter_title = prefix + names[selected][:name_width]
         rendered.append(preview_panel(
-            view, palette.get("lighter", {}), "lighter", view.preview_row, lighter_rows
+            view, palette.get("lighter", {}), lighter_title + page,
+            view.preview_row, lighter_rows, swatches,
         ))
         rendered.append(preview_panel(
-            view, palette.get("darker", {}), "darker",
-            view.preview_row + lighter_rows + gap, darker_rows,
+            view, palette.get("darker", {}), "Darker" + page,
+            view.preview_row + lighter_rows, darker_rows, swatches,
         ))
-    cursor_col = min(view.width, view.list_width + 1)
-    rendered.append(at(view.start_row + selected - first, cursor_col, ""))
+    if view.list_rows:
+        rendered.append(at(view.start_row + selected - first,
+                           view.list_width + 1, ""))
+    else:
+        rendered.append(at(1, view.width + 1, ""))
     output.write("".join(rendered))
     output.flush()
 
@@ -197,13 +229,14 @@ def available_byte(fd, timeout):
 
 def picker_key(fd):
     key = available_byte(fd, 0.1)
-    if key in (b"", b"\x03"):
+    if key in (b"", b"\x03", b"q"):
         return "cancel"
     if key in (b"\r", b"\n"):
         return "select"
     if key == b"\x1b":
         if available_byte(fd, 0.04) in (b"[", b"O"):
-            return {b"A": "up", b"B": "down"}.get(available_byte(fd, 0.04))
+            arrows = {b"A": "up", b"B": "down", b"C": "right", b"D": "left"}
+            return arrows.get(available_byte(fd, 0.04))
         return "cancel"
     return None
 
@@ -211,9 +244,9 @@ def picker_key(fd):
 # @implements s-p8kc5r
 # @implements s-c4tb8w
 # @implements s-s7c5nk
-# @implements s-xp4f8r
 # @implements s-k5r9vz
-# @implements s-b6xq7m
+# @implements s-h2t8mv
+# @implements s-q6m4ht
 # @implements s-x8tw4k
 # @implements s-m8b5yr
 # @tested-by #ut-v8y7j4
@@ -236,7 +269,7 @@ def pick_theme(names, directory):
         except (ValueError, OSError, OverflowError):
             return {}
 
-    selected = first = 0
+    selected = first = page = 0
     previous = None
     try:
         tty.setcbreak(input_fd, termios.TCSANOW)
@@ -244,12 +277,21 @@ def pick_theme(names, directory):
         sys.stdout.flush()
         while True:
             size = os.get_terminal_size(output_fd)
-            if previous != (size, selected):
-                view = viewport(size.columns, size.lines)
+            view = viewport(size.columns, size.lines)
+            capacity = swatches_per_page(view)
+            swatch_count = len(ANSI_PALETTE_NAMES)
+            pages = ((swatch_count + capacity - 1) // capacity
+                     if capacity else 1)
+            page = min(page, pages - 1)
+            if previous != (size, selected, page):
                 first = max(first, selected - view.list_rows + 1)
                 first = min(first, selected, max(0, len(names) - view.list_rows))
-                draw_picker(sys.stdout, names, selected, first, view, preview(names[selected]))
-                previous = size, selected
+                start = page * capacity
+                swatches = range(start, min(start + capacity, swatch_count))
+                page_text = f"  {page + 1}/{pages}" if pages > 1 else ""
+                draw_picker(sys.stdout, names, selected, first, view,
+                            preview(names[selected]), swatches, page_text)
+                previous = size, selected, page
             key = picker_key(input_fd)
             if key == "select":
                 return names[selected]
@@ -259,6 +301,10 @@ def pick_theme(names, directory):
                 selected = max(0, selected - 1)
             elif key == "down":
                 selected = min(len(names) - 1, selected + 1)
+            elif key == "left":
+                page = max(0, page - 1)
+            elif key == "right":
+                page = min(pages - 1, page + 1)
     finally:
         try:
             termios.tcsetattr(input_fd, termios.TCSANOW, previous_mode)

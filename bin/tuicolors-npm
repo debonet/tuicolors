@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 
-SETUP_REVISION = 6
+SETUP_REVISION = 7
 
 
 def setup(package):

@@ -174,6 +174,14 @@ Statement ids: complete
 
 ## Themes
 
+* {#s-v7x3nd <m-v4p8sx} `include: theme(NAME)` reads the theme from the installation's bundled packs when present, falling back to the user's theme registry.
+* {#s-m4d8tk <m-v4p8sx} `include: app(NAME)` reads `tuicolors_apps/NAME/theme` from the installation.
+* {#s-h9v3cm <m-v4p8sx,arch} A bare `app_NAME` include uses the packaged app theme when available, otherwise retaining legacy named-theme lookup.
+* {#s-j3k8wm <m-v4p8sx,arch} A bare regular name keeps the legacy user-registry lookup and falls back to the bundled theme when no personal copy exists.
+* {#s-w4k7tv <m-v4p8sx} The named theme catalog combines shared and personal entries, with each regular theme name listed once.
+* {#s-r6j4qn <m-v4p8sx} Setting or adding a named theme writes `include: theme(NAME)`.
+* {#s-b8m3vx <m-v4p8sx,arch} Replacing a directory's palette includes preserves its application integration includes.
+
 * {#s-tc0068 <arch} An installed theme accepts a YAML mapping or a sequence of one-key entries.
 * {#s-tc0069 <m-d3v8b7} `include: name` inserts the installed theme's entries at the position of the include.
 * {#s-nh2f6k <m-v7q9jm,s-tc0069,s-tc0073} Including a named theme assigns that name to `theme.name` at the position and scope of the include, even when the theme contains only rules.
@@ -239,6 +247,8 @@ Statement ids: complete
 * {#s-cc9g5r <m-v7q9jm,s-t6vq2b} Each Coolors theme provides a cursor background and foreground that coordinate with each of its two palette variants.
 * {#s-5c0043 <m-p7k2za,s-5c0023,s-jbr72v} Each bundled Coolors theme defines both channels of all eight ANSI palette entries in its `lighter` and `darker` variants.
 * {#s-pm4w6x <m-p7k2za,arch} In each bundled Coolors variant, each ANSI palette `font` color has an sRGB relative luminance contrast ratio of at least 4.5:1 against that variant's terminal background.
+* {#s-t9v4hx <m-b7p9tg,arch} In each bundled Coolors variant, each ANSI palette `font` color has a contrast ratio of at least 4.5:1 against the background color paired with it.
+* {#s-y7m3jb <m-b7p9tg} Each bundled Coolors theme has a distinct combination of lighter and darker ANSI palettes.
 * {#s-z8kn3p <arch,m-r4h8zk} Each Coolors theme's lighter background has higher luminance than its darker background.
 * {#s-h7dm4w <arch,m-r4h8zk} Each Coolors theme uses foreground and background colors chosen for legible contrast in each variant.
 * {#s-mx9t6c <m-rw7g2h} The Coolors Trending Theme Pack publishes its themes under names that omit the `coolors_` prefix.

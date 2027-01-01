@@ -75,6 +75,7 @@ def parse_args(argv):
     # @implements s-c7m4rg
     # @implements s-e6p9nv
     # @implements s-y8m3wf
+    # @implements s-d4j7vc
     # @tested-by #ut-9j4cx8
     # @tested-by #ut-z8c3vx
     # #im-a1c346de
@@ -90,7 +91,7 @@ def parse_args(argv):
             "'man 5 tuicolors' for configuration."
         ),
     )
-    cli.add_argument("--version", action="version", version=VERSION)
+    cli.add_argument("-v", "--version", action="version", version=VERSION)
     sub = cli.add_subparsers(dest="command", metavar="COMMAND")
     add_command(sub, "run", "Start the monitor in this terminal.")
     add_command(
@@ -188,7 +189,7 @@ def parse_args(argv):
 
     picking = add_command(
         sub, "pick", "Pick an installed theme interactively.",
-        epilog="Press Enter to apply the highlighted theme or Escape to cancel. "
+        epilog="Press Enter to apply the highlighted theme or Escape or q to cancel. "
         "Use a field such as 'dir(.).app(codex).theme' to select a scope. "
         + CONFIG_TARGET_HELP,
     )

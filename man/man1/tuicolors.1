@@ -11,6 +11,8 @@
 .Nm
 .Fl Fl help
 .Nm
+.Fl v
+.Nm
 .Fl Fl version
 .Nm
 .Ar command
@@ -93,9 +95,9 @@ or a scoped theme field as with
 Browse the installed themes with the most recently used at the top.
 Themes with no history appear in alphabetical order.
 Quote an optional case-sensitive shell glob to filter the list by name.
-Use the up and down arrows to move through the list and preview the lighter
-and darker base colors and ANSI palettes.
-Press Enter to apply the selected theme or Escape to leave the settings in place.
+Use the up and down arrows to browse themes with full-height previews.
+The left and right arrows page through the labeled 5-by-30 ANSI color swatches.
+Press Enter to apply the selected theme or Escape or q to cancel.
 Use
 .Cm theme
 or a scoped theme field as with
@@ -173,7 +175,7 @@ Use
 .Fl Fl clear
 in place of the state and reason to remove the session entry.
 .It Cm setup
-Register missing bundled themes and initialize the home configuration if absent.
+Initialize the home configuration if absent and offer app integration setup.
 In a terminal, offer to install support for all, selected, or none of the
 detected apps. Selected mode asks for confirmation for each app.
 .It Cm install Ar app

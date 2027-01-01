@@ -2,8 +2,6 @@
 set -eu
 
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-stock_dir="$project_dir/modules/default-theme-pack"
-visual_dir="$project_dir/theme-packs/visual-styles"
 share_dir="$HOME/.local/share/tuicolors"
 app_dir="$share_dir/app"
 venv_dir="$share_dir/venv"
@@ -13,7 +11,7 @@ mode=${1:-}
 
 case "$mode" in
     "")
-        install -d -m 755 "$app_dir/bin/tuicolors_apps" "$bin_dir" "$share_dir/themes"
+        install -d -m 755 "$app_dir/bin/tuicolors_apps" "$bin_dir"
         install -d -m 755 "$man_dir/man1" "$man_dir/man5"
         ;;
     --npm)
@@ -35,9 +33,8 @@ esac
 # @implements s-m9j4pz
 # @implements s-p4q8mv
 # @implements s-t3n7yx
-# @implements s-q8m3v6
-# @implements s-z7n5x4
 # @implements s-n6d4yf
+# @implements s-w7k3pc
 # @tested-by #ut-t3f8rx
 # @tested-by #ut-s7v4mq
 # #im-eab2c463
@@ -54,20 +51,25 @@ if [ -z "$mode" ]; then
     install -m 644 "$project_dir/bin/tuicolors_apps/zsh.zsh" "$app_dir/bin/tuicolors_apps/zsh.zsh"
     install -m 755 "$project_dir/bin/tuicolors" "$app_dir/bin/tuicolors"
     cp "$project_dir/requirements.txt" "$app_dir/requirements.txt"
-    cp "$stock_dir/LICENSE" "$app_dir/themes-LICENSE"
-    cp "$stock_dir/default" "$share_dir/themes/default"
-    rm -f "$share_dir/themes/default.yml"
-    visual_target="$app_dir/theme-packs/visual-styles"
-    install -d -m 755 "$visual_target"
-    for theme_source in "$visual_dir"/[a-z]*; do
-        theme_name=${theme_source##*/}
-        case "$theme_name" in *.*) continue ;; esac
-        [ -f "$theme_source" ] || continue
-        install -m 644 "$theme_source" "$visual_target/$theme_name"
-        rm -f "$visual_target/$theme_name.yml"
+    for pack in modules/default-theme-pack theme-packs/coolors-trending theme-packs/visual-styles; do
+        source="$project_dir/$pack"
+        target="$app_dir/$pack"
+        install -d -m 755 "$target"
+        for theme_source in "$source"/[a-z]*; do
+            theme_name=${theme_source##*/}
+            case "$theme_name" in *.*) continue ;; esac
+            [ -f "$theme_source" ] || continue
+            install -m 644 "$theme_source" "$target/$theme_name"
+            rm -f "$target/$theme_name.yml"
+        done
     done
-    rm -f "$visual_target/wallpaper_blocked.yml" \
-        "$visual_target/wallpaper_error.yml" "$visual_target/style_alert.yml" \
+    install -m 644 "$project_dir/modules/default-theme-pack/LICENSE" \
+        "$app_dir/modules/default-theme-pack/LICENSE"
+
+    visual_target="$app_dir/theme-packs/visual-styles"
+    rm -f "$visual_target/wallpaper_blocked" "$visual_target/wallpaper_blocked.yml" \
+        "$visual_target/wallpaper_error" "$visual_target/wallpaper_error.yml" \
+        "$visual_target/style_alert" "$visual_target/style_alert.yml" \
         "$visual_target/wallpapers/wallpaper_blocked/blocked.png" \
         "$visual_target/wallpapers/wallpaper_error/error.png"
     rm -f "$app_dir/bin/tuicolors_default_palette.yml"
@@ -86,8 +88,7 @@ EOF
     ln -sf "$bin_dir/tuicolors" "$bin_dir/tuicolor"
 fi
 
-"$venv_dir/bin/python" - "$app_dir/bin" "$stock_dir" \
-    "$project_dir/theme-packs/coolors-trending" "$visual_dir" <<'PY'
+"$venv_dir/bin/python" - "$app_dir/bin" <<'PY'
 from pathlib import Path
 import sys
 
@@ -97,24 +98,17 @@ from tuicolors_bootstrap import add_module_paths
 
 add_module_paths()
 
-from tuicolors_setup import register_bundled_theme_pack
+from tuicolors_setup import initialize_home_config
 from tuicolors_theme_history import merge_theme_history, migrate_theme_state
 from tuicolors_themes import migrate_coolors_themes
 
-stock, coolors, visual = map(Path, sys.argv[2:])
 migrate_theme_state()
-register_bundled_theme_pack(stock)
 merge_theme_history(migrate_coolors_themes())
-for source in (coolors, visual):
-    register_bundled_theme_pack(source)
+initialize_home_config(Path.home())
 PY
 
-if [ ! -e "$HOME/.tuicolors" ] && [ ! -L "$HOME/.tuicolors" ]; then
-    (set -C; cat "$app_dir/modules/cli-and-integrations/src/tuicolors_default" > "$HOME/.tuicolors")
-fi
-
 if [ -z "$mode" ]; then
-    printf 'Installed tuicolors in %s and registered the bundled themes.\n' "$bin_dir"
+    printf 'Installed tuicolors in %s. Bundled themes are available.\n' "$bin_dir"
     if [ -t 0 ] && [ -t 1 ]; then
         "$bin_dir/tuicolors" setup
     else

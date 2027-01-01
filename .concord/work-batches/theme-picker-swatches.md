@@ -1,0 +1,14 @@
+# Theme picker swatches and bundled theme refresh
+
+| Agent | Scope | Owned paths | Dependency | Focused test | Status | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| root | Preview and registration contracts | CLI and color-rule specs, picker intent | User request | `concord remap` | complete | Defined half-height panels and a full-size swatch grid, and identified why installed themes lack colors. |
+| picker_layout | Layout and terminal rendering | Picker and its tests | Preview spec | `npm run test:unittest -- -k ThemePickerTests` | complete | Six PTY tests passed, including full-size and compact geometry. |
+| picker_registry | Safe bundled theme refresh | Setup and registration tests | Registration spec | Focused setup and distributor tests | complete | Historical omissions refresh, while customized definitions and symlinks remain intact. |
+| root | Palette audit, docs, and final verification | Coolors theme proof, installation entry points and documentation | Preview and registration contracts | `concord spec-coverage --full` and `concord validate` | complete | 380 tests and Concord passed. The live registry refreshed all 213 matching themes. The 132×42 picker showed the distinct installed cobalt_denim and nord palettes. |
+| picker_layout | Individual full-size swatches and paging | Picker and PTY tests | Clarified swatch dimensions | PTY tests | complete | Eight PTY tests passed, including exact dimensions, even spacing, paging, and the resize hint. |
+| root | Installed picker compatibility | Documentation and the local installed picker | Updated picker | Installed CLI PTY test and `concord validate` | complete | Verified solid 3×30 swatches and two-cell margins from the installed command at 80×24 and 173×50. Concord passed. |
+| picker_layout | Full terminal-height split | Picker and PTY tests | Full-height preview spec | PTY tests | complete | Nine PTY tests cover every row at even and odd heights, compact mode, paging, and the flexible sidebar. |
+| root | Installed full-height preview verification | Documentation and the installed picker | Updated picker | Installed CLI PTY test and `concord validate` | complete | The installed picker painted rows 1–25 and 26–50, 1–12 and 13–24, and 1–13 and 14–25 with full-size swatches. Concord passed. |
+| picker_layout | Palette role labels | Picker and PTY tests | Paired swatch spec | Nine focused PTY tests | complete | Tests verify an exact 5×30 patch for each palette role using its background and foreground colors, with two-cell margins and centered names. |
+| root | Version flags and installed swatch verification | CLI entry point, docs, and installed picker | Version alias and paired swatch specs | CLI version invocations and installed picker PTY tests | complete | Both flags report the checkout and installed versions respectively. The installed picker displayed paired swatches at 173×50, 80×24, and 40×25. |

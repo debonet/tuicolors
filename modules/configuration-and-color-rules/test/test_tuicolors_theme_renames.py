@@ -38,6 +38,9 @@ class ThemeRenameTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
+        shared = patch("tuicolors_themes.SHARED_THEME_DIRS", ())
+        shared.start()
+        self.addCleanup(shared.stop)
         theme_directory().mkdir(parents=True)
 
     def put_theme(self, name, content):

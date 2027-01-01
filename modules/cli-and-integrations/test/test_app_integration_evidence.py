@@ -95,39 +95,43 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
                     document[-1],
                 ])
 
-    # @proves s-t6z3pc
+    # @proves s-t6r4kc
     # @proves s-w8g5my
-    # @proves s-j2n7vd
+    # @proves s-j2r7vk
     # @proves s-tc0185
     # @proves s-r9c7ms
     # {#ut-c3q8ah}
     def test_codex_default_preserves_custom_channel_rules(self):
         custom = {"state(blocked)": {"colors": {"bg": "teal"}}}
-        include = {"include": "app_codex"}
-        document = [{"include": "default"}, {"app(codex)": [custom]}, {"app(zsh)": []}]
+        include = {"include": "app(codex)"}
+        legacy = {"include": "app_codex"}
+        document = [{"include": "theme(default)"}, {"app(codex)": [custom]}, {"app(zsh)": []}]
         manually_positioned = [*document[:1], include, *document[1:]]
+        legacy_positioned = [*document[:1], legacy, *document[1:]]
         for current, expected in (
             ({}, include), (document, [include, *document]),
             (manually_positioned, manually_positioned),
             ([include, *manually_positioned], manually_positioned),
+            (legacy_positioned, manually_positioned),
+            ([include, *legacy_positioned], manually_positioned),
+            ([legacy, *manually_positioned], manually_positioned),
         ):
-            self.assertEqual(app_setup.app_theme_defaults(current, codex, "app_codex"), expected)
+            self.assertEqual(app_setup.app_theme_defaults(current, codex, "codex"), expected)
 
-    # @proves s-v5j7nq
-    # @proves s-b4r9kh
-    # @proves s-f7z3wk
+    # @proves s-v5d7kn
+    # @proves s-m3k8yd
     # @proves s-j6t8ra
     # {#ut-a3c6yk}
-    def test_codex_registers_theme_before_updating_home(self):
+    def test_codex_includes_its_packaged_theme_and_leaves_personal_files(self):
         registry = self.home / "tuicolors" / "themes" / "app_codex"
         config = self.home / ".tuicolors"
         executable = self.home / "tuicolors"
         plain = SimpleNamespace(configure=Mock())
 
-        def check_registered(directory, edit):
-            self.assertTrue(registry.is_file())
+        def check_reference(directory, edit):
+            self.assertFalse(registry.exists())
             self.assertEqual(directory, self.home.resolve())
-            self.assertEqual(edit({}), {"include": "app_codex"})
+            self.assertEqual(edit({}), {"include": "app(codex)"})
 
         with patch.dict("os.environ", {
             "HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home), "CODEX_HOME": str(self.home),
@@ -137,20 +141,21 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
             app_setup.configure_app(plain, executable, install=True)
             plain.configure.assert_called_once_with(executable, install=True)
             self.assertFalse(config.exists())
-            with patch.object(app_setup, "update_config", side_effect=check_registered):
+            with patch.object(app_setup, "update_config", side_effect=check_reference):
                 app_setup.configure_app(codex, executable, install=True)
+            registry.parent.mkdir(parents=True)
             custom = "theme:\n  description: Personal Codex rules\n"
             registry.write_text(custom, encoding="utf-8")
             app_setup.configure_app(codex, executable, install=True)
         self.assertEqual(registry.read_text(encoding="utf-8"), custom)
         document = yaml.safe_load(config.read_text(encoding="utf-8"))
         self.assertEqual(document["rules"][:2],
-                         [{"include": "app_codex"}, {"include": "default"}])
+                         [{"include": "app(codex)"}, {"include": "theme(default)"}])
 
-    # @proves s-c4w8ge
+    # @proves s-c4k8ve
     # @proves s-p3n8kr
     # {#ut-b9f3sz}
-    def test_codex_reset_restores_include_and_missing_theme_with_owned_hooks(self):
+    def test_codex_reset_restores_its_packaged_include_with_owned_hooks(self):
         registry = self.home / "tuicolors" / "themes" / "app_codex"
         package = self.home / "builder"
         package.mkdir()
@@ -164,12 +169,15 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
                    "CODEX_HOME": str(self.home)}
         with patch.dict("os.environ", environ):
             self.assertFalse(registry.exists())
-            self.assertEqual(app_setup.restore_app_defaults({}, {}, codex), {"include": "app_codex"})
-            self.assertTrue(registry.is_file())
+            self.assertEqual(app_setup.restore_app_defaults({}, {}, codex), {"include": "app(codex)"})
+            self.assertFalse(registry.exists())
             self.assertEqual(app_setup.restore_app_defaults({}, {}, builder), {})
-            active = {"include": "app_builder"}
-            self.assertEqual(app_setup.restore_app_defaults({}, active, builder), active)
-            self.assertTrue(registry.with_name("app_builder").is_file())
+            for previous in ("app_builder", "app(builder)"):
+                self.assertEqual(
+                    app_setup.restore_app_defaults({}, {"include": previous}, builder),
+                    {"include": "app(builder)"},
+                )
+            self.assertFalse(registry.with_name("app_builder").exists())
 
     # @proves s-q6w4mt
     # @proves s-n8p3sw
@@ -183,7 +191,7 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
     def test_bundled_codex_theme_applies_active_variants_and_activity_cues(self):
         config = self.home / ".tuicolors"
         config.write_text(yaml.safe_dump([
-            {"include": "app_codex"},
+            {"include": "app(codex)"},
             {"theme": {"lighter": {"colors": {"bg": "#778899", "font": "#000011"},
                                    "cursor": {"shape": "bar"}},
                        "darker": {"colors": {"bg": "#112233", "font": "#ffffff"}}}},
@@ -191,7 +199,6 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
         with patch.dict("os.environ", {"HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home)}), patch(
             "tuicolors_config.config_sources", return_value=[config],
         ):
-            app_setup.register_app_theme(*app_setup.bundled_app_theme(codex))
             app = Config(self.home, home=self.home).for_app("codex")
             config.write_text("include: app_codex\n", encoding="utf-8")
             default_app = Config(self.home, home=self.home).for_app("codex")

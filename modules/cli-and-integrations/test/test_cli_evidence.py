@@ -54,6 +54,13 @@ class CliEvidenceTests(unittest.TestCase):
         sources = patch("tuicolors_config.config_sources", side_effect=self.sources)
         sources.start()
         self.addCleanup(sources.stop)
+        self.shared_themes = self.home / "installed-themes"
+        self.shared_themes.mkdir()
+        shared = patch("tuicolors_themes.SHARED_THEME_DIRS", (
+            self.shared_themes, ROOT / "modules/default-theme-pack",
+        ))
+        shared.start()
+        self.addCleanup(shared.stop)
 
     def sources(self, directory, user_config=None):
         return list(dict.fromkeys(
@@ -86,9 +93,16 @@ class CliEvidenceTests(unittest.TestCase):
 
     # @proves s-c4tb8w
     # @proves s-pd3k8n
+    # @proves s-g6r9vn
     # {#ut-7g4k6m}
     def test_picker_previews_palette_layers_with_optional_visual_overlays(self):
         self.install_palette("shore")
+        (self.shared_themes / "shared_preview").write_text(
+            "theme: {lighter: {colors: {bg: red}}}\n"
+        )
+        self.install_palette("shared_preview", "Personal copy")
+        self.assertEqual(theme_preview("shared_preview", self.directory)["lighter"],
+                         {"bg": "#ff0000"})
         (self.registry / "titles.yml").write_text(
             "state(working): {title: 's/^/Working: /'}\n", encoding="utf-8"
         )
@@ -561,9 +575,9 @@ class CliEvidenceTests(unittest.TestCase):
             cli.reset_config(self.home)
             cli.reset_config(self.directory)
         restored = read_config(home_config)
-        self.assertIn({"include": "default"}, restored)
-        self.assertEqual(restored[0], {"include": "app_codex"})
-        self.assertTrue((self.registry / "app_codex").is_file())
+        self.assertIn({"include": "theme(default)"}, restored)
+        self.assertEqual(restored[0], {"include": "app(codex)"})
+        self.assertFalse((self.registry / "app_codex").exists())
         empty_config = self.config.read_bytes()
         self.assertEqual(yaml.safe_load(empty_config), {
             "version": VERSION, "rules": [],
@@ -664,14 +678,16 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), before)
 
     # @proves s-y8m3wf
+    # @proves s-d4j7vc
     # {#ut-z8c3vx}
     def test_version_prints_the_package_release_number(self):
         version = json.loads((ROOT / "package.json").read_text())["version"]
-        with io.StringIO() as output, redirect_stdout(output):
-            with self.assertRaises(SystemExit) as result:
-                cli.main(["--version"])
-            self.assertEqual(result.exception.code, 0)
-            self.assertEqual(output.getvalue(), version + "\n")
+        for option in ("-v", "--version"):
+            with self.subTest(option=option), io.StringIO() as output, redirect_stdout(output):
+                with self.assertRaises(SystemExit) as result:
+                    cli.main([option])
+                self.assertEqual(result.exception.code, 0)
+                self.assertEqual(output.getvalue(), version + "\n")
 
     # @proves s-f4q3bp
     # @proves s-g7xc21
@@ -768,9 +784,9 @@ class CliEvidenceTests(unittest.TestCase):
         codex.configure.assert_called_once_with(executable, install=True)
         zsh.configure.assert_called_once_with(executable, install=False)
 
-    # @proves s-f7z3wk
+    # @proves s-m3k8yd
     # {#it-t6p8cw}
-    def test_install_registers_a_non_codex_package_theme(self):
+    def test_install_references_a_non_codex_package_theme(self):
         package = self.directory / "zsh"
         package.mkdir()
         config = self.home / ".tuicolors"
@@ -778,14 +794,16 @@ class CliEvidenceTests(unittest.TestCase):
         theme = package / "theme.yml"
         theme.write_text("theme: {description: My shell}\n")
         module = SimpleNamespace(__file__=str(package / "__init__.py"), configure=Mock())
-        with patch.object(cli, "app_module", return_value=module):
+        with patch.object(cli, "app_module", return_value=module), patch(
+            "tuicolors_themes.APP_THEME_DIR", self.directory,
+        ):
             for _ in range(2):
                 code, _, error = self.invoke("install", "zsh")
                 self.assertEqual(code, 0, error)
         self.assertEqual(module.configure.call_count, 2)
-        self.assertEqual((self.registry / "app_zsh").read_bytes(), theme.read_bytes())
+        self.assertFalse((self.registry / "app_zsh").exists())
         self.assertEqual(read_config(config), [
-            {"include": "app_zsh"}, {"include": "default"}, {"description": "mine"},
+            {"include": "app(zsh)"}, {"include": "default"}, {"description": "mine"},
         ])
 
     # @proves s-k3qy6f
@@ -815,7 +833,10 @@ class CliEvidenceTests(unittest.TestCase):
             original = self.history.read_bytes()
             self.assertEqual(self.invoke(*args, *options), (0, "", ""))
             picker.assert_called_once_with(
-                ["amber", "alpha", "alpine", "apple", "beta"], self.directory
+                ["amber", "alpha", "alpine", "apple", "beta", *sorted(
+                    path.name for path in (ROOT / "modules/default-theme-pack").iterdir()
+                    if path.is_file() and path.name[0].islower() and not path.suffix
+                )], self.directory
             )
             self.assertEqual(self.history.read_bytes(), original)
             self.assertFalse(self.config.exists())
@@ -862,7 +883,7 @@ class CliEvidenceTests(unittest.TestCase):
         recent = yaml.safe_load(self.history.read_text())
         self.assertEqual(recent["alpha"], history["alpha"])
         self.assertGreater(recent["beta"], recent["alpha"])
-        self.assertIn({"include": "beta"}, read_config(self.config)["dir(*)"])
+        self.assertIn({"include": "theme(beta)"}, read_config(self.config)["dir(*)"])
         self.assertEqual(self.invoke("set", "dir(.).app(codex).theme", "alpha", *scope), (0, "", ""))
         selected = Config(self.directory)
         self.assertEqual(selected.for_app("codex").values["theme.description"].value, "alpha palette")
@@ -881,7 +902,7 @@ class CliEvidenceTests(unittest.TestCase):
             self.assertEqual(self.invoke("set", "theme", "base"), (0, "", ""))
             self.assertEqual(self.invoke("add", "theme", "overlay"), (0, "", ""))
             rows = read_config(self.config)["dir(*)"]
-            self.assertEqual(rows, [{"include": "base"}, {"include": "overlay"}])
+            self.assertEqual(rows, [{"include": "theme(base)"}, {"include": "theme(overlay)"}])
             history = yaml.safe_load(self.history.read_text())
             self.assertGreater(history["overlay"], history["base"])
 
@@ -923,7 +944,8 @@ class CliEvidenceTests(unittest.TestCase):
         self.install_palette("shore", "Ocean air")
         self.install_palette("amber", "Warm light")
         report = yaml.safe_load(inspection.describe_themes())
-        self.assertEqual(tuple(report), ("amber", "default", "shore"))
+        self.assertEqual(list(report), sorted(report))
+        self.assertTrue({"amber", "default", "shore"} <= report.keys())
         self.assertEqual(report["amber"], "Warm light")
         self.assertIn("grayscale", report["default"])
         self.assertEqual(report["shore"], "Ocean air")
@@ -934,10 +956,15 @@ class CliEvidenceTests(unittest.TestCase):
     # @proves s-k6y3dg
     # @proves s-w9u4pc
     # @proves s-f1z8mq
+    # @proves s-g6r9vn
     # {#ut-s3j8mr}
     def test_find_themes_searches_catalog_fields_without_writing(self):
         self.install_palette("block_name", "Unnamed palette")
         self.install_palette("around", "A BLOCKed feeling")
+        self.install_palette("shared_search", "Outdated palette")
+        (self.shared_themes / "shared_search").write_text(
+            "theme: {description: Current shared palette}\n"
+        )
         (self.registry / "z_style.yml").write_text(
             "description: Evening theme\n"
             "state(night):\n"
@@ -961,6 +988,8 @@ class CliEvidenceTests(unittest.TestCase):
             "wallpaper": {"z_style": "Evening theme"},
             "*/sUNse?.[pP][nN][gG]": {"z_style": "Evening theme"},
             "BLOCK_?AME": {"block_name": "Unnamed palette"},
+            "current shared": {"shared_search": "Current shared palette"},
+            "outdated palette": {},
             "no-theme-has-this-term": {},
         }
         for pattern, expected in cases.items():
@@ -1006,6 +1035,7 @@ class CliEvidenceTests(unittest.TestCase):
                 self.assertEqual(yaml.safe_load(output), expected)
 
     # @proves s-tc0107
+    # @proves s-g6r9vn
     # {#ut-z6mk3d}
     def test_named_description_precedes_themes_yaml_settings(self):
         self.install_palette("shore", "Ocean air")
@@ -1025,6 +1055,8 @@ class CliEvidenceTests(unittest.TestCase):
             {"state(working)": {"colors": {"bg": "white"}}},
             {"theme": {"name": "rules"}},
         ])
+        (self.shared_themes / "shore").write_text("description: Updated shared palette\n")
+        self.assertTrue(inspection.describe_theme("shore").startswith("Updated shared palette\n"))
 
     # @proves s-tc0110
     # @proves s-x8f3jq
@@ -1232,7 +1264,7 @@ class CliEvidenceTests(unittest.TestCase):
             for suffix in ("", "-interacted", "-interacted-idle-1"):
                 with self.subTest(state=state + suffix):
                     self.assertEqual(app.color(state + suffix, fallback=False), [(color, None)])
-        self.assertIn({"include": "default"}, read_config(template, persist=False))
+        self.assertIn({"include": "theme(default)"}, read_config(template, persist=False))
 
     # @proves s-yr5j82
     # @proves s-j2n8v6

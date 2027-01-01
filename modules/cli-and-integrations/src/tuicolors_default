@@ -1,4 +1,4 @@
-- include: default
+- include: theme(default)
 - dir(*):
     app(*):
       state(completed*): $theme.darker

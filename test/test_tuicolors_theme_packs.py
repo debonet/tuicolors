@@ -33,6 +33,7 @@ class ThemePackTests(unittest.TestCase):
         config_home = self.workspace / "config"
         self.installed = config_home / "tuicolors" / "themes"
         self.env = os.environ | {"XDG_CONFIG_HOME": str(config_home)}
+        self.bundled = set(self.cli("theme", "list").stdout.splitlines())
 
     def cli(self, *arguments, ok=True):
         result = subprocess.run(
@@ -49,7 +50,9 @@ class ThemePackTests(unittest.TestCase):
         return source
 
     def listed(self):
-        return self.cli("theme", "list").stdout.splitlines()
+        names = self.cli("theme", "list").stdout.splitlines()
+        self.assertTrue(self.bundled <= set(names))
+        return [name for name in names if name not in self.bundled]
 
     # @proves s-h5xy9z
     # @proves s-f8nd6q

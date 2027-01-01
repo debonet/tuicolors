@@ -1,7 +1,7 @@
 theme:
   description: Codex state colors and activity cues using the active palette.
 app(codex):
-- include: default
+- include: theme(default)
 - state(completed*): $theme.darker
 - state(working*): $theme.lighter
 - state(blocked*): [$theme.lighter, $theme.darker]

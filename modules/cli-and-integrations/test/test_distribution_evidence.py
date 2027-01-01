@@ -16,6 +16,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 VISUAL_PACK = Path("theme-packs/visual-styles")
+THEME_PACKS = (Path("modules/default-theme-pack"),
+               Path("theme-packs/coolors-trending"), VISUAL_PACK)
 APP_PACKAGES = Path("modules/cli-and-integrations/src/tuicolors_apps")
 SHELLS = ("bash", "fish", "tcsh", "zsh")
 APP_FILES = {
@@ -150,7 +152,9 @@ class DistributionEvidenceTests(unittest.TestCase):
                 if isinstance(node, dict):
                     self.assertTrue({"wallpaper", "shader"}.isdisjoint(node))
                     if "include" in node:
-                        self.assertIn(node["include"], themes)
+                        reference = node["include"]
+                        name = reference.removeprefix("theme(").removesuffix(")")
+                        self.assertIn(name, themes.keys())
                     nodes.extend(node.values())
         for pack in packs:
             self.assertFalse(any(pack.rglob("*.glsl")))
@@ -165,7 +169,8 @@ class DistributionEvidenceTests(unittest.TestCase):
     def test_visual_styles_compose_palette_title_and_cursor_themes(self):
         includes = {row["include"] for row in self.visual_theme("style_focus")
                     if "include" in row}
-        self.assertLessEqual({"nord", "title_app_status", "cursor_bar"}, includes)
+        self.assertLessEqual({"theme(nord)", "theme(title_app_status)",
+                              "theme(cursor_bar)"}, includes)
 
     # @proves s-x5q3b8
     # @proves s-r6t4m2
@@ -282,14 +287,19 @@ fi
         local.write_text("# local theme override\n")
         return local
 
-    def verify_both_theme_packs(self, local):
-        self.assertEqual(local.read_text(), "# local theme override\n")
-        registry = local.parent
-        for source in (ROOT / "modules/default-theme-pack",
-                       ROOT / "theme-packs/coolors-trending"):
-            expected = {theme.name for theme in theme_files(source)}
+    def verify_listed_theme_packs(self, command):
+        names = self.run_command(*command, "theme", "list").splitlines()
+        self.assertEqual(len(names), len(set(names)))
+        for pack in THEME_PACKS:
+            expected = {theme.name for theme in theme_files(ROOT / pack)}
             self.assertTrue(expected)
-            self.assertTrue(expected <= {theme.name for theme in theme_files(registry)})
+            self.assertLessEqual(expected, set(names))
+
+    def verify_preserved_personal_themes(self, local, previous):
+        self.assertEqual(local.read_text(), "# local theme override\n")
+        self.assertEqual((local.parent / "default").read_text(), previous)
+        self.assertEqual(set(theme_files(local.parent)),
+                         {local, local.parent / "default"})
 
     def verify_visual_theme_pack(self, registry):
         expected = {path.name for path in theme_files(ROOT / VISUAL_PACK)}
@@ -304,36 +314,45 @@ fi
         source = ROOT / "modules/default-theme-pack/default"
         current = yaml.safe_load(source.read_text())
         for variant in ("darker", "lighter"):
-            current["theme"][variant].pop("palette", None)
+            del current["theme"][variant]["palette"]
+            del current["theme"][variant]["cursor"]
         previous = registry / source.name
-        previous.write_text(yaml.safe_dump(current, sort_keys=False))
+        content = yaml.safe_dump(current, sort_keys=False)
+        previous.write_text(content)
+        return content
 
     def verify_default_has_palette(self, registry):
         default = yaml.safe_load((registry / "default").read_text())
         for variant in ("darker", "lighter"):
             self.assertIn("red", default["theme"][variant]["palette"])
+            self.assertIn("colors", default["theme"][variant]["cursor"])
 
     def verify_no_enabled_apps(self):
         for name in (".zshrc", ".bashrc", ".tcshrc", ".codex/hooks.json",
                      ".claude/settings.json", "config/fish/config.fish"):
             self.assertFalse((self.home / name).exists(), name)
 
+    def verify_versioned_home_config(self):
+        version = json.loads((ROOT / "package.json").read_text())["version"]
+        config = yaml.safe_load((self.home / ".tuicolors").read_text())
+        self.assertEqual(config["version"], version)
+        self.assertIn({"include": "theme(default)"}, config["rules"])
+
     # @proves s-k2b6dx
     # @proves s-u4qh8p
     # @proves s-pr7x2g
     # @proves s-u8m4y9
     # @proves s-b2n9z7
-    # @proves s-q8m3v6
-    # @proves s-z7n5x4
     # @proves s-n6d4yf
     # @proves s-m9j4pz
     # @proves s-p4q8mv
     # @proves s-t3n7yx
+    # @proves s-w7k3pc
     # {#ut-t3f8rx}
-    def test_checkout_places_manuals_and_registers_both_packs_without_app_edits(self):
+    def test_checkout_packages_manuals_and_shared_themes_without_app_edits(self):
         self.use_existing_python_environment()
         local = self.register_existing_theme()
-        self.write_previous_default(local.parent)
+        previous = self.write_previous_default(local.parent)
         installed_app = self.home / ".local/share/tuicolors/app"
         old_styles = installed_app / VISUAL_PACK
         for status in ("blocked", "error"):
@@ -343,39 +362,63 @@ fi
         for name in RETIRED_STYLES:
             (old_styles / f"{name}.yml").touch()
         self.run_command("/bin/sh", str(ROOT / "install.sh"))
+        self.verify_versioned_home_config()
         for section in ("1", "5"):
             path = f"man{section}/tuicolors.{section}"
             installed = self.home / ".local/share/man" / path
             self.assertEqual(installed.read_bytes(), (ROOT / "man" / path).read_bytes())
-        self.verify_both_theme_packs(local)
-        self.verify_default_has_palette(local.parent)
-        self.verify_visual_theme_pack(local.parent)
+        cli = self.home / ".local/bin/tuicolors"
+        self.verify_listed_theme_packs((cli,))
+        self.verify_preserved_personal_themes(local, previous)
+        for pack in THEME_PACKS:
+            self.assertEqual({file.name for file in theme_files(ROOT / pack)},
+                             {file.name for file in theme_files(installed_app / pack)})
+        stock = installed_app / THEME_PACKS[0]
+        self.verify_default_has_palette(stock)
         self.verify_visual_theme_pack(installed_app / VISUAL_PACK)
         self.verify_app_packages(installed_app)
         self.verify_no_enabled_apps()
+        profile = self.workspace / "other-user"
+        profile.mkdir()
+        env = {**self.env, "HOME": str(profile),
+               "XDG_CONFIG_HOME": str(profile / "config"),
+               "XDG_STATE_HOME": str(profile / "state")}
+        before = self.run_command(cli, "find", "themes", "shared-pack-fixture", env=env)
+        self.assertNotIn("default", yaml.safe_load(before))
+        updated = yaml.safe_load((stock / "default").read_text())
+        updated["theme"]["description"] = "shared-pack-fixture"
+        (stock / "default").write_text(yaml.safe_dump(updated))
+        for profile_env in (self.env, env):
+            after = self.run_command(cli, "find", "themes", "shared-pack-fixture",
+                                     env=profile_env)
+            self.assertEqual(yaml.safe_load(after)["default"], "shared-pack-fixture")
+            description = self.run_command(cli, "describe", "theme", "default",
+                                           env=profile_env)
+            self.assertEqual(description.splitlines()[0], "shared-pack-fixture")
+        self.assertFalse((profile / "config/tuicolors/themes").exists())
 
     # @proves s-v3rf9k
-    # @proves s-q8m3v6
-    # @proves s-z7n5x4
+    # @proves s-w7k3pc
     # {#ut-vw4rm7}
-    def test_npm_launcher_registers_both_packs_and_keeps_existing_themes(self):
+    def test_npm_launcher_lists_shared_themes_and_keeps_existing_themes(self):
         self.use_existing_python_environment()
         local = self.register_existing_theme()
-        self.write_previous_default(local.parent)
+        previous = self.write_previous_default(local.parent)
         manifest = json.loads((ROOT / "package.json").read_text())
         stale_stamp = local.parent.parent / "npm-setup"
-        stale_stamp.write_text(f"{manifest['version']}:5", encoding="utf-8")
+        stale_stamp.write_text(f"{manifest['version']}:6", encoding="utf-8")
         python = self.home / ".local/share/tuicolors/npm/venv/bin/python"
         python.parent.mkdir(parents=True)
         python.write_text(
             f"#!/bin/sh\nexec {shlex.quote(sys.executable)} \"$@\"\n"
         )
         python.chmod(0o755)
-        out = self.run_command(sys.executable, "bin/tuicolors-npm", "theme", "list")
-        self.assertIn(local.stem, out.splitlines())
-        self.verify_both_theme_packs(local)
-        self.verify_default_has_palette(local.parent)
-        self.verify_visual_theme_pack(local.parent)
+        cli = (sys.executable, "bin/tuicolors-npm")
+        self.verify_listed_theme_packs(cli)
+        self.verify_versioned_home_config()
+        self.verify_preserved_personal_themes(local, previous)
+        description = self.run_command(*cli, "describe", "theme", "default")
+        self.assertIn("palette:", description)
         self.verify_no_enabled_apps()
 
     # @proves s-h5q8zb

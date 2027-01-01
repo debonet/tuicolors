@@ -1654,19 +1654,23 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-tc0093
     # @proves s-tc0094
     # @proves s-tc0095
+    # @proves s-r6j4qn
+    # @proves s-b8m3vx
     # {#ut-g7r4hx}
     def test_set_theme_replaces_equivalent_includes_and_places_new_reference_last(self):
         self.write(self.themes / "profile.yml", {"colors": {"bg": "navy"}})
         self.write(self.local, [
             {"include": "before"},
+            {"include": "app(codex)"},
             {"app(editor)": {"colors": {"bg": "pink"}}},
             {"directory(*)": [{"include": "also_before"}, {"label": "shared"}]},
             {"app(*)": {"directory(*)": {"include": "nested_before"}}},
         ])
         self.assertEqual(set_theme(self.project, "*", None, "profile"), "profile")
         self.assertEqual(configuration.read_config(self.local), [
+            {"include": "app(codex)"},
             {"app(editor)": {"colors": {"bg": "pink"}}},
-            {"dir(*)": [{"label": "shared"}, {"include": "profile"}]},
+            {"dir(*)": [{"label": "shared"}, {"include": "theme(profile)"}]},
         ])
         self.assertEqual(self.app(directory=self.child).color("working"),
                          [("navy", None)])
@@ -1679,13 +1683,14 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         set_theme(self.project, "*", "editor", "profile")
         self.assertEqual(configuration.read_config(self.local), {
             "app(editor)": [{"dir(child)": {"colors": {"bg": "teal"}}}],
-            "dir(*)": [{"app(editor)": [{"include": "profile"}]}],
+            "dir(*)": [{"app(editor)": [{"include": "theme(profile)"}]}],
         })
 
     # @proves s-a6u3kv
     # @proves s-w9e5qn
     # @proves s-v8k4jx
     # @proves s-m9z2pt
+    # @proves s-r6j4qn
     # {#ut-j6w3zx}
     def test_add_theme_keeps_existing_layers_and_appends_in_scope(self):
         self.write(self.themes / "base.yml", {
@@ -1705,9 +1710,9 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
         self.assertEqual(configuration.read_config(self.local), {
             "dir(*)": [*existing, {"app(editor)": [
-                {"include": "overlay"}, {"include": "overlay"},
+                {"include": "theme(overlay)"}, {"include": "theme(overlay)"},
             ]}],
-            "dir(child)": [{"include": "overlay"}],
+            "dir(child)": [{"include": "theme(overlay)"}],
         })
         self.assertEqual(self.app().color("working"), [("navy", None)])
         self.assertEqual(self.app().values["label"].value, "editor")
@@ -1733,7 +1738,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertNotEqual(self.local.stat().st_ino, previous_inode)
         self.assertEqual(configuration.read_config(self.local), {
             "allow-in-git": False,
-            "dir(*)": [{"include": "overlay"}],
+            "dir(*)": [{"include": "theme(overlay)"}],
         })
         saved = self.local.read_bytes()
         ignored = ignore.read_bytes()

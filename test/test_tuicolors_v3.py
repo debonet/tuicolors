@@ -417,7 +417,7 @@ class TuicolorsTests(unittest.TestCase):
 
     # @proves s-tc0147
     # @proves s-tc0148
-    # @proves s-c4w8ge
+    # @proves s-c4k8ve
     # {#it-ybtg9z}
     def test_reset_home_rebuilds_template_and_installed_plugin_defaults(self):
         config = self.home / ".tuicolors"
@@ -435,17 +435,17 @@ class TuicolorsTests(unittest.TestCase):
         hooks_before = hooks.read_bytes()
         installed_defaults = config.read_bytes()
         theme = Path(self.env["XDG_CONFIG_HOME"]) / "tuicolors" / "themes" / "app_codex"
-        theme.unlink()
+        self.assertFalse(theme.exists())
         config.write_text("app(codex):\n  colors: {bg: orange}\n")
         self.cli("reset", "in", "~/")
         self.assertEqual(config.read_bytes(), installed_defaults)
-        self.assertTrue(theme.is_file())
+        self.assertFalse(theme.exists())
         config.write_text("invalid YAML: [")
         self.cli("reset", cwd=self.home)
         self.assertEqual(config.read_bytes(), installed_defaults)
         self.assertEqual(hooks.read_bytes(), hooks_before)
         self.assertEqual(self.config_sections(self.load_config_rules(installed_defaults), "include"),
-                         ["app_codex", "default"])
+                         ["app(codex)", "theme(default)"])
 
     # @proves s-tc0098
     # @proves s-tc0129
@@ -455,11 +455,12 @@ class TuicolorsTests(unittest.TestCase):
         self.write_config(self.config, {"name": "project"})
         local_before = self.config.read_bytes()
         result = self.cli("set", "theme", "random", "in", "~/")
-        self.assertEqual(result.stdout.strip(), "shore")
+        selected = result.stdout.strip()
+        self.assertIn(selected, self.cli("theme", "list").stdout.splitlines())
         self.assertEqual(self.config.read_bytes(), local_before)
         home_config = self.load_config_rules((self.home / ".tuicolors").read_text())
-        self.assertIn("shore", self.config_sections(home_config, "dir(*)", "include"))
-        self.assertEqual(self.theme_config().for_app("editor").color("review"), [("teal", None)])
+        self.assertEqual(self.config_sections(home_config, "dir(*)", "include"),
+                         [f"theme({selected})"])
 
     # @proves s-tc0130
     # @proves s-tc0129
@@ -1167,7 +1168,8 @@ class TuicolorsTests(unittest.TestCase):
         self.install_theme("plain", "- state(working): {colors: {bg: silver}}\n")
         self.config.write_text("invalid YAML: [")
         descriptions = yaml.safe_load(self.cli("describe", "themes").stdout)
-        self.assertEqual(list(descriptions), ["default", "plain", "shore"])
+        self.assertEqual(list(descriptions), sorted(descriptions))
+        self.assertTrue({"default", "plain", "shore", "cobalt_denim"} <= descriptions.keys())
         self.assertIn("grayscale", descriptions["default"])
         self.assertEqual(descriptions["plain"], "No description provided.")
         self.assertEqual(descriptions["shore"], "A cool seaside palette.")
@@ -1308,7 +1310,7 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("set", "dir(.).app(codex).state(working).colors.bg", "blue")
         document = self.load_config_rules(self.config.read_text())
         self.assertEqual(self.config_sections(document, "dir(.)", "app(codex)", "include"),
-                         ["nested"])
+                         ["theme(nested)"])
         self.assertEqual(self.config_sections(
             document, "dir(.)", "app(codex)", "state(working)", "colors", "bg",
         ), ["blue"])
@@ -1378,7 +1380,7 @@ class TuicolorsTests(unittest.TestCase):
         ])
         self.cli("set", "theme", "warm")
         document = self.load_config_rules(self.config.read_text())
-        self.assertEqual(self.config_sections(document, "dir(*)", "include"), ["warm"])
+        self.assertEqual(self.config_sections(document, "dir(*)", "include"), ["theme(warm)"])
         self.assertNotIn("old_theme", self.config.read_text())
         config = self.theme_config()
         self.assertEqual(config.for_app("zsh").color("working"), [("orange", None)])
@@ -1413,21 +1415,17 @@ class TuicolorsTests(unittest.TestCase):
     # @proves s-tc0098
     # {#it-4kf1dg}
     def test_set_theme_random_saves_the_selected_installed_name(self):
-        result = self.cli("set", "theme", "random", ok=False)
-        self.assertIn("no themes are installed", result.stderr)
-        self.assertFalse(self.config.exists())
-
         installed = {"sea_foam": "teal", "warm": "orange"}
         for name, color in installed.items():
             self.install_theme(name, f"- state(working): {{colors: {{bg: {color}}}}}\n")
         name = self.cli("set", "dir(.).app(codex).theme", "random").stdout.strip()
-        self.assertIn(name, installed)
+        self.assertIn(name, self.cli("theme", "list").stdout.splitlines())
         self.assertEqual(self.load_config_rules(self.config.read_text()), {
-            "dir(.)": [{"app(codex)": [{"include": name}]}],
+            "dir(.)": [{"app(codex)": [{"include": f"theme({name})"}]}],
         })
-        self.assertEqual(self.theme_config().for_app("codex").color("working"), [(installed[name], None)])
+        self.assertEqual(self.theme_config().for_app("codex").values["theme.name"].value, name)
 
-    # @proves s-t6z3pc
+    # @proves s-t6r4kc
     # @proves s-w8g5my
     # @proves s-x7z1wr
     # {#it-31wk0u}
@@ -1439,7 +1437,7 @@ class TuicolorsTests(unittest.TestCase):
         for _ in range(2):
             self.cli("install", "codex")
         document = self.load_config_rules(home_config.read_text())
-        self.assertEqual(self.config_sections(document, "include"), ["app_codex", "default"])
+        self.assertEqual(self.config_sections(document, "include"), ["app(codex)", "theme(default)"])
         self.assertEqual(self.config_sections(document, "dir(*)", "app(*)"),
                          self.config_sections(initial, "dir(*)", "app(*)"))
         self.assertEqual(self.config_sections(document, "app(zsh)", "colors", "font"), ["white"])
@@ -1453,7 +1451,7 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("theme", "install", str(STOCK_THEMES / "one_half_dark"))
         self.cli("set", "app(codex).theme", "one_half_dark")
         self.assertEqual(self.load_config_rules(self.config.read_text()), {
-            "dir(*)": [{"app(codex)": [{"include": "one_half_dark"}]}],
+            "dir(*)": [{"app(codex)": [{"include": "theme(one_half_dark)"}]}],
         })
         codex_config = self.theme_config().for_app("codex")
         self.assertEqual(codex_config.color("blocked"), [("#364b61", 0.5), ("#282c34", 0.5)])
@@ -1492,7 +1490,7 @@ class TuicolorsTests(unittest.TestCase):
                 })
                 self.cli("install", "codex")
                 self.assertEqual(self.load_config_rules(home_config.read_text()), {
-                    "include": "app_codex",
+                    "include": "app(codex)",
                     "app(codex)": [before, *after],
                 })
                 migrated = home_config.read_bytes()
@@ -1527,7 +1525,7 @@ class TuicolorsTests(unittest.TestCase):
         custom = {"app(codex)": {"state(blocked)": {"colors": {"bg": "teal"}}}}
         self.write_config(home_config, custom)
         self.cli("install", "codex")
-        self.assertEqual(self.load_config_rules(home_config.read_text()), {"include": "app_codex", **custom})
+        self.assertEqual(self.load_config_rules(home_config.read_text()), {"include": "app(codex)", **custom})
         config = self.theme_config().for_app("codex")
         self.assertEqual(config.color("blocked"), [("teal", None)])
         self.assertIsNone(config.color("blocked", channel="font"))
@@ -1628,7 +1626,7 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("set", "app(codex).theme", "default")
         document = self.load_config_rules(self.config.read_text())
         self.assertEqual(self.config_sections(document, "dir(*)", "app(codex)", "include"),
-                         ["default"])
+                         ["theme(default)"])
         self.assertEqual(self.theme_config().for_app("editor").color("completed"),
                          [("blue", None)])
 
@@ -1686,7 +1684,7 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("set", "app(codex).theme", "palette")
         document = self.load_config_rules(self.config.read_text())
         self.assertEqual(self.config_sections(document, "dir(*)", "app(codex)", "include"),
-                         ["palette"])
+                         ["theme(palette)"])
         self.assertEqual(self.theme_config().for_app("zsh").color("working", channel="font"),
                          [("white", None)])
         self.assertEqual(self.theme_config().for_app("codex").color("working"), [("blue", None)])
@@ -1812,7 +1810,7 @@ class TuicolorsTests(unittest.TestCase):
         self.install_theme("wrapper", "- theme: apps\n")
         result = self.cli("set", "app(zsh).theme", "wrapper", ok=False)
         self.assertIn("apps:1: app scopes cannot directly contain other app scopes", result.stderr)
-        self.assertIn("wrapper -> apps", result.stderr)
+        self.assertIn("theme(wrapper) -> apps", result.stderr)
         self.assertEqual(self.config.read_bytes(), before)
 
         path = self.install_theme("bad_color", "- state(working): {colors: {font: no-such-color}}\n")
@@ -1835,13 +1833,13 @@ class TuicolorsTests(unittest.TestCase):
         self.install_theme("inner", "- theme: missing\n")
         result = self.cli("set", "theme", "outer", ok=False)
         self.assertIn("theme 'missing' is not installed", result.stderr)
-        self.assertIn("outer -> inner -> missing", result.stderr)
+        self.assertIn("theme(outer) -> inner -> missing", result.stderr)
         self.assertFalse(self.config.exists())
 
         self.install_theme("inner", "- theme: outer\n", replace=True)
         result = self.cli("set", "theme", "outer", ok=False)
         self.assertIn("circular theme include", result.stderr)
-        self.assertIn("outer -> inner -> outer", result.stderr)
+        self.assertIn("theme(outer) -> inner -> outer", result.stderr)
         self.assertFalse(self.config.exists())
 
     # @proves s-tc0087
@@ -1864,14 +1862,15 @@ class TuicolorsTests(unittest.TestCase):
         result = self.cli("theme", "install", "--replace", str(source), ok=False)
         self.assertIn(f"{source}:1: Write theme: second", result.stderr)
         self.assertIn("teal", first.read_text())
-        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["app_codex", "first", "second"])
+        catalog = set(self.cli("theme", "list").stdout.splitlines())
+        self.assertTrue({"default", "first", "second"} <= catalog)
         self.cli("set", "theme", "first")
         before = self.config.read_bytes()
 
         self.cli("theme", "uninstall", "first")
         self.assertFalse(first.exists())
         self.assertTrue(second.exists())
-        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["app_codex", "second"])
+        self.assertEqual(set(self.cli("theme", "list").stdout.splitlines()), catalog - {"first"})
         self.assertEqual(self.config.read_bytes(), before)
         self.assertEqual([path.read_bytes() for path in hooks], original_hooks)
 
@@ -2099,10 +2098,10 @@ class TuicolorsTests(unittest.TestCase):
         log = Path(self.env["XDG_RUNTIME_DIR"]) / "tuicolors" / "errors.log"
         inner.write_text("- state(completed): {colors: {bg: orange}}\n- theme: missing\n")
         self.assertIn(blue, self.terminal_output(fd, yellow))
-        self.assertIn("outer -> inner -> missing", log.read_text())
+        self.assertIn("theme(outer) -> inner -> missing", log.read_text())
         inner.write_text("- theme: outer\n")
         self.assertIn(blue, self.terminal_output(fd, yellow))
-        self.assertIn("outer -> inner -> outer", log.read_text())
+        self.assertIn("theme(outer) -> inner -> outer", log.read_text())
         self.assertIn("circular theme include", log.read_text())
 
         inner.write_text("- state(completed): {colors: {bg: red}}\n- state(completed): {colors: {font: cyan}}\n")

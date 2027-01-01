@@ -22,12 +22,22 @@ from tuicolors_themes import theme_pack_files
 class CoolorsPaletteDataTests(unittest.TestCase):
     # @proves s-5c0043
     # @proves s-pm4w6x
+    # @proves s-t9v4hx
+    # @proves s-y7m3jb
     # {#ut-v9m3za}
     def test_each_variant_has_eight_paired_roles_with_legible_ansi_colors(self):
         directory = ROOT / "theme-packs" / "coolors-trending"
         roles = {"black", "red", "green", "yellow", "blue", "purple", "cyan", "white"}
+        seen_palettes = set()
         for path in sorted(theme_pack_files(directory).values()):
             theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
+            signature = tuple(
+                tuple((role, pair["bg"], pair["font"])
+                      for role, pair in sorted(theme[variant]["palette"].items()))
+                for variant in ("lighter", "darker")
+            )
+            self.assertNotIn(signature, seen_palettes, path.name)
+            seen_palettes.add(signature)
             for name in ("lighter", "darker"):
                 with self.subTest(theme=path.stem, variant=name):
                     variant = theme[name]
@@ -40,6 +50,9 @@ class CoolorsPaletteDataTests(unittest.TestCase):
                         self.assertRegex(pair["font"], r"^#[0-9a-f]{6}$")
                         font = relative_luminance(bytes.fromhex(pair["font"][1:]))
                         low, high = sorted((bg, font))
+                        self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+                        swatch_bg = relative_luminance(bytes.fromhex(pair["bg"][1:]))
+                        low, high = sorted((swatch_bg, font))
                         self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
 
     # @proves s-q9cx3m

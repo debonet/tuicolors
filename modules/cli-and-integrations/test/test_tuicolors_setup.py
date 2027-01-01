@@ -71,8 +71,7 @@ class SetupUnitTests(unittest.TestCase):
 
     # @proves s-k9r4dw
     # @proves s-z9x7c2
-    # @proves s-y8z5g4
-    # @proves s-z7n5x4
+    # @proves s-p8k4xf
     # {#ut-p6s9xd}
     def test_initialization_creates_defaults_and_preserves_custom_settings(self):
         registry = self.home / "config"
@@ -86,14 +85,15 @@ class SetupUnitTests(unittest.TestCase):
             self.assertFalse(history.exists())
             self.assertEqual(history.with_suffix("").read_text(), "one_half_dark: 100\n")
             config = self.home / ".tuicolors"
-            self.assertIn("include: default", config.read_text())
+            self.assertIn("include: theme(default)", config.read_text())
             themes = registry / "tuicolors" / "themes"
             installed = themes / "one_half_dark"
-            self.assertTrue(installed.is_file())
-            self.assertTrue((themes / "style_focus").is_file())
+            self.assertFalse(installed.exists())
+            self.assertFalse((themes / "style_focus").exists())
             visual = themes / "user_visual"
             wallpaper = themes / "wallpapers/user_visual/attention.png"
             self.assertFalse((themes / "wallpaper_blocked").exists())
+            themes.mkdir(parents=True, exist_ok=True)
             installed.write_text("# customized\n")
             config.write_text("# customized\n")
             visual.write_text("# custom visual theme\n")
@@ -105,40 +105,29 @@ class SetupUnitTests(unittest.TestCase):
             self.assertEqual(visual.read_text(), "# custom visual theme\n")
             self.assertEqual(wallpaper.read_bytes(), b"custom wallpaper")
 
-    # @proves s-q8m3v6
-    # @proves s-z7n5x4
+    # @proves s-p8k4xf
     # {#ut-n5f4ck}
-    def test_setup_refreshes_only_unchanged_pre_palette_themes(self):
-        bundle = self.home / "bundle"
+    def test_setup_leaves_existing_theme_copies_and_symlinks_intact(self):
+        bundle = ROOT / "theme-packs/coolors-trending/cobalt_denim"
         registry = self.home / "config/tuicolors/themes"
-        bundle.mkdir()
         registry.mkdir(parents=True)
-        before = "theme:\n  lighter:\n    colors: {bg: white, font: black}\n"
-        after = before + "    palette: {red: {bg: white, font: red}}\n"
-        adjusted = before.replace("bg: white", "bg: beige")
-        custom_palette = after.replace("font: red", "font: brown")
-        (registry / "unbundled").write_text(before)
-        (self.home / "external.yml").write_text(before)
+        current = bundle.read_text()
+        previous = yaml.safe_load(current)
+        for name in ("lighter", "darker"):
+            del previous["theme"][name]["palette"]
+            del previous["theme"][name]["cursor"]
+        theme = registry / bundle.name
+        snapshot = yaml.safe_dump(previous)
+        theme.write_text(snapshot)
+        (self.home / "external.yml").write_text(snapshot)
         (registry / "linked").symlink_to(self.home / "external.yml")
-        for name, installed in (("unchanged", "# previous release\n" + before),
-                                ("adjusted", adjusted),
-                                ("custom_palette", custom_palette),
-                                ("invalid", "theme: [\n")):
-            (registry / f"{name}").write_text(installed)
-        for name in ("unchanged", "adjusted", "custom_palette", "invalid", "linked"):
-            (bundle / f"{name}").write_text(after)
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "config"),
-                                     "XDG_STATE_HOME": str(self.home / "state")}), patch.object(
-                tuicolors_setup, "THEME_PACKS", (bundle,)):
+                                     "XDG_STATE_HOME": str(self.home / "state")}):
             tuicolors_setup.initialize_profile(self.home)
-        self.assertEqual(yaml.safe_load((registry / "unchanged").read_text()),
-                         yaml.safe_load(after))
-        self.assertEqual((registry / "adjusted").read_text(), adjusted)
-        self.assertEqual((registry / "custom_palette").read_text(), custom_palette)
-        self.assertEqual((registry / "invalid").read_text(), "theme: [\n")
+        self.assertEqual(theme.read_text(), snapshot)
+        self.assertEqual(bundle.read_text(), current)
         self.assertTrue((registry / "linked").is_symlink())
-        self.assertEqual((registry / "unbundled").read_text(), before)
-        self.assertEqual((self.home / "external.yml").read_text(), before)
+        self.assertEqual((self.home / "external.yml").read_text(), snapshot)
 
     # @proves s-e8r4nk
     # @proves s-o6j8wr
@@ -342,7 +331,7 @@ class SetupTests(unittest.TestCase):
 
     # @proves s-a9f3dp
     # @proves s-o6j8wr
-    # @proves s-f7z3wk
+    # @proves s-m3k8yd
     # {#it-z9m4xb}
     def test_all_installs_app_settings_and_detected_shell(self):
         self.agent_configs()
@@ -355,9 +344,9 @@ class SetupTests(unittest.TestCase):
         self.assertNotIn("[Y]es / [n]o", prompts)
         self.assertTrue((self.claude_home / "settings.json").exists())
         self.assertTrue((self.codex_home / "hooks.json").exists())
-        self.assertTrue((self.home / "config/tuicolors/themes/app_codex").is_file())
+        self.assertFalse((self.home / "config/tuicolors/themes/app_codex").exists())
         settings = yaml.safe_load((self.home / ".tuicolors").read_text())
-        self.assertIn({"include": "app_codex"}, settings["rules"])
+        self.assertIn({"include": "app(codex)"}, settings["rules"])
         self.assertIn("tuicolors zsh integration", dotfile.read_text())
         self.assertIn("alias sample=ls", dotfile.read_text())
 
@@ -377,20 +366,21 @@ class SetupTests(unittest.TestCase):
     # @proves s-k8v2zr
     # @proves s-k9r4dw
     # @proves s-z9x7c2
-    # @proves s-y8z5g4
-    # @proves s-z7n5x4
+    # @proves s-p8k4xf
     # {#it-f5g2jk}
     def test_noninteractive_and_none_seed_base_without_installing_hooks(self):
         self.agent_configs()
         result = self.cli("setup", input="A\n")
         self.assertNotIn("[A]ll", result.stdout)
         config = self.home / ".tuicolors"
-        self.assertIn("include: default", config.read_text())
+        self.assertIn("include: theme(default)", config.read_text())
         themes = self.home / "config" / "tuicolors" / "themes"
-        self.assertTrue((themes / "one_half_dark").is_file())
+        self.assertFalse((themes / "one_half_dark").exists())
+        self.assertIn("one_half_dark", self.cli("theme", "list").stdout.splitlines())
         custom_config = "# local settings\n"
         custom_theme = "theme:\n  description: Custom\n"
         config.write_text(custom_config)
+        themes.mkdir(parents=True, exist_ok=True)
         (themes / "one_half_dark").write_text(custom_theme)
         self.wizard(b"n\n")
         self.assertEqual(config.read_text(), custom_config)

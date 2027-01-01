@@ -19,7 +19,10 @@ from tuicolors_files import (
     serialize_versioned, update_versioned, version_major,
 )
 from tuicolors_theme_history import record_theme_use
-from tuicolors_themes import Rule, ThemeResolver, installed_themes, rule_entries, rules, theme_name
+from tuicolors_themes import (
+    Rule, ThemeResolver, app_theme_reference, installed_themes, rule_entries, rules,
+    theme_include, theme_name,
+)
 from tuicolors_visuals import (
     ANSI_COLOR_FIELDS, ANSI_PALETTE_NAMES, PAIRED_VISUALS, VARIANT,
     VISUAL_COLOR_FIELDS, VISUAL_FIELDS, visual_fields,
@@ -1322,13 +1325,14 @@ def add_theme(directory, directory_glob, app_glob, name):
     # @implements s-m9z2pt
     # @implements s-r8x6wd
     # @implements s-j5k7yn
+    # @implements s-r6j4qn
     # @tested-by #ut-j6w3zx
     # @tested-by #ut-x4m2df
     # #im-3e9bc7a4
     validate_theme_target(directory_glob, app_glob, name)
 
     def append_reference(body):
-        return [*ordered_rows(body), {"include": name}]
+        return [*ordered_rows(body), {"include": theme_include(name)}]
 
     def edit(document):
         directory_key = f"dir({directory_glob})"
@@ -1352,6 +1356,8 @@ def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True)
     # @implements s-tc0093
     # @implements s-tc0094
     # @implements s-tc0095
+    # @implements s-r6j4qn
+    # @implements s-b8m3vx
     # @tested-by #ut-g7r4hx
     # #im-b729c0f6
     if resolve_random and name == "random":
@@ -1363,7 +1369,7 @@ def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True)
 
     def edit(document):
         key = f"dir({directory_glob})"
-        reference = {"include": name}
+        reference = {"include": theme_include(name)}
         if app_glob is None:
             def without_selected_theme(body):
                 return edit_document_sections(body, key, lambda options: remove_theme_includes(options) or None)
@@ -1388,7 +1394,9 @@ def set_theme(directory, directory_glob, app_glob, name, *, resolve_random=True)
 
 def remove_theme_includes(document):
     def remove(body):
-        updated = edit_document_sections(body, "include", lambda _: None)
+        updated = edit_document_sections(body, "include", lambda value: (
+            value if app_theme_reference(value) is not None else None
+        ))
         return edit_document_sections(updated, "theme", lambda value: None if isinstance(value, str) else value)
 
     updated = remove(document)

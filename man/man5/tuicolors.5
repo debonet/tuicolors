@@ -31,7 +31,7 @@ The canonical hierarchy is directory, application, then state. For example
 .Bd -literal -offset indent
 version: 5.0.0
 rules:
-  - include: default
+  - include: theme(default)
   - dir(*):
       app(codex):
         state(working):
@@ -79,8 +79,17 @@ to set both channels. Use
 .Ql state(*)
 to supply defaults for all states.
 .It Ic include
-Insert an installed theme by name or include a YAML file by path
-relative to the file containing the include.
+Use
+.Ql theme(NAME)
+for a named theme. Bundled themes come from the shared installation, and
+the personal theme registry supplies names that the installation lacks.
+Use
+.Ql app(NAME)
+for the theme beside an installed app integration.
+Older bare theme names still prefer personal copies. A legacy
+.Ql app_NAME
+uses the packaged app theme when available.
+A YAML file path is relative to the file containing the include.
 Included rules apply in place, in the scope of the include.
 An installed theme also sets
 .Ic theme.name
@@ -439,7 +448,7 @@ is unset, the directory is
 .Bd -literal -offset indent
 version: 5.0.0
 rules:
-  - include: default
+  - include: theme(default)
   - dir(*):
       - app(*):
           state(working): $theme.darker

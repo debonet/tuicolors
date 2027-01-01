@@ -1,5 +1,5 @@
-- include: nord
-- include: cursor_bar
-- include: title_app_status
+- include: theme(nord)
+- include: theme(cursor_bar)
+- include: theme(title_app_status)
 - theme:
     description: Cool Nordic colors, a slim bar cursor, and titles that show the app and its activity.

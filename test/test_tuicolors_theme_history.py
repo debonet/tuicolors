@@ -50,6 +50,11 @@ class ThemeHistoryTests(unittest.TestCase):
         sources = patch("tuicolors_config.config_sources", side_effect=self.sources)
         sources.start()
         self.addCleanup(sources.stop)
+        self.shared = self.directory / "shared"
+        self.shared.mkdir()
+        shared = patch("tuicolors_themes.SHARED_THEME_DIRS", (self.shared,))
+        shared.start()
+        self.addCleanup(shared.stop)
 
     def sources(self, directory, user_config=None):
         return [path for path in config_sources(directory, user_config)
@@ -105,6 +110,7 @@ class ThemeHistoryTests(unittest.TestCase):
     def test_picker_orders_installed_themes_and_applies_the_chosen_scope(self):
         for name in ("zulu", "beta", "alpha", "unused", "random", "never"):
             self.install(name)
+        (self.shared / "shipped").write_text("state(working): {colors: {bg: red}}\n")
         self.history.parent.mkdir(parents=True)
         self.history.write_text("zulu: 30\nbeta: 10\nalpha: 10\nuninstalled: 40\n")
         pick = Mock(return_value="random")
@@ -113,11 +119,11 @@ class ThemeHistoryTests(unittest.TestCase):
                                  "in", str(self.project))
         self.assertEqual(result, (0, "", ""))
         pick.assert_called_once_with(
-            ["zulu", "alpha", "beta", "never", "random", "unused"], self.project
+            ["zulu", "alpha", "beta", "never", "random", "shipped", "unused"], self.project
         )
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
             "version": VERSION,
-            "rules": {"dir(.)": [{"app(codex)": [{"include": "random"}]}]},
+            "rules": {"dir(.)": [{"app(codex)": [{"include": "theme(random)"}]}]},
         })
         self.assertGreater(yaml.safe_load(self.history.read_text())["random"], 30)
 
@@ -141,7 +147,7 @@ class ThemeHistoryTests(unittest.TestCase):
         )
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
             "version": VERSION,
-            "rules": {"dir(.)": [{"app(editor)": [{"include": "coolors_amber"}]}]},
+            "rules": {"dir(.)": [{"app(editor)": [{"include": "theme(coolors_amber)"}]}]},
         })
         self.assertGreater(yaml.safe_load(self.history.read_text())["coolors_amber"], 60)
 
