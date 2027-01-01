@@ -139,8 +139,8 @@ class MonitorActivityTests(unittest.TestCase):
             monitor.monitor(9, 10, self.directory, self.directory / "context", terminal)
         return writes, watchers
 
-    # @proves s-j8c7w2
-    # @proves s-v7m4kq
+    # @proves s-p5j9kh
+    # @proves s-m8j7kz
     # @proves s-m8f5qj
     # {#it-hahwrl}
     def test_key_selects_interacted_until_the_base_context_changes(self):
@@ -162,7 +162,7 @@ class MonitorActivityTests(unittest.TestCase):
                 for watch in watchers:
                     watch.close.assert_called_once_with()
 
-    # @proves s-p8m4zw
+    # @proves s-c8q3yr
     # @proves s-k7tc9x
     # @proves s-t3q8rk
     # @proves s-v4z8dt

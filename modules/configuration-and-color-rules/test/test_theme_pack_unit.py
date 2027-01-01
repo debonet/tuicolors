@@ -29,7 +29,7 @@ from tuicolors_themes import (
 
 
 def palette(color):
-    return f"- status(working): {{colors: {{bg: {color}}}}}\n"
+    return f"- state(working): {{colors: {{bg: {color}}}}}\n"
 
 
 class ThemePackUnitTests(unittest.TestCase):
@@ -240,7 +240,7 @@ class ThemePackUnitTests(unittest.TestCase):
             rule, _ = resolver.expand({"include": "coolors_onyx_denim"}, source)
             self.assertEqual(rule.value, "black")
 
-    # @proves s-wa6p2x
+    # @proves s-5c0042
     # @proves s-b7m5rx
     # {#ut-az7s3k}
     def test_theme_installs_only_its_referenced_wallpapers_for_file_and_pack(self):
@@ -248,7 +248,7 @@ class ThemePackUnitTests(unittest.TestCase):
         landscape = Path("wallpapers/dune/assets/landscape.png")
         ocean = self.put_theme("ocean",
                                f"theme:\n  lighter:\n    wallpaper: {portrait}\n")
-        self.put_theme("dune", f"app(editor):\n  - status(blocked):\n"
+        self.put_theme("dune", f"app(editor):\n  - state(blocked):\n"
                                  f"      wallpaper: {landscape}\n")
         for path, data in ((portrait, b"portrait"), (landscape, b"landscape")):
             image = self.pack / path
@@ -280,9 +280,9 @@ class ThemePackUnitTests(unittest.TestCase):
     # {#ut-sc8pn4}
     def test_pack_failure_restores_updated_wallpapers_with_shared_basename(self):
         for name in ("first", "second"):
-            path = Path("wallpapers") / name / "status.png"
+            path = Path("wallpapers") / name / "state.png"
             self.put_theme(f"{name}",
-                           f"status(working):\n  wallpaper: {path}\n")
+                           f"state(working):\n  wallpaper: {path}\n")
             source_image = self.pack / path
             source_image.parent.mkdir(parents=True)
             source_image.write_text(f"updated {name}")
@@ -299,7 +299,7 @@ class ThemePackUnitTests(unittest.TestCase):
                     install_theme(self.pack, replace=True, normalize=lambda value: value)
         self.assertFalse((self.installed / "first").exists())
         for name in ("first", "second"):
-            path = self.installed / "wallpapers" / name / "status.png"
+            path = self.installed / "wallpapers" / name / "state.png"
             self.assertEqual(path.read_text(), f"original {name}")
 
     # @proves s-tc0099

@@ -1,4 +1,4 @@
-"""Parse optional status visuals while preserving their defining rules."""
+"""Parse optional state visuals while preserving their defining rules."""
 
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -26,7 +26,7 @@ VISUAL_COLOR_FIELDS = frozenset(
 ) | ANSI_COLOR_FIELDS
 
 
-# @implements s-8a7c4t
+# @implements s-5c0017
 # @tested-by #ut-n9c4v8
 # #im-1d35c6e1
 def shader_name(value):
@@ -35,7 +35,7 @@ def shader_name(value):
     return value
 
 
-# @implements s-4d6vqw
+# @implements s-5c0016
 # @implements s-v9k3fy
 # @implements s-c4x9jy
 # @implements s-ty6q9p
@@ -105,7 +105,7 @@ class TitleSubstitution:
         return cls(source, pattern, replacement, 0 if flag else 1)
 
 
-# @implements s-3hwq9j
+# @implements s-5c0015
 # @implements s-bc7h4m
 # @implements s-w8k3yn
 # @implements s-b2wn6f
@@ -203,7 +203,7 @@ def visual_pair_colors(rule, scope, prefix):
     return fields
 
 
-# @implements s-qp8s6k
+# @implements s-5c0023
 # @implements s-jbr72v
 # @implements s-lf7zp4
 # @tested-by #ut-p7d3fw

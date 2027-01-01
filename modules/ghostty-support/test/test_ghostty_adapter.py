@@ -1,4 +1,5 @@
 from pathlib import Path
+import platform
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -73,6 +74,7 @@ class GhosttyAdapterTests(unittest.TestCase):
     # {#ut-w8z5qd}
     def test_title_override_targets_its_tty_and_checks_previous_value(self):
         with (
+            patch.object(platform, "mac_ver", return_value=("26.5.1", (), "arm64")),
             patch.object(
                 macos_ghostty.os, "ttyname", return_value="/dev/ttys031",
             ) as tty,
@@ -111,3 +113,14 @@ class GhosttyAdapterTests(unittest.TestCase):
             run.side_effect = subprocess.CalledProcessError(1, "osascript")
             with self.assertRaisesRegex(RuntimeError, "Ghostty.*title"):
                 macos_ghostty.set_title(9, title, None)
+
+    # @proves s-j7h5fw
+    # {#ut-w7h2qd}
+    def test_macos_26_5_2_skips_apple_events_for_setting_and_clearing_titles(self):
+        with (
+            patch.object(platform, "mac_ver", return_value=("26.5.2", (), "arm64")),
+            patch.object(macos_ghostty.subprocess, "run") as run,
+        ):
+            self.assertFalse(macos_ghostty.set_title(9, "Working", None))
+            self.assertFalse(macos_ghostty.set_title(9, None, "Working"))
+        run.assert_not_called()

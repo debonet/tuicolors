@@ -1,15 +1,15 @@
 theme:
-  description: Codex status colors and activity cues using the active palette.
+  description: Codex state colors and activity cues using the active palette.
 app(codex):
 - include: default
-- status(completed*): $theme.darker
-- status(working*): $theme.lighter
-- status(blocked*): [$theme.lighter, $theme.darker]
-- status(blocked-interacted): $theme.lighter
-- status(blocked-interacted):
+- state(completed*): $theme.darker
+- state(working*): $theme.lighter
+- state(blocked*): [$theme.lighter, $theme.darker]
+- state(blocked-interacted): $theme.lighter
+- state(blocked-interacted):
     timeouts:
       idle: [60000]
     cursor:
       colors:
         bg: [red, white]
-- status(blocked-interacted-idle): [$theme.lighter, $theme.darker]
+- state(blocked-interacted-idle): [$theme.lighter, $theme.darker]

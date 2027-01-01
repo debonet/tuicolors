@@ -65,7 +65,7 @@ class InstallCapabilityTests(unittest.TestCase):
         )
         self.write(self.pack, "nested.yml", "include: art\n")
         self.write(self.pack, "mixed.yml", "dir(*):\n  app(codex):\n"
-                   "    status(blocked): {shader: soft_glow}\n"
+                   "    state(blocked): {shader: soft_glow}\n"
                    "    include: nested\n")
         status, errors = self.invoke("theme", "install", self.pack)
         self.assertEqual(status, 0)
@@ -85,7 +85,7 @@ class InstallCapabilityTests(unittest.TestCase):
     # {#ut-gf7n4q}
     def test_single_theme_warns_for_an_installed_constituent(self):
         inner = self.write(self.pack, "inner.yml",
-                           "status(working): {shader: soft_glow}\n")
+                           "state(working): {shader: soft_glow}\n")
         outer = self.write(self.pack, "outer.yaml",
                            "app(codex):\n  theme: inner\n")
         with patch.dict(os.environ, {"TERM_PROGRAM": ""}):
@@ -126,7 +126,7 @@ class InstallCapabilityTests(unittest.TestCase):
                    "  - include: missing\n  - include: inner\n")
         self.write(themes, "inner.yml", "- include: outer\n"
                    "- theme: {darker: {wallpaper: art.png}}\n"
-                   "- status(blocked): {shader: glow}\n")
+                   "- state(blocked): {shader: glow}\n")
         self.assertEqual(set(installed_theme_effects(["outer"])),
                          {"wallpaper", "shader"})
 
@@ -154,7 +154,7 @@ class InstallCapabilityTests(unittest.TestCase):
     # {#ut-s7p3br}
     def test_unknown_and_capable_terminals_install_silently(self):
         theme = self.write(self.pack, "art.yml",
-                           "status(blocked): {wallpaper: image.png}\n")
+                           "state(blocked): {wallpaper: image.png}\n")
         shader = self.write(self.pack, "soft_glow.glsl", "void main() {}\n")
         capable = ("capable", SimpleNamespace(
             set_wallpaper=lambda fd, image: None,

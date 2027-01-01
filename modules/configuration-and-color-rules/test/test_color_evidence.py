@@ -101,24 +101,24 @@ class ColorEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0052
     # @proves s-tc0056
-    # @proves s-tc0057
+    # @proves s-5c0026
     # @proves s-tc0060
-    # @proves s-h6p4k8
+    # @proves s-5c0027
     # {#ut-c6kp5t}
     def test_references_keep_frame_timing_inside_the_total_window(self):
         available = {
             "accent": [("red", 0.3), ("blue", 0.4)],
-            "status(working).colors.bg": [("green", 0.9), ("cyan", 0.3)],
-            "status(working).colors.font": [("white", 0.8)],
+            "state(working).colors.bg": [("green", 0.9), ("cyan", 0.3)],
+            "state(working).colors.font": [("white", 0.8)],
         }
         pattern = colors.parse_pattern([
-            "2 * $accent", "$status(working).colors.bg", 700,
-            "$status(working).colors.font", "gray",
+            "2 * $accent", "$state(working).colors.bg", 700,
+            "$state(working).colors.font", "gray",
         ])
         frames = pattern.expand(available.__getitem__)
         self.assertEqual(frames[:2], [("2 * red", 0.3), ("2 * blue", 0.4)])
         self.assertEqual(
-            frames[2][0].frames, tuple(available["status(working).colors.bg"])
+            frames[2][0].frames, tuple(available["state(working).colors.bg"])
         )
         self.assertEqual(frames[2][1], 0.7)
         self.assertEqual(frames[3:], [("white", 0.8), ("gray", 0.5)])
@@ -166,25 +166,25 @@ class ColorEvidenceTests(unittest.TestCase):
         self.assertEqual(held[0][1], float("inf"))
 
     # @proves s-tc0192
-    # @proves s-tc0193
+    # @proves s-5c0060
     # {#ut-b8j6sn}
     def test_legacy_colors_and_references_convert_to_structured_status(self):
         for prefix in ("color", "colordef", "bgcolor", "color-bg", "bg-color"):
             with self.subTest(prefix=prefix):
                 self.assertEqual(
                     colors.structured_color_rule(f"{prefix}-working", "blue"),
-                    ("status(working)", {"colors": {"bg": "blue"}}),
+                    ("state(working)", {"colors": {"bg": "blue"}}),
                 )
         self.assertEqual(
             colors.structured_color_rule(
                 "font-color-completed", ["$color-bg-working", 700, "white"]
             ),
-            ("status(completed)", {"colors": {
-                "font": ["$status(working).colors.bg", 700, "white"]
+            ("state(completed)", {"colors": {
+                "font": ["$state(working).colors.bg", 700, "white"]
             }}),
         )
         self.assertEqual(colors.structured_color_rule("colors", {
             "bg": [["$color-bg-working", 700, "white"], 1000],
         }), ("colors", {
-            "bg": [["$status(working).colors.bg", 700, "white"], 1000],
+            "bg": [["$state(working).colors.bg", 700, "white"], 1000],
         }))

@@ -10,12 +10,12 @@ import sys
 from tuicolors_colors import add_color_modifiers
 from tuicolors_config import compact_scope_rows, edit_document_sections, ordered_rows
 from tuicolors_files import update_file
-from tuicolors_state import set_state
+from tuicolors_state import session_record, set_state
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "Interrupt", "SessionEnd")
 DISPLAY_NAME = "Codex"
-BLOCKED = ("$status(completed)", "$status(working)")
-PREVIOUS_BLOCKED = ("$status(working)", "$status(completed)")
+BLOCKED = ("$state(completed)", "$state(working)")
+PREVIOUS_BLOCKED = ("$state(working)", "$state(completed)")
 
 
 def in_session():
@@ -37,7 +37,7 @@ def color_preset(color, *, channel="bg"):
     # @implements s-s8v5kp
     # @tested-by #ut-c8p2fg
     # #im-c7d9fc32
-    blocked = [f"{status}.colors.{channel}" for status in BLOCKED]
+    blocked = [f"{reference}.colors.{channel}" for reference in BLOCKED]
     if channel == "font":
         return {"working": color, "completed": add_color_modifiers("dark", color), "blocked": blocked}
     working = f".1*{color}"
@@ -50,13 +50,14 @@ def remove_blocked_defaults(scope):
     # @tested-by #ut-c7q3eu
     # #im-e2cb79af
     old = {
-        channel: [f"{status}.colors.{channel}" for status in PREVIOUS_BLOCKED]
+        channel: [f"{reference}.colors.{channel}" for reference in PREVIOUS_BLOCKED]
         for channel in ("bg", "font")
     }
-    generated = ({"status(blocked)": list(BLOCKED)},
-                 {"status(blocked)": list(PREVIOUS_BLOCKED)},
-                 {"status(blocked)": {"colors": old}})
-    separate = [{"status(blocked)": {"colors": {channel: frames}}} for channel, frames in old.items()]
+    generated = ({"state(blocked)": list(BLOCKED)},
+                 {"state(blocked)": list(PREVIOUS_BLOCKED)},
+                 {"state(blocked)": {"colors": old}})
+    separate = [{"state(blocked)": {"colors": {channel: frames}}}
+                for channel, frames in old.items()]
     rows = ordered_rows(scope)
     migrated = []
     index = 0
@@ -149,10 +150,12 @@ def configure(executable, *, install, home=None):
 
 def hook():
     # @implements s-tc0178
-    # @implements s-tc0179
+    # @implements s-k2m7fv
     # @implements s-tc0180
     # @implements s-tc0181
     # @implements s-tc0182
+    # @implements s-c2j9pn
+    # @implements s-x9h4nr
     # @tested-by #ut-c9w7bs
     # #im-f412b3c6
     event = json.load(sys.stdin)
@@ -165,12 +168,28 @@ def hook():
     if not isinstance(session, str) or not session.strip():
         raise ValueError("Codex hook requires a session ID")
     if name == "SessionStart":
-        block = shlex.join(("tuicolors", "state", "--app", "codex", "--session", session, "blocked"))
+        block = shlex.join(("tuicolors", "state", "--app", "codex", "--session",
+                            session, "blocked", "REASON"))
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": name,
-            "additionalContext": f"When waiting for user input, run `{block}` before ending the turn.",
+            "additionalContext": (
+                f"When waiting for user input, run `{block}` before ending the "
+                "turn. Replace REASON with a quoted explanation of what you "
+                "are waiting for."
+            ),
         }}))
         return
-    state = {"UserPromptSubmit": "working", "Stop": "completed", "Interrupt": "completed", "SessionEnd": None}[name]
     directory = Path(event.get("cwd") or Path.cwd()).resolve()
-    set_state(directory, "codex", session, state, keep_blocked=name in {"Stop", "Interrupt"})
+    if name == "SessionEnd":
+        set_state(directory, "codex", session, None)
+    elif name == "UserPromptSubmit":
+        prompt = event.get("prompt")
+        excerpt = prompt[:120] if isinstance(prompt, str) else ""
+        reason = excerpt if excerpt.strip() else "Prompt submitted"
+        set_state(directory, "codex", session, "working", reason,
+                  keep_blocked=False)
+    else:
+        record = session_record(directory, "codex", session)
+        fallback = "Turn interrupted" if name == "Interrupt" else "Turn completed"
+        set_state(directory, "codex", session, "completed",
+                  record.get("reason") or fallback, keep_blocked=True)

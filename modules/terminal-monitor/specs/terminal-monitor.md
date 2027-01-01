@@ -9,29 +9,30 @@ Statement ids: complete
 * {#s-tc0003 <arch} The monitor follows working directory changes published by an integrated shell.
 * {#s-tc0009 <arch} When the active configuration stops supplying a foreground color, the monitor restores the terminal default foreground.
 * {#s-v5hc8q <m-m7nj2b} The monitor uses the same terminal adapter interface for each supported terminal type.
+* {#s-y4r6nh <m-r5j8vk} The monitor requests stale-session cleanup when it first reads a session state file and when it detects changes to that file.
 
 ## Activity and working transitions
 
-{#d-f4x7zm} **Base context** means the current directory, effective application, and reported application status. The reported status is the base status.
+{#d-f4x7zm} **Base context** means the current directory, effective application, and reported application state. The reported state is the base state.
 
-* {#s-j8c7w2 <m-w4c8qp} Verified key input in the monitored terminal selects `<base-status>-interacted` as the effective display status.
+* {#s-p5j9kh <m-w4c8qp,m-r5j8vk} Verified key input in the monitored terminal selects `<base-state>-interacted` as the effective display state.
 * {#s-h4g9vf <m-w4c8qp,arch} The monitor observes key input through the terminal adapter independently of whether any applied color is animated.
-* {#s-q9f6z2 <m-w4c8qp,arch} Activity changes select display rules without writing a status to the application's state file.
+* {#s-t8q2nc <m-w4c8qp,arch,m-r5j8vk} Activity changes select display rules without writing a state to the application's state file.
 * {#s-g7k2vn <m-w4c8qp} The monitor measures elapsed idle time from the last verified key input in the current base context, or from entry into that context if no input has been verified.
-* {#s-y6m4jc <m-v6w4np,m-h4z8pk} Before verified key input in the current base context, the monitor uses the idle timeout schedule for the reported base status.
-* {#s-q4r7vk <m-h4z8pk,m-n5w8fz} After verified key input in the current base context, the monitor resolves idle thresholds using only selectors that match `<base-status>-interacted`.
-* {#s-p8b6dw <m-h4z8pk,arch} A transition between idle levels retains the status name used to resolve the idle timeout schedule.
+* {#s-z4x7wk <m-v6w4np,m-h4z8pk,m-r5j8vk} Before verified key input in the current base context, the monitor uses the idle timeout schedule for the reported base state.
+* {#s-v8r9jw <m-h4z8pk,m-n5w8fz,m-r5j8vk} After verified key input in the current base context, the monitor resolves idle thresholds using only selectors that match `<base-state>-interacted`.
+* {#s-n5p9ks <m-h4z8pk,arch,m-r5j8vk} A transition between idle levels retains the state name used to resolve the idle timeout schedule.
 * {#s-r9d6bc <m-w4c8qp} Idle time selects the highest elapsed configured idle threshold for the effective application, including when no key input has occurred in the current base context.
-* {#s-n4w9kt <m-w4c8qp,m-y8r5jw} Before verified key input in the current base context, the selected idle threshold yields `<base-status>-idle` at index zero and `<base-status>-idle-<index>` at later zero-based indices.
-* {#s-t3d8hy <m-w4c8qp,m-y8r5jw} After verified key input in the current base context, the selected idle threshold yields `<base-status>-interacted-idle` at index zero and `<base-status>-interacted-idle-<index>` at later zero-based indices.
-* {#s-v7m4kq <m-w4c8qp,arch} A base context change returns the effective display status to the base status before applying activity from the new context.
+* {#s-b7t2pm <m-w4c8qp,m-y8r5jw,m-r5j8vk} Before verified key input in the current base context, the selected idle threshold yields `<base-state>-idle` at index zero and `<base-state>-idle-<index>` at later zero-based indices.
+* {#s-w9q4ga <m-w4c8qp,m-y8r5jw,m-r5j8vk} After verified key input in the current base context, the selected idle threshold yields `<base-state>-interacted-idle` at index zero and `<base-state>-interacted-idle-<index>` at later zero-based indices.
+* {#s-m8j7kz <m-w4c8qp,arch,m-r5j8vk} A base context change returns the effective display state to the base state before applying activity from the new context.
 * {#s-e3w9tx <m-w4c8qp,arch} Reloading configuration within the same base context retains the elapsed idle time.
-* {#s-v4m8qy <m-n5w8fz} The monitor resolves terminal colors for an activity display status using only selectors that match the display status name.
-* {#s-k5p2hd <m-n5w8fz} The monitor resolves status visuals for an activity display status using only selectors that match the display status name.
-* {#s-b9c6rw <m-n5w8fz,arch} When a transition to an activity display status removes the background color the monitor was applying, the monitor restores the terminal default background.
+* {#s-a1g9jr <m-n5w8fz,m-r5j8vk} The monitor resolves terminal colors for an activity display state using only selectors that match the display state name.
+* {#s-d2b7cz <m-n5w8fz,m-r5j8vk} The monitor resolves state visuals for an activity display state using only selectors that match the display state name.
+* {#s-n7x8qj <m-n5w8fz,arch,m-r5j8vk} When a transition to an activity display state removes the background color the monitor was applying, the monitor restores the terminal default background.
 * {#s-z5n7gf <m-w4c8qp,arch} An activity change within the same base context preserves the running animation schedule when the resolved color plan is unchanged.
 * {#s-m8f5qj <arch,m-f7r2hp} Terminal output leaves color animations running.
-* {#s-p8m4zw <m-w4c8qp,m-t8q3kz} A transition to a base `working` or `working-*` status applies after its base context has been continuously selected for 200 ms.
+* {#s-c8q3yr <m-w4c8qp,m-t8q3kz,m-r5j8vk} A transition to a base `working` or `working-*` state applies after its base context has been continuously selected for 200 ms.
 * {#s-k7tc9x <arch,m-t8q3kz} While a working transition is pending, the monitor continues displaying the previously applied colors.
 * {#s-t3q8rk <m-w4c8qp,m-t8q3kz} A base context change cancels any pending working transition for the superseded context.
 * {#s-v4z8dt <arch,m-t8q3kz} When a completed or error state supersedes a pending working transition, the monitor applies that state's normal color rules without the working delay.
@@ -54,18 +55,18 @@ Statement ids: complete
 
 ## ANSI palette
 
-* {#s-v6p2da <m-p7k2za,arch} The monitor applies the effective status palette through the adapter's optional `set_palette_color(fd, index, color)` operation.
+* {#s-p7k9qa <m-p7k2za,arch,m-r5j8vk} The monitor applies the effective state palette through the adapter's optional `set_palette_color(fd, index, color)` operation.
 * {#s-w8r3cf <m-p7k2za,arch} The monitor maps black, red, green, yellow, blue, purple, cyan, and white to indices 0 through 7 in that order.
 * {#s-n2j8tx <m-p7k2za,arch} Each index uses the resolved `palette.<name>.font` pattern when supplied and otherwise uses `palette.<name>.bg`.
-* {#s-j6h4gd <m-w4c8qp,m-p7k2za} Palette sequences play with the other color sequences of the effective display status.
+* {#s-m6x2sk <m-w4c8qp,m-p7k2za,m-r5j8vk} Palette sequences play with the other color sequences of the effective display state.
 * {#s-y3z7mc <m-p7k2za,arch} When an applied palette slot ceases to apply, including when a monitor exits for restart, the monitor passes `None` for that slot to restore the adapter's default.
 * {#s-q5r8ny <arch,m-p7k2za} The monitor leaves palette slots that it has never changed untouched.
 
-## Status visuals
+## State visuals
 
-* {#s-tm2m8e <m-h6m4vs,arch} Cursor shape, cursor color, title, wallpaper, and shader follow the effective settings of the monitor's applied status, including the existing working delay.
-* {#s-tm2m8f <m-h6m4vs,arch} A configuration reload updates the visual settings of the active status.
-* {#s-b6p9kc <m-w4c8qp,m-h6m4vs} Cursor color follows the frame timing of its effective color sequence through activity status changes.
+* {#s-t7w3vx <m-h6m4vs,arch,m-r5j8vk} Cursor shape, cursor color, title, wallpaper, and shader follow the effective settings of the monitor's applied state, including the existing working delay.
+* {#s-t4a5jz <m-h6m4vs,arch,m-r5j8vk} A configuration reload updates the visual settings of the active state.
+* {#s-h8y2zc <m-w4c8qp,m-h6m4vs,m-r5j8vk} Cursor color follows the frame timing of its effective color sequence through activity state changes.
 * {#s-y2h8kd <m-w4c8qp,m-h6m4vs} Changing the cursor color sequence leaves native cursor blinking under the control of the cursor shape setting.
 * {#s-rq73cv <m-n8c4yp,arch} The monitor sends `cursor.colors.bg` frames to the adapter's optional `set_cursor_color(fd, color)` operation.
 * {#s-mb82nf <m-n8c4yp,arch} The monitor sends `cursor.colors.font` frames to the adapter's optional `set_cursor_font(fd, color)` operation.
@@ -79,9 +80,9 @@ Statement ids: complete
 * {#s-j7p2kw <m-p7k2za} The monitor silently skips wallpaper and shader settings that the adapter cannot apply.
 * {#s-w7a9kx <m-v7q9jm,arch} The monitor treats a configured cursor shape as unavailable if the adapter lacks a shape setter or its optional `supports_cursor_shape(shape)` operation returns false.
 * {#s-c7y2ph <m-v7q9jm,arch} When the active configuration supplies an unavailable cursor shape, the monitor logs it once per consecutive selection and continues applying the available visual settings.
-* {#s-tm2m8l <m-h6m4vs} A status title substitution takes the current unmodified terminal title as input whenever the monitor has that title available.
-* {#s-n2gv5h <m-v7q9jm,s-tm2m8e} A status title substitution receives the effective application name of the applied status as its `app` argument.
-* {#s-c6p8qx <m-v7q9jm,s-tm2m8e} A status title substitution receives the absolute working directory of the applied status as its `directory` argument.
+* {#s-v3y9wk <m-h6m4vs,m-r5j8vk} A state title substitution takes the current unmodified terminal title as input whenever the monitor has that title available.
+* {#s-n6z4cp <m-v7q9jm,s-t7w3vx,m-r5j8vk} A state title substitution receives the effective application name of the applied state as its `app` argument.
+* {#s-c7k2ws <m-v7q9jm,s-t7w3vx,m-r5j8vk} A state title substitution receives the absolute working directory of the applied state as its `directory` argument.
 * {#s-tm2m8n <m-h6m4vs,arch} The monitor recalculates the displayed title when the underlying title changes while a title rule applies.
 * {#s-tm2m8p <m-h6m4vs,arch} A title request identifies the last override the monitor successfully set so the adapter can preserve independently supplied overrides.
 * {#s-tm2m8q <m-h6m4vs,arch} When a title rule ceases to apply, the monitor requests removal of its own title override if it has one.
@@ -104,4 +105,4 @@ Statement ids: complete
 * {#s-w6vg8m <arch,m-m7nj2b} Restart treats a running v3 monitor with no recorded adapter identity as a Ghostty monitor.
 * {#s-p3qx7m <arch,m-h6m4vs} When restart stops a monitor, that monitor releases its own title override and restores any cursor, wallpaper, or shader setting it managed before relinquishing the terminal lock.
 
-* {#s-tc0170 <m-u3h7a5} Status rules such as `status(working-telnet)` apply to zsh commands even when there is no integration for the foreground app.
+* {#s-e5v7kw <m-u3h7a5,m-r5j8vk} State rules such as `state(working-telnet)` apply to zsh commands even when there is no integration for the foreground app.

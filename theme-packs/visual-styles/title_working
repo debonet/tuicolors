@@ -1,4 +1,4 @@
 theme:
   description: Adds a working label while a command is running and otherwise leaves the title alone.
-status(working*):
+state(working*):
   title: 's/^(.*)$/Working: \1/'

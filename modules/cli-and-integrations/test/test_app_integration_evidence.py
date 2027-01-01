@@ -57,31 +57,31 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
     def test_codex_preset_uses_matching_channel_state_references(self):
         self.assertEqual(codex.color_preset("blue"), {
             "working": ".1*blue", "completed": ".2*blue",
-            "blocked": ["$status(completed).colors.bg", "$status(working).colors.bg"],
+            "blocked": ["$state(completed).colors.bg", "$state(working).colors.bg"],
         })
         self.assertEqual(codex.color_preset("green", channel="font"), {
             "working": "green", "completed": "0.8 * green",
-            "blocked": ["$status(completed).colors.font",
-                        "$status(working).colors.font"],
+            "blocked": ["$state(completed).colors.font",
+                        "$state(working).colors.font"],
         })
 
     # @proves s-q5p4zk
     # {#ut-c7q3eu}
     def test_codex_migration_removes_generated_inline_defaults(self):
         old = {
-            channel: [f"$status({state}).colors.{channel}"
+            channel: [f"$state({state}).colors.{channel}"
                       for state in ("working", "completed")]
             for channel in ("bg", "font")
         }
-        separate = [{"status(blocked)": {"colors": {channel: frames}}}
+        separate = [{"state(blocked)": {"colors": {channel: frames}}}
                     for channel, frames in old.items()]
-        earlier = {"status(working)": {"colors": {"bg": "teal"}}}
-        later = {"status(blocked)": {"colors": {"font": "pink"}}}
-        default = {"status(blocked)": ["$status(completed)", "$status(working)"]}
+        earlier = {"state(working)": {"colors": {"bg": "teal"}}}
+        later = {"state(blocked)": {"colors": {"font": "pink"}}}
+        default = {"state(blocked)": ["$state(completed)", "$state(working)"]}
         for generated in (separate, separate[::-1],
-                          [{"status(blocked)": {"colors": old}}],
-                          [{"status(blocked)": ["$status(working)",
-                                               "$status(completed)"]}], [default]):
+                          [{"state(blocked)": {"colors": old}}],
+                          [{"state(blocked)": ["$state(working)",
+                                              "$state(completed)"]}], [default]):
             with self.subTest(generated=generated):
                 rows = [earlier, *generated, later]
                 document = [
@@ -102,7 +102,7 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
     # @proves s-r9c7ms
     # {#ut-c3q8ah}
     def test_codex_default_preserves_custom_channel_rules(self):
-        custom = {"status(blocked)": {"colors": {"bg": "teal"}}}
+        custom = {"state(blocked)": {"colors": {"bg": "teal"}}}
         include = {"include": "app_codex"}
         document = [{"include": "default"}, {"app(codex)": [custom]}, {"app(zsh)": []}]
         manually_positioned = [*document[:1], include, *document[1:]]
@@ -144,7 +144,8 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
             app_setup.configure_app(codex, executable, install=True)
         self.assertEqual(registry.read_text(encoding="utf-8"), custom)
         document = yaml.safe_load(config.read_text(encoding="utf-8"))
-        self.assertEqual(document[:2], [{"include": "app_codex"}, {"include": "default"}])
+        self.assertEqual(document["rules"][:2],
+                         [{"include": "app_codex"}, {"include": "default"}])
 
     # @proves s-c4w8ge
     # @proves s-p3n8kr
@@ -171,13 +172,13 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
             self.assertTrue(registry.with_name("app_builder").is_file())
 
     # @proves s-q6w4mt
-    # @proves s-n6p2fx
-    # @proves s-k3t9dr
-    # @proves s-x8m4jq
-    # @proves s-g5h3nv
-    # @proves s-y7v2pm
-    # @proves s-m4c8rw
-    # @proves s-f4w7jt
+    # @proves s-n8p3sw
+    # @proves s-k5d2tx
+    # @proves s-x7z1wr
+    # @proves s-g6f9jp
+    # @proves s-y8z5qm
+    # @proves s-m9a7hj
+    # @proves s-f7m2kq
     # {#ut-c7h5mv}
     def test_bundled_codex_theme_applies_active_variants_and_activity_cues(self):
         config = self.home / ".tuicolors"
@@ -228,34 +229,54 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), original)
 
     # @proves s-tc0178
-    # @proves s-tc0179
+    # @proves s-k2m7fv
     # @proves s-tc0180
     # @proves s-tc0181
     # @proves s-tc0182
+    # @proves s-c2j9pn
+    # @proves s-x9h4nr
     # {#ut-c9w7bs}
     def test_codex_hook_routes_each_event_with_the_payload_context(self):
+        prompt = "Check the integration " * 12
+        excerpt = prompt[:120]
         states = {
-            "SessionStart": None, "UserPromptSubmit": "working",
-            "Stop": "completed", "Interrupt": "completed", "SessionEnd": None,
+            "SessionStart": (None, None, {}),
+            "UserPromptSubmit": ("working", excerpt, {}),
+            "Stop": ("completed", excerpt, {"reason": excerpt}),
+            "Interrupt": ("completed", "Turn interrupted", {}),
+            "SessionEnd": (None, None, {}),
         }
-        for event, state in states.items():
+        for event, (state, reason, previous) in states.items():
             payload = {"hook_event_name": event, "session_id": "specific-session",
                        "cwd": str(self.home)}
+            if event == "UserPromptSubmit":
+                payload["prompt"] = prompt
             with self.subTest(event=event), patch(
                 "sys.stdin", io.StringIO(json.dumps(payload)),
             ), patch("sys.stdout", new_callable=io.StringIO) as output, patch.object(
                 codex_install, "set_state",
-            ) as report:
+            ) as report, patch.object(
+                codex_install, "session_record",
+                return_value=previous,
+            ):
                 codex.hook()
                 if event == "SessionStart":
                     context = json.loads(output.getvalue())["hookSpecificOutput"]
                     self.assertEqual(context["hookEventName"], event)
-                    self.assertIn("--app codex --session specific-session blocked",
-                                  context["additionalContext"])
+                    self.assertIn(
+                        "--app codex --session specific-session blocked REASON",
+                        context["additionalContext"],
+                    )
+                    self.assertIn("Replace REASON", context["additionalContext"])
                     report.assert_not_called()
+                elif event == "SessionEnd":
+                    report.assert_called_once_with(
+                        self.home.resolve(), "codex", "specific-session", None,
+                    )
                 else:
                     report.assert_called_once_with(
                         self.home.resolve(), "codex", "specific-session", state,
+                        reason,
                         keep_blocked=event in {"Stop", "Interrupt"},
                     )
 

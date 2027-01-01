@@ -1,5 +1,5 @@
 theme:
   description: A steady underline that keeps the whole character visible.
-status(*):
+state(*):
   cursor:
     shape: underline

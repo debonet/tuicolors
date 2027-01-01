@@ -1,4 +1,4 @@
 theme:
   description: Puts the current working directory first so nearby project tabs are easier to tell apart.
-status(*):
+state(*):
   title: 's/^(.*)$/${dir} · \1/'

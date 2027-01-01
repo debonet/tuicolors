@@ -63,7 +63,7 @@ class TerminalAdapterTests(unittest.TestCase):
     # {#it-eydj26}
     def test_monitor_writes_colors_with_the_supplied_adapter(self):
         config = self.directory / ".tuicolors"
-        config.write_text("status(completed): {colors: {bg: '#123456', font: '#abcdef'}}\n")
+        config.write_text("state(completed): {colors: {bg: '#123456', font: '#abcdef'}}\n")
         context = self.directory / "ttys001.context"
         process = Mock()
         process.poll.side_effect = [[], [(9, 16)]]

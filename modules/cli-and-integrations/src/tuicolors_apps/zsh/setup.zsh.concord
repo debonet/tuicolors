@@ -1,6 +1,6 @@
 --- a/modules/cli-and-integrations/src/tuicolors_apps/zsh/setup.zsh
 +++ b/modules/cli-and-integrations/src/tuicolors_apps/zsh/setup.zsh
-@@ -1,0 +2,9 @@
+@@ -1,0 +2,12 @@
 +@------
 +@implements s-tc0165
 +@implements s-a6gn8x
@@ -8,5 +8,8 @@
 +@implements s-tc0167
 +@implements s-tc0168
 +@implements s-tc0169
++@implements s-z4x8nb
++@implements s-q6m8ya
++@implements s-g8q6dx
 +@tested-by #ut-z6t9ob
 +#im-5e55c554

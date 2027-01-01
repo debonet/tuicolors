@@ -4,6 +4,7 @@ import ctypes
 from functools import cache
 import os
 from pathlib import Path
+import platform
 import select
 import subprocess
 import sys
@@ -27,6 +28,7 @@ end run
 """
 
 FOCUS_PROBE_TIMEOUT = 0.5
+KEY_DOWN_WINDOW = 0.2
 CG_COMBINED_SESSION_STATE = 0
 CG_KEY_DOWN = 10
 
@@ -196,7 +198,9 @@ def get_title(fd):
 
 # @implements s-n5jx2q
 # @implements s-b5cp9f
+# @implements s-j7h5fw
 # @tested-by #ut-w8z5qd
+# @tested-by #ut-w7h2qd
 # #im-0ef61bd4
 TITLE_OVERRIDE_SCRIPT = """
 on run arguments
@@ -218,7 +222,14 @@ end run
 """
 
 
+def apple_events_available():
+    # This release can crash Ghostty in _AppleEventsLookupApplicationPort.
+    return platform.mac_ver()[0] != "26.5.2"
+
+
 def set_title(fd, value, previous):
+    if not apple_events_available():
+        return False
     arguments = [
         "/usr/bin/osascript", "-e", TITLE_OVERRIDE_SCRIPT, "--",
         os.ttyname(fd), previous or "", value or "",
@@ -246,13 +257,19 @@ def set_foreground(fd, color):
 
 
 # @implements s-f5nd9t
+# @implements s-j9x4wp
+# @implements s-x6r2fh
 # @tested-by #ut-v6c5t7
+# @tested-by #ut-f4t7xk
 # #im-c8b4e7f3
 def watch_input(fd):
     if not supports_platform(sys.platform):
         return None
     try:
-        return InputWatch(os.ttyname(fd), key_down_counter())
+        count = key_down_counter()
+        if apple_events_available():
+            return InputWatch(os.ttyname(fd), count)
+        return PtyInputWatch(fd, count)
     except (AttributeError, OSError):
         return None
 
@@ -274,7 +291,7 @@ def key_down_counter():
 # @implements s-c5x2vn
 # @implements s-w6pd4m
 # @implements s-4n8v6c
-# @implements s-k2n7yf
+# @implements s-t5n8zk
 # @implements s-b9j4pc
 # @implements s-v6c2nh
 # @implements s-h8rz3k
@@ -348,3 +365,44 @@ class InputWatch:
                 except OSError:
                     pass
             self.job = None
+
+
+# @implements s-j9x4wp
+# @tested-by #ut-c3y8vw
+# #im-54bc87a1
+class PtyInputWatch:
+    def __init__(self, fd, count):
+        self.fd = fd
+        self.count = count
+        self.previous = count()
+        self.last_read, self.was_readable = self.terminal_activity()
+        self.key_deadline = None
+
+    def terminal_activity(self):
+        readable = bool(select.select([self.fd], [], [], 0)[0])
+        # devfs updates the slave's read timestamp even when the foreground
+        # app drains its input queue before the monitor next polls it.
+        return os.fstat(self.fd).st_atime_ns, readable
+
+    def __call__(self):
+        try:
+            last_read, readable = self.terminal_activity()
+        except OSError:
+            return False
+
+        count = self.count()
+        now = time.monotonic()
+        if count != self.previous:
+            self.key_deadline = now + KEY_DOWN_WINDOW
+        self.previous = count
+
+        activity = last_read != self.last_read or (readable and not self.was_readable)
+        self.last_read, self.was_readable = last_read, readable
+        if self.key_deadline is None:
+            return False
+        if now > self.key_deadline:
+            self.key_deadline = None
+            return False
+        if activity:
+            self.key_deadline = None
+        return activity

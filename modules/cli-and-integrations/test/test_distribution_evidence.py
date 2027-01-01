@@ -98,6 +98,15 @@ class DistributionEvidenceTests(unittest.TestCase):
         self.assertTrue(CODEX_THEME in files, CODEX_THEME)
         self.assertEqual(APP_FILES - files, set())
 
+    # @proves s-5c0074
+    # {#ut-d8v4hw}
+    def test_bundled_themes_use_canonical_state_selectors(self):
+        packs = (VISUAL_PACK, Path("theme-packs/coolors-trending"), Path("modules/default-theme-pack"))
+        for path in [ROOT / CODEX_THEME, *(theme for pack in packs for theme in theme_files(ROOT / pack))]:
+            with self.subTest(path=path.name):
+                self.assertNotIn("status(", path.read_text(encoding="utf-8"))
+        self.assertIn("state(working*)", self.visual_theme("title_app_status"))
+
     def verify_app_packages(self, installation):
         for path in sorted(APP_FILES | {CODEX_THEME}):
             with self.subTest(path=path):
@@ -113,15 +122,15 @@ class DistributionEvidenceTests(unittest.TestCase):
         for shape in ("block", "bar", "underline", "box"):
             with self.subTest(shape=shape):
                 preset = self.visual_theme(f"cursor_{shape}")
-                self.assertEqual(preset["status(*)"]["cursor"]["shape"], shape)
+                self.assertEqual(preset["state(*)"]["cursor"]["shape"], shape)
 
     # @proves s-n4q8m2
     # {#ut-t5m2g7}
     def test_visual_styles_supply_app_and_directory_title_formats(self):
         app = self.visual_theme("title_app_status")
         directory = self.visual_theme("title_directory")
-        self.assertIn("$app", app["status(working*)"]["title"])
-        self.assertRegex(directory["status(*)"]["title"], r"\$(dir|\{dir\})")
+        self.assertIn("$app", app["state(working*)"]["title"])
+        self.assertRegex(directory["state(*)"]["title"], r"\$(dir|\{dir\})")
 
     # @proves s-u8m4y9
     # @proves s-b2n9z7

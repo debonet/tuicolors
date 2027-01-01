@@ -14,10 +14,11 @@ LEGACY_COLOR_KEYS = {
     "bg-color": "bg", "font-color": "font", "bgcolor": "bg", "fontcolor": "font",
     "color-bg": "bg", "color-font": "font", "color": "bg", "colordef": "bg",
 }
-STATUS_REF = r"status\(([^\s(),$\[\]*?]+|\*)\)"
-STATUS_REFERENCE = re.compile(rf"\${STATUS_REF}")
-STATUS_COLOR_REFERENCE = re.compile(rf"{STATUS_REF}\.colors\.(bg|font)")
-REFERENCE = re.compile(rf"\$({STATUS_COLOR_REFERENCE.pattern}|[^\s$,\[\]*?]+)")
+STATE_REF = r"state\(([^\s(),$\[\]*?]+|\*)\)"
+STATE_REFERENCE = re.compile(rf"\${STATE_REF}")
+STATE_COLOR_REFERENCE = re.compile(rf"{STATE_REF}\.colors\.(bg|font)")
+LEGACY_STATE_REFERENCE = re.compile(r"\$status(?=\(([^\s(),$\[\]*?]+|\*)\))")
+REFERENCE = re.compile(rf"\$({STATE_COLOR_REFERENCE.pattern}|[^\s$,\[\]*?]+)")
 MODIFIER = {"dark": 0.8, "light": 1.2}
 HSV_OPPOSITE = {"opposite_hue": 0, "opposite_saturation": 1, "opposite_brightness": 2}
 NUMBER = r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)"
@@ -67,20 +68,32 @@ def legacy_color_selector(key):
     return None
 
 
-def status_color_key(state, channel):
-    return f"status({state}).colors.{channel}"
+def state_color_key(state, channel):
+    return f"state({state}).colors.{channel}"
+
+
+def state_rule_key(key):
+    if isinstance(key, str) and key.startswith("status("):
+        return "state(" + key.removeprefix("status(")
+    return key
+
+
+def state_rule_reference(value):
+    return LEGACY_STATE_REFERENCE.sub("$state", value)
 
 
 def canonical_reference(key):
+    key = state_rule_key(key)
     if selector := legacy_color_selector(key):
         channel, state = selector
-        return status_color_key(state if state is not None else "*", channel)
+        return state_color_key(state if state is not None else "*", channel)
     return key
 
 
 def canonical_references(value, ancestors=()):
     if isinstance(value, str):
-        return REFERENCE.sub(lambda match: "$" + canonical_reference(match[1]), value)
+        return REFERENCE.sub(lambda match: "$" + canonical_reference(match[1]),
+                             state_rule_reference(value))
     if isinstance(value, list) and id(value) not in ancestors:
         nested_ancestors = (*ancestors, id(value))
         return [canonical_references(item, nested_ancestors) for item in value]
@@ -95,13 +108,13 @@ def canonical_colors(value):
 
 def structured_color_rule(key, value):
     # @implements s-tc0192
-    # @implements s-tc0193
+    # @implements s-5c0060
     # @tested-by #ut-b8j6sn
     # #im-14a0ad94
     if selector := legacy_color_selector(key):
         channel, state = selector
         colors = {channel: canonical_references(value)}
-        return ("colors", colors) if state is None else (f"status({state})", {"colors": colors})
+        return ("colors", colors) if state is None else (f"state({state})", {"colors": colors})
     if key == "colors":
         value = canonical_colors(value)
     elif key == "colorset" and isinstance(value, dict):
@@ -272,9 +285,9 @@ class ColorPattern:
     def expand(self, lookup=None):
         # @implements s-tc0052
         # @implements s-tc0056
-        # @implements s-tc0057
+        # @implements s-5c0026
         # @implements s-tc0060
-        # @implements s-h6p4k8
+        # @implements s-5c0027
         # @implements s-m3c7y8
         # @implements s-j9f4m6
         # @implements s-n9e2k6
@@ -302,11 +315,12 @@ class ColorPattern:
 
 def parse_expression(value):
     if "$" in value:
+        value = state_rule_reference(value)
         source, modifiers, _ = split_modifiers(value)
         if named_color(source) is None:
             match = REFERENCE.fullmatch(source)
             if match is None:
-                raise ValueError(f"invalid color reference {source!r}; use $name or $status(state).colors.bg")
+                raise ValueError(f"invalid color reference {source!r}; use $name or $state(state).colors.bg")
             return ColorReference(canonical_reference(match[1]), modifiers)
     return value if resolve(value) is not None else None
 

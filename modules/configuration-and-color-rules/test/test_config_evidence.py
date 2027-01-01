@@ -1,7 +1,9 @@
 from contextlib import ExitStack
+import fcntl
 from pathlib import Path
 import sys
 import tempfile
+from textwrap import indent
 import unittest
 from unittest.mock import patch
 
@@ -54,18 +56,169 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
         stack.enter_context(patch("tuicolors_config.config_sources", sandbox_sources))
 
-    def write(self, path, value):
+    def write(self, path, value, *, legacy=False):
+        if path.name == ".tuicolors" and not legacy:
+            path.write_text(configuration.serialize_config(value), encoding="utf-8")
+            return
         path.write_text(
             yaml.safe_dump(value, allow_unicode=True, sort_keys=False),
             encoding="utf-8",
         )
 
+    def write_rules_text(self, text):
+        self.local.write_text("version: 5.0.0\nrules:\n" + indent(text, "  "),
+                              encoding="utf-8")
+
     def app(self, name="editor", directory=None):
         return Config(directory or self.project).for_app(name)
 
+    # @proves s-5c0069
+    # {#ut-r6p2ws}
+    def test_legacy_config_read_atomically_preserves_rule_order_and_data(self):
+        self.write(self.local, {
+            "app(editor)": {
+                "status(working)": {"colors": {"bg": "blue", "font": "red"}},
+                "state(working)": {"colors": {"bg": "green"}},
+                "status(completed)": "$status(working)",
+                "notes": {"status(working)": "leave this metadata key"},
+            },
+        }, legacy=True)
+        replace = Path.replace
+        lock = self.local.with_name(".tuicolors.lock")
+
+        def replace_locked(temporary, target):
+            self.assertEqual(temporary.parent, self.local.parent)
+            self.assertEqual(target, self.local)
+            with lock.open("a") as handle, self.assertRaises(BlockingIOError):
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return replace(temporary, target)
+
+        with patch.object(Path, "replace", replace_locked):
+            app = self.app()
+        self.assertEqual(app.color("working"), [("green", None)])
+        self.assertEqual(app.color("completed", channel="font"), [("red", None)])
+        saved = yaml.safe_load(self.local.read_text(encoding="utf-8"))
+        self.assertEqual(list(saved), ["version", "rules"])
+        self.assertEqual(saved["version"], "5.0.0")
+        self.assertEqual(saved["rules"], {"app(editor)": [
+            {"state(working)": {"colors": {"bg": "blue", "font": "red"}}},
+            {"state(working)": {"colors": {"bg": "green"}}},
+            {"state(completed)": "$state(working)"},
+            {"notes": {"status(working)": "leave this metadata key"}},
+        ]})
+
+    # @proves s-5c0064
+    # @proves s-5c0065
+    # @proves s-5c0066
+    # @proves s-5c0067
+    # {#ut-k6w9cf}
+    def test_v5_migration_converts_references_and_preserves_unrelated_yaml(self):
+        source = {"version": "4.1.0", "rules": {"app(editor)": {
+            "status(working)": {"colors": {"bg": "blue"}},
+            "state(working)": {"colors": {"font": "white"}},
+            "status(completed)": "$status(working)",
+            "memo": {"status(working)": "a literal key"},
+            "description": "This uses the literal text $status(working)",
+        }}, "allow-in-git": False}
+        self.assertEqual(configuration.migrate_config_to_v5(source), {
+            "version": "5.0.0",
+            "rules": [{"app(editor)": [
+                {"state(working)": {"colors": {"bg": "blue"}}},
+                {"state(working)": {"colors": {"font": "white"}}},
+                {"state(completed)": "$state(working)"},
+                {"memo": {"status(working)": "a literal key"}},
+                {"description": "This uses the literal text $status(working)"},
+            ]}, {"allow-in-git": False}],
+        })
+        self.assertIn("status(working)", source["rules"]["app(editor)"])
+
+    # @proves s-5c0062
+    # @proves s-5c0063
+    # @proves s-5c0071
+    # {#ut-j3w9kf}
+    def test_config_leaves_current_major_and_unknown_versions_intact(self):
+        original = b"version: 5.0.9\nrules: {label: current}\n# retain\n"
+        self.local.write_bytes(original)
+        self.assertEqual(configuration.read_config(self.local), {"label": "current"})
+        self.assertEqual(self.local.read_bytes(), original)
+        for rejected in ("3.0.0", "6.0.0", "mistyped"):
+            with self.subTest(version=rejected):
+                self.write(self.local, {"version": rejected, "rules": {}}, legacy=True)
+                original = self.local.read_bytes()
+                with self.assertRaisesRegex(ValueError, rf"\.tuicolors.*{rejected}"):
+                    configuration.read_config(self.local)
+                self.assertEqual(self.local.read_bytes(), original)
+        future = b"version: 6.0.0\nsettings: {label: new-format}\n"
+        self.local.write_bytes(future)
+        with self.assertRaisesRegex(ValueError, r"unsupported version.*6.0.0"):
+            configuration.read_config(self.local)
+        self.assertEqual(self.local.read_bytes(), future)
+        self.write(self.local, {"version": "4.1.0", "rules": {
+            "status(working)": {"colors": {"bg": "green"}},
+        }}, legacy=True)
+        self.assertEqual(configuration.read_config(self.local), {
+            "state(working)": {"colors": {"bg": "green"}},
+        })
+        self.assertEqual(self.local.read_text().splitlines()[0], "version: 5.0.0")
+        self.local.write_text("version: 4.0.0\nstatus(working): {colors: {bg: blue}}\n")
+        self.assertEqual(configuration.read_config(self.local), {
+            "state(working)": {"colors": {"bg": "blue"}},
+        })
+
+    # @proves s-5c0068
+    # {#ut-k9x5jc}
+    def test_versioned_config_runs_each_registered_step(self):
+        self.write(self.local, {"version": "3.1.0", "rules": {"foo": "red"}}, legacy=True)
+
+        def advance(document):
+            return {"version": "4.0.0", "rules": {
+                "status(working)": {"colors": {"bg": document["rules"]["foo"]}},
+            }}
+
+        with patch.dict(configuration.CONFIG_MIGRATIONS, {3: advance}):
+            self.assertEqual(self.app().color("working"), [("red", None)])
+        self.assertEqual(yaml.safe_load(self.local.read_text())["version"], "5.0.0")
+
+    # @proves s-5c0061
+    # @proves s-5c0070
+    # {#ut-g2d7rh}
+    def test_config_migration_is_saved_only_with_a_valid_edit(self):
+        self.write(self.local, {"status(working)": {"colors": {"bg": "blue"}}}, legacy=True)
+        original = self.local.read_bytes()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            update_config(self.project, lambda body: {**body, "include": "missing"})
+        self.assertEqual(self.local.read_bytes(), original)
+        update_config(self.project, lambda body: {**body, "label": "edited"})
+        saved = yaml.safe_load(self.local.read_text())
+        self.assertEqual(list(saved), ["version", "rules"])
+        self.assertEqual(saved["version"], "5.0.0")
+        self.assertEqual(saved["rules"], {
+            "state(working)": {"colors": {"bg": "blue"}}, "label": "edited",
+        })
+
+    # @proves s-5c0061
+    # {#ut-f7j4vp}
+    def test_serialized_config_has_release_header_and_ordered_rules(self):
+        body = [{"state(working)": {"colors": {"bg": "blue"}}},
+                {"state(working)": {"colors": {"font": "white"}}}]
+        text = configuration.serialize_config(body)
+        self.assertEqual(text.splitlines()[:2], ["version: 5.0.0", "rules:"])
+        self.assertEqual(yaml.safe_load(text), {"version": "5.0.0", "rules": body})
+
+    # @proves s-5c0073
+    # {#ut-z4r8hw}
+    def test_legacy_theme_rules_and_references_load_without_rewriting_theme(self):
+        legacy = self.themes / "legacy"
+        source = (b"status(working): {colors: {bg: blue, font: white}}\n"
+                  b"status(completed): '$status(working)'\n")
+        legacy.write_bytes(source)
+        self.write(self.local, {"include": "legacy"})
+        self.assertEqual(self.app().color("completed"), [("blue", None)])
+        self.assertEqual(legacy.read_bytes(), source)
+
     # @proves s-v8m4qa
     # @proves s-f4d2nk
-    # @proves s-y9w5pq
+    # @proves s-5c0008
     # {#ut-s4y7bc}
     def test_idle_timeouts_follow_directory_and_app_scopes(self):
         self.assertEqual(self.app().idle_timeouts, ())
@@ -91,26 +244,26 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         )
         self.assertEqual(self.app().idle_timeouts, (120.0, 600.0))
 
-    # @proves s-v6h4q8
+    # @proves s-5c0003
     # {#ut-j2k7vm}
     def test_status_accepts_idle_thresholds_and_checks_their_location(self):
-        source = "status(blocked):\n  timeouts:\n    idle: "
-        self.local.write_text(source + "[900, 1800]\n", encoding="utf-8")
+        source = "state(blocked):\n  timeouts:\n    idle: "
+        self.write_rules_text(source + "[900, 1800]\n")
         self.assertEqual(self.app().idle_timeouts_for("blocked"), (.9, 1.8))
-        self.local.write_text(source + "[900, 900]\n", encoding="utf-8")
+        self.write_rules_text(source + "[900, 900]\n")
         with self.assertRaisesRegex(
-            ValueError, r"\.tuicolors:3:.*timeouts\.idle.*increasing",
+            ValueError, r"\.tuicolors:5:.*timeouts\.idle.*increasing",
         ):
             self.app()
 
-    # @proves s-b9r5kw
-    # @proves s-j6a4hx
-    # @proves s-z8f4kp
-    # @proves s-t8n3jy
+    # @proves s-5c0004
+    # @proves s-5c0005
+    # @proves s-5c0006
+    # @proves s-5c0007
     # {#ut-f8h3nq}
     def test_status_timeout_resolution_follows_scopes_order_and_family(self):
         self.assertEqual(self.app().idle_timeouts_for("blocked"), ())
-        self.write(self.home_config, {"status(working)": {
+        self.write(self.home_config, {"state(working)": {
             "timeouts": {"idle": [250]},
         }})
         self.assertEqual(self.app("zsh").idle_timeouts_for("working-build"),
@@ -122,12 +275,12 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
         self.write(self.local, {"app(zsh)": [
             {"timeouts": {"idle": [1000]}},
-            {"status(working-*)": {"timeouts": {"idle": [500]}}},
-            {"status(working-build)": {"timeouts": {"idle": []}}},
-            {"status(working-build-interacted)": {
+            {"state(working-*)": {"timeouts": {"idle": [500]}}},
+            {"state(working-build)": {"timeouts": {"idle": []}}},
+            {"state(working-build-interacted)": {
                 "timeouts": {"idle": [600, 1200]},
             }},
-            {"status(blocked)": {"timeouts": {"idle": [700]}}},
+            {"state(blocked)": {"timeouts": {"idle": [700]}}},
             {"dir(child)": {"timeouts": {"idle": [800]}}},
         ]})
         app = self.app("zsh")
@@ -149,13 +302,13 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             self.app("zsh", self.child).idle_timeouts_for("blocked"), (.8,),
         )
 
-    # @proves s-r4x8mk
+    # @proves s-5c0047
     # {#ut-k9x4hn}
     def test_setting_status_timeouts_preserves_app_wide_values(self):
         self.write(self.local, {"app(editor)": {"timeouts": {"idle": [1000]}}})
         configuration.set_scoped_variable(
             self.project, "*", "editor", "*", "timeouts.idle", [1500],
-            status_explicit=True,
+            state_explicit=True,
         )
         configuration.set_scoped_variable(
             self.project, "*", "editor", "blocked", "timeouts.idle", [2000],
@@ -165,13 +318,13 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.idle_timeouts_for("completed"), (1.5,))
         self.assertEqual(app.idle_timeouts_for("blocked"), (2.0,))
 
-    # @proves s-c3q7xm
+    # @proves s-5c0049
     # {#ut-j5r8hv}
     def test_clearing_status_timeouts_restores_inherited_values(self):
         self.write(self.local, {"dir(*)": {"app(editor)": {
             "timeouts": {"idle": [1000]},
-            "status(*)": {"timeouts": {"idle": [1500]}},
-            "status(blocked)": {"timeouts": {"idle": [2000]}},
+            "state(*)": {"timeouts": {"idle": [1500]}},
+            "state(blocked)": {"timeouts": {"idle": [2000]}},
         }}})
         configuration.clear_scoped_variable(
             self.project, "*", "editor", "blocked", "timeouts.idle",
@@ -179,7 +332,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(self.app().idle_timeouts_for("blocked"), (1.5,))
         configuration.clear_scoped_variable(
             self.project, "*", "editor", "*", "timeouts.idle",
-            status_explicit=True,
+            state_explicit=True,
         )
         self.assertEqual(self.app().idle_timeouts_for("blocked"), (1.0,))
         self.assertEqual(self.app().idle_timeouts, (1.0,))
@@ -190,25 +343,22 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         for value in ("20", "[5, 5]", "[10, 5]", "[0]", "[-1]", "[true]",
                       "[.inf]", "[.nan]", "['20']"):
             with self.subTest(value=value):
-                self.local.write_text(
-                    "app(editor):\n  timeouts:\n    idle: " + value + "\n",
-                    encoding="utf-8",
-                )
+                self.write_rules_text("app(editor):\n  timeouts:\n    idle: " + value + "\n")
                 with self.assertRaisesRegex(
-                    ValueError, r"\.tuicolors:3:.*timeouts\.idle.*increasing",
+                    ValueError, r"\.tuicolors:5:.*timeouts\.idle.*increasing",
                 ):
                     self.app()
 
-    # @proves s-v5r7hn
+    # @proves s-5c0009
     # {#ut-w6n2gm}
     def test_strict_status_colors_only_apply_matching_globs(self):
         self.write(self.home_config, {
-            "status(blocked*)": {"colors": {"bg": "red", "font": "white"}},
-            "status(working)": {"colors": {"font": "green"}},
+            "state(blocked*)": {"colors": {"bg": "red", "font": "white"}},
+            "state(working)": {"colors": {"font": "green"}},
         })
         self.write(self.local, {
-            "status(blocked-interacted)": {"colors": {"bg": "blue"}},
-            "status(blocked)": {"colors": {"bg": "gold"}},
+            "state(blocked-interacted)": {"colors": {"bg": "blue"}},
+            "state(blocked)": {"colors": {"bg": "gold"}},
         })
         app = self.app("zsh")
         self.assertEqual(app.color("blocked-interacted", fallback=False),
@@ -222,17 +372,17 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.color("working-build", channel="font"),
                          [("green", None)])
 
-    # @proves s-n4c8xf
+    # @proves s-5c0010
     # {#ut-g7x5dn}
     def test_strict_status_visuals_only_apply_matching_globs(self):
         self.write(self.home_config, {
-            "status(blocked*)": {"cursor": {"colors": {"bg": "pink"}}},
+            "state(blocked*)": {"cursor": {"colors": {"bg": "pink"}}},
         })
         self.write(self.local, {
-            "status(blocked-interacted)": {"cursor": {"shape": "block"}},
-            "status(blocked)": {"cursor": {"shape": "bar"}},
-            "status(working)": {"cursor": {"colors": {"font": "green"}}},
-            "status(completed)": {"selection": {"colors": {"bg": "white"}}},
+            "state(blocked-interacted)": {"cursor": {"shape": "block"}},
+            "state(blocked)": {"cursor": {"shape": "bar"}},
+            "state(working)": {"cursor": {"colors": {"font": "green"}}},
+            "state(completed)": {"selection": {"colors": {"bg": "white"}}},
         })
         app = self.app("zsh")
         self.assertEqual(app.visuals("blocked-interacted", fallback=False), {
@@ -249,8 +399,8 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         })
 
     # @proves s-q6v2zc
-    # @proves s-x3m7vh
-    # @proves s-w5q8fn
+    # @proves s-5c0012
+    # @proves s-5c0013
     # {#ut-c8h5td}
     def test_variant_color_sequences_leave_status_visuals_independent(self):
         self.write(self.local, {
@@ -260,11 +410,11 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 "darker": {"colors": {"bg": "blue", "font": "pink"},
                            "cursor": {"shape": "underline"}},
             },
-            "status(blocked)": {
+            "state(blocked)": {
                 "colors": ["$theme.lighter", 900, "$theme.darker"],
                 "cursor": {"shape": "bar"},
             },
-            "status(blocked-interacted)": {"colors": "$theme.darker.colors"},
+            "state(blocked-interacted)": {"colors": "$theme.darker.colors"},
         })
         app = self.app()
         frames = app.color("blocked")
@@ -279,31 +429,31 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                          [("pink", None)])
         self.assertEqual(app.visuals("blocked-interacted"), {})
 
-    # @proves s-c6p4ra
-    # @proves s-u9j7md
-    # @proves s-z5x3yk
+    # @proves s-5c0031
+    # @proves s-5c0032
+    # @proves s-5c0033
     # {#ut-p9j2fk}
     def test_scalar_status_alias_copies_resolved_fields_and_reports_cycles(self):
         self.write(self.home_config, {
-            "status(blocked-idle)": "$status(blocked)",
-            "status(blocked-idle-1)": "$status(blocked-idle)",
-            "status(visual-only-alias)": "$status(visual-only)",
+            "state(blocked-idle)": "$state(blocked)",
+            "state(blocked-idle-1)": "$state(blocked-idle)",
+            "state(visual-only-alias)": "$state(visual-only)",
         })
         self.write(self.local, {
-            "status(blocked)": {
+            "state(blocked)": {
                 "colors": {"bg": ["navy", 350, "blue"]},
                 "cursor": {"shape": "bar", "colors": {"bg": "white"}},
                 "palette": {"red": {"font": "red"}},
             },
-            "status(visual-only)": {"cursor": {"shape": "underline"}},
-            "status(cycle-a)": "$status(cycle-b)",
-            "status(cycle-b)": "$status(cycle-a)",
+            "state(visual-only)": {"cursor": {"shape": "underline"}},
+            "state(cycle-a)": "$state(cycle-b)",
+            "state(cycle-b)": "$state(cycle-a)",
         })
         app = self.app()
-        for status in ("blocked-idle", "blocked-idle-1"):
-            self.assertEqual(app.color(status), [("navy", .35), ("blue", .5)])
-            self.assertIsNone(app.color(status, channel="font"))
-            self.assertEqual(app.visuals(status), {
+        for state in ("blocked-idle", "blocked-idle-1"):
+            self.assertEqual(app.color(state), [("navy", .35), ("blue", .5)])
+            self.assertIsNone(app.color(state, channel="font"))
+            self.assertEqual(app.visuals(state), {
                 "cursor.shape": "bar", "cursor.colors.bg": [("white", None)],
                 "palette.red.font": [("red", None)],
             })
@@ -315,48 +465,49 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                                         r"\.tuicolors:\d+:.*circular.*reference"):
                 inspect("cycle-a")
 
-    # @proves s-k4p7c2
+    # @proves s-5c0045
     # @proves s-v6b2n5
     # @proves s-a9q5f2
+    # @proves s-5c0072
     # {#ut-j5dy8q}
     def test_scoped_field_parser_preserves_globs_and_enforces_order(self):
         split = configuration.split_field_path
-        self.assertEqual(split("dir(.config/project*).app(ed*).status(active).colors.bg"), (
-            {"dir": ".config/project*", "app": "ed*", "status": "active"},
+        self.assertEqual(split("dir(.config/project*).app(ed*).state(active).colors.bg"), (
+            {"dir": ".config/project*", "app": "ed*", "state": "active"},
             "colors.bg",
         ))
-        self.assertEqual(split("app(ed*).status(active)"), (
-            {"app": "ed*", "status": "active"}, "",
+        self.assertEqual(split("app(ed*).state(active)"), (
+            {"app": "ed*", "state": "active"}, "",
         ))
         self.assertEqual(split("theme.lighter.colors.bg"), ({}, "theme.lighter.colors.bg"))
         self.assertEqual(split("dir(/tmp/project).colors", allow_absolute_directory=True), (
             {"dir": "/tmp/project"}, "colors",
         ))
-        for invalid in ("app(editor).dir(*).colors", "status(foo).app(editor).colors",
+        for invalid in ("app(editor).dir(*).colors", "state(foo).app(editor).colors",
                         "app(ed).app(other).colors", "dir().colors", "dir(*)..colors",
                         "dir(*).", "app(editor.colors", "colors.app(editor)",
-                        "dir(/tmp/project).colors"):
+                        "dir(/tmp/project).colors", "status(working).colors"):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 split(invalid)
 
-    # @proves s-e4r7k2
-    # @proves s-d3j8q5
+    # @proves s-5c0044
+    # @proves s-5c0046
     # @proves s-a6x8m3
     # @proves s-h8g4t5
-    # @proves s-t4b6w8
+    # @proves s-5c0025
     # {#it-y4qr7m}
     def test_scoped_writes_reuse_equivalent_paths_and_keep_prior_fields(self):
         self.write(self.local, {
             "theme": {"lighter": {"colors": {"bg": "teal", "font": "white"}}},
-            "app(editor)": {"status(working)": {"cursor": {"shape": "bar"}}},
+            "app(editor)": {"state(working)": {"cursor": {"shape": "bar"}}},
         })
         write = configuration.set_scoped_variable
         write(self.project, "*", "editor", "working", "colors", "$theme.lighter")
-        saved = read_yaml(self.local, allow_sequence=True)
+        saved = configuration.read_config(self.local)
         self.assertNotIn("app(editor)", saved)
-        status = saved["dir(*)"]["app(editor)"]["status(working)"]
-        self.assertEqual(status["colors"], "$theme.lighter")
-        self.assertEqual(status["cursor"], {"shape": "bar"})
+        state = saved["dir(*)"]["app(editor)"]["state(working)"]
+        self.assertEqual(state["colors"], "$theme.lighter")
+        self.assertEqual(state["cursor"], {"shape": "bar"})
         write(self.project, "*", "editor", "*", "accent", "blue")
         write(self.project, "*", "editor", "working", "colors.bg", "$accent")
         app = self.app()
@@ -369,8 +520,8 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     def test_canonicalizing_touched_rules_preserves_interleaved_precedence(self):
         source = [
             {"app(editor)": {"dir(*)": {"colors": {"bg": "red"}}}},
-            {"app(*)": {"status(working)": {"colors": {"bg": "blue"}}}},
-            {"dir(*)": {"app(editor)": {"status(working)": {"colors": {"font": "pink"}}}}},
+            {"app(*)": {"state(working)": {"colors": {"bg": "blue"}}}},
+            {"dir(*)": {"app(editor)": {"state(working)": {"colors": {"font": "pink"}}}}},
             {"app(editor)": {"dir(child)": {"colors": {"font": "white"}}}},
         ]
         self.write(self.local, source)
@@ -385,25 +536,25 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                  for path in (self.project, self.child) for channel in ("bg", "font")]
         self.assertEqual(after, before)
 
-    # @proves s-3hwq9j
-    # @proves s-8a7c4t
-    # @proves s-7t3nkq
+    # @proves s-5c0015
+    # @proves s-5c0017
+    # @proves s-5c0021
     # @proves s-6crx8k
     # @proves s-gb3d4v
-    # @proves s-hj7w4d
+    # @proves s-5c0022
     # @proves s-k5uf2c
     # @proves s-x8bp6t
     # {#it-q2t9w5}
     def test_status_visuals_cascade_independently_with_family_and_resets(self):
         self.write(self.home_config, {
-            "status(working)": {"wallpaper": "images/working.png"},
-            "status(completed)": {"shader": "7-mono_tint"},
+            "state(working)": {"wallpaper": "images/working.png"},
+            "state(completed)": {"shader": "7-mono_tint"},
         })
         self.write(self.local, {"app(zsh)": [
-            {"status(working*)": {"cursor": {"shape": "blinking   underline"}}},
-            {"status(working-compile)": {"cursor": {"shape": None}}},
-            {"status(error)": {"wallpaper": "~/images/failed.png"}},
-            {"status(idle)": {"cursor": None, "shader": None}},
+            {"state(working*)": {"cursor": {"shape": "blinking   underline"}}},
+            {"state(working-compile)": {"cursor": {"shape": None}}},
+            {"state(error)": {"wallpaper": "~/images/failed.png"}},
+            {"state(idle)": {"cursor": None, "shader": None}},
         ]})
         app = self.app("zsh", self.child)
         self.assertEqual(app.visuals("working-test"), {
@@ -427,23 +578,23 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(self.app().visuals("other"), {"shader": "7-mono_tint"})
 
     # @proves s-gb3d4v
-    # @proves s-hj7w4d
-    # @proves s-7t3nkq
+    # @proves s-5c0022
+    # @proves s-5c0021
     # @proves s-6crx8k
     # @proves s-k5uf2c
     # @proves s-q7bn5r
-    # @proves s-h9yc4k
+    # @proves s-5c0020
     # {#ut-w8p3h9}
     def test_visual_selection_checks_the_status_its_family_then_completed(self):
         self.write(self.local, {
-            "status(completed)": {"shader": "glow", "wallpaper": "assets/day.png",
+            "state(completed)": {"shader": "glow", "wallpaper": "assets/day.png",
                                   "colors": {"bg": "red"}},
-            "status(working)": "$theme.work",
+            "state(working)": "$theme.work",
             "theme": {"work": {"cursor": {"shape": "bar", "colors": {"bg": "blue"}}}},
-            "status(working-build)": {"shader": None},
+            "state(working-build)": {"shader": None},
         })
         self.write(self.child / ".tuicolors", {"theme": {"work": {
-            "cursor": {"colors": {"bg": ["$status(completed).colors.bg", 400, "white"]}},
+            "cursor": {"colors": {"bg": ["$state(completed).colors.bg", 400, "white"]}},
         }}})
         app = self.app("zsh", self.child)
         working = {"cursor.shape": "bar", "wallpaper": str(self.project / "assets/day.png"),
@@ -468,7 +619,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     def test_visual_color_aliases_use_the_final_theme_and_preserve_other_fields(self):
         self.write(self.home_config, {
             "theme": {"lighter": {"colors": {"bg": "teal", "font": "white"}}},
-            "status(working)": [
+            "state(working)": [
                 {"colors": {"bg": "red", "font": "yellow"}},
                 {"cursor": {"shape": "bar"}},
                 {"cursor": "$theme.lighter"},
@@ -488,7 +639,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.color("working"), [("red", None)])
         self.assertEqual(app.color("working", channel="font"), [("yellow", None)])
 
-    # @proves s-8a7c4t
+    # @proves s-5c0017
     # {#ut-n9c4v8}
     def test_shader_name_accepts_only_lowercase_extension_identifiers(self):
         self.assertEqual(shader_name("7-mono_tint"), "7-mono_tint")
@@ -496,7 +647,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 shader_name(name)
 
-    # @proves s-4d6vqw
+    # @proves s-5c0016
     # @proves s-v9k3fy
     # @proves s-c4x9jy
     # {#ut-t4d7k2}
@@ -511,7 +662,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(working, TitleSubstitution.parse(title))
 
     # @proves s-w8k3yn
-    # @proves s-h9yc4k
+    # @proves s-5c0020
     # @proves s-q7bn5r
     # {#it-c9r4x6}
     def test_whole_variant_inherits_visuals_and_resolves_cursor_color_late(self):
@@ -520,13 +671,13 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "cursor": {"shape": "bar", "colors": {"bg": "green"}},
         }}})
         self.write(self.local, [
-            {"status(working)": "$theme.work"},
+            {"state(working)": "$theme.work"},
             {"include": "profile"},
-            {"status(completed)": {"colors": {"bg": "blue", "font": "white"}}},
+            {"state(completed)": {"colors": {"bg": "blue", "font": "white"}}},
         ])
         self.write(self.child / ".tuicolors", {"theme": {"work": {
-            "cursor": {"colors": {"bg": ["$status(completed).colors.bg", 400,
-                                         "$status(completed).colors.font"]}},
+            "cursor": {"colors": {"bg": ["$state(completed).colors.bg", 400,
+                                         "$state(completed).colors.font"]}},
         }}})
         settings = self.app(directory=self.child).visuals("working")
         self.assertEqual(settings, {
@@ -535,7 +686,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "cursor.colors.bg": [("blue", 0.4), ("white", 0.5)],
         })
 
-    # @proves s-3hwq9j
+    # @proves s-5c0015
     # @proves s-w8k3yn
     # @proves s-b2wn6f
     # @proves s-j9sv3h
@@ -547,7 +698,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         def parse(key, value):
             origin = Rule(key, value, self.local, None, (), None)
             return {name: entry.value for name, entry in
-                    visual_fields(origin, "status(working)").items()}
+                    visual_fields(origin, "state(working)").items()}
 
         self.assertEqual(parse("wallpaper", "images/app.png"), {
             "wallpaper": str(self.project / "images/app.png"),
@@ -596,14 +747,14 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             ("selection", {"colors": False}),
         ):
             with self.subTest(key=key, value=value):
-                self.write(self.local, {"status(working)": {key: value}})
+                self.write(self.local, {"state(working)": {key: value}})
                 members = [key]
                 while isinstance(value, dict):
                     name, value = next(iter(value.items()))
                     members.append(name)
                 field = r"\.".join(members)
                 with self.assertRaisesRegex(
-                    ValueError, rf"\.tuicolors:\d+: status\(working\)\.{field}",
+                    ValueError, rf"\.tuicolors:\d+: state\(working\)\.{field}",
                 ):
                     self.app().visuals("working")
 
@@ -642,6 +793,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-tc0016
     # @proves s-tc0017
     # @proves s-tc0028
+    # @proves s-5c0075
     # {#ut-d2h6rw}
     def test_scope_selector_accepts_legacy_and_current_spellings(self):
         for key in ("directory-children/*", "directory(children/*)",
@@ -651,38 +803,39 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         for key in ("app-ed*", "app(ed*)"):
             with self.subTest(key=key):
                 self.assertEqual(scope_selector(key), ("app", "ed*"))
+        self.assertEqual(scope_selector("state(work*)"), ("state", "work*"))
+        self.assertIsNone(scope_selector("status(work*)"))
 
     # @proves s-tc0029
-    # @proves s-tc0193
+    # @proves s-5c0060
     # {#ut-j3m8ps}
     def test_normalizes_legacy_scopes_and_color_references(self):
         self.assertEqual(normalize_rules({"directory-*": [{"app-ed*": [
             {"bg-color-working": "#123456"},
             {"font-color-completed": "$bg-color-working"},
         ]}]}), {"dir(*)": [{"app(ed*)": [
-            {"status(working)": {"colors": {"bg": "#123456"}}},
-            {"status(completed)": {"colors": {
-                "font": "$status(working).colors.bg",
+            {"state(working)": {"colors": {"bg": "#123456"}}},
+            {"state(completed)": {"colors": {
+                "font": "$state(working).colors.bg",
             }}},
         ]}]})
 
-    # @proves s-g8r4mc
+    # @proves s-5c0014
     # {#ut-y8r2mk}
     def test_unquoted_hex_error_names_the_source_status_and_channel(self):
-        self.local.write_text(
-            "directory-*:\n- app-codex:\n  - status(working):\n"
+        self.write_rules_text(
+            "directory-*:\n- app-codex:\n  - state(working):\n"
             "      colors:\n        bg: #050505\n",
-            encoding="utf-8",
         )
         with self.assertRaisesRegex(
             ValueError,
-            r"\.tuicolors:4: status\(working\)\.colors\.bg.*Quote hexadecimal",
+            r"\.tuicolors:6: state\(working\)\.colors\.bg.*Quote hexadecimal",
         ):
             self.app("codex")
 
     # @proves s-tc0013
     # @proves s-tc0023
-    # @proves s-tc0025
+    # @proves s-5c0002
     # @proves s-tc0026
     # {#ut-r9f3xw}
     def test_directory_specificity_precedes_document_order_except_for_ties(self):
@@ -710,7 +863,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-tc0022
     # @proves s-tc0072
     # @proves s-tc0073
-    # @proves s-tc0081
+    # @proves s-5c0040
     # @proves s-y3k8jm
     # {#ut-v7q4nc}
     def test_nested_relative_scopes_apply_to_the_including_app(self):
@@ -719,7 +872,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 "state-file": "custom-state.yml",
                 "accent": "navy",
                 "theme": {"darker": {"colors": {"font": "white"}}},
-                "status(working)": {
+                "state(working)": {
                     "colors": {"bg": "$accent", "font": "$theme.darker.colors.font"},
                 },
             }},
@@ -741,16 +894,16 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         excluded = self.app("edits", directory=self.child)
         self.assertIsNone(excluded.color("working"))
         self.assertEqual(excluded.color("working", channel="font"), [("gray", None)])
-        self.local.write_text("app(*): &scope\n  dir(*): *scope\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, r"\.tuicolors:2: circular YAML scope"):
+        self.write_rules_text("app(*): &scope\n  dir(*): *scope\n")
+        with self.assertRaisesRegex(ValueError, r"\.tuicolors:4: circular YAML scope"):
             self.app()
 
     # @proves s-tc0019
-    # @proves s-tc0024
+    # @proves s-5c0001
     # {#ut-x3c8mw}
     def test_every_matching_app_selector_is_required(self):
         self.write(self.local, {"app(e*)": {"dir(child)": {"app(*r)": {
-            "status(w?rk*)": {"colors": {"bg": "navy"}},
+            "state(w?rk*)": {"colors": {"bg": "navy"}},
         }}}})
         self.assertEqual(
             self.app("editor", directory=self.child).color("working"),
@@ -774,10 +927,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 "cursor": {"shape": "bar", "colors": {"bg": "green"}},
                 "selection": {"colors": {"font": "white"}},
             }},
-            "status(working)": {"colors": {
+            "state(working)": {"colors": {
                 "bg": "$accent", "font": "$theme.darker.colors.font",
             }},
-            "status(completed)": "$theme.darker",
+            "state(completed)": "$theme.darker",
         })
         self.write(self.local, {"accent": "green", "theme": {
             "darker": {"colors": {"font": "pink"},
@@ -795,10 +948,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "selection.colors.font": [("white", None)],
         })
 
-    # @proves s-tc0037
+    # @proves s-5c0011
     # @proves s-tc0054
-    # @proves s-b4rv6x
-    # @proves s-f4pe7s
+    # @proves s-5c0018
+    # @proves s-5c0019
     # {#ut-g4m8rx}
     def test_named_values_and_unscoped_colors_follow_app_scope(self):
         self.write(self.local, {
@@ -835,12 +988,12 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 "colors": {"bg": "red", "font": "pink"},
                 "palette": {"black": {"bg": "navy", "font": "white"}},
             }},
-            "status(working)": {"colors": "$theme.lighter"},
-            "status(completed)": {"colors": "$theme.lighter.palette.black"},
+            "state(working)": {"colors": "$theme.lighter"},
+            "state(completed)": {"colors": "$theme.lighter.palette.black"},
         })
         self.write(self.child / ".tuicolors", {
             "theme": {"lighter": {"colors": {"bg": "teal"}}},
-            "status(working)": {"colors": {"font": "white"}},
+            "state(working)": {"colors": {"font": "white"}},
         })
         nested = self.app(directory=self.child)
         self.assertEqual(nested.color("working"), [("teal", None)])
@@ -850,22 +1003,22 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(nested.color("completed", channel="font"),
                          [("white", None)])
 
-    # @proves s-tc0063
-    # @proves s-tc0079
-    # @proves s-t4b6w8
-    # @proves s-b5j6q2
+    # @proves s-5c0028
+    # @proves s-5c0039
+    # @proves s-5c0025
+    # @proves s-5c0058
     # {#ut-c3v9dx}
     def test_whole_palette_and_status_sequences_expand_both_channels(self):
         self.write(self.local, {
             "theme": {"darker": {"colors": {"bg": "navy", "font": "white"}}},
-            "status(*)": {"state-file": "active.yml", "accent": "pink"},
-            "status(working)": "$theme.darker",
-            "status(completed)": {"colors": {
+            "state(*)": {"state-file": "active.yml", "accent": "pink"},
+            "state(working)": "$theme.darker",
+            "state(completed)": {"colors": {
                 "bg": ["teal", 900, "blue"], "font": ["$accent", 800, "green"],
             }},
-            "status(blocked)": ["$status(working)", 250, "$status(completed)"],
-            "status(alarm)": [
-                "$status(completed)", "250ms", "$status(working)", "stop",
+            "state(blocked)": ["$state(working)", 250, "$state(completed)"],
+            "state(alarm)": [
+                "$state(completed)", "250ms", "$state(working)", "stop",
             ],
         })
         app = self.app()
@@ -879,13 +1032,13 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(alarm[1], ("navy", float("inf")))
         self.assertEqual(app.path, self.project / "active.yml")
 
-    # @proves s-qp8s6k
+    # @proves s-5c0023
     # @proves s-jbr72v
-    # @proves s-un4f58
+    # @proves s-5c0024
     # @proves s-hqp5x6
     # @proves s-y4aj86
-    # @proves s-d3j8q5
-    # @proves s-j6m3c8
+    # @proves s-5c0046
+    # @proves s-5c0048
     # {#ut-m5g8q2}
     def test_ansi_palette_channels_follow_their_own_cascade(self):
         names = ("black", "red", "green", "yellow", "blue", "purple", "cyan",
@@ -895,13 +1048,13 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 name: {"bg": name, "font": ["white", 150, "default"]}
                 for name in names
             }}},
-            "status(working)": "$theme.day",
-            "status(completed)": {"palette": {"red": {"font": "yellow"}}},
+            "state(working)": "$theme.day",
+            "state(completed)": {"palette": {"red": {"font": "yellow"}}},
         })
         self.write(self.local, {"app(zsh)": [
             {"theme": {"day": {"palette": {"red": {"font": "pink"}}}}},
-            {"status(working)": {"palette": {"red": {"bg": "gold"}}}},
-            {"status(working-lint)": {"palette": {"red": {"font": None}}}},
+            {"state(working)": {"palette": {"red": {"bg": "gold"}}}},
+            {"state(working-lint)": {"palette": {"red": {"font": None}}}},
         ]})
         app = self.app("zsh")
         expected = {
@@ -929,7 +1082,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         clear(self.project, "*", "zsh", "working", "palette.red.font")
         self.assertEqual(self.app("zsh").visuals("working"), expected)
 
-    # @proves s-qp8s6k
+    # @proves s-5c0023
     # @proves s-jbr72v
     # {#ut-p7d3fw}
     def test_ansi_palette_accepts_base_roles_as_paired_patterns(self):
@@ -939,7 +1092,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             name: {"bg": name, "font": ["$accent", 350, "default"]}
             for name in names
         }, self.local, None, (), None)
-        fields = visual_fields(rule, "status(working)")
+        fields = visual_fields(rule, "state(working)")
         self.assertEqual(set(fields), {
             f"palette.{name}.{channel}"
             for name in names for channel in ("bg", "font")
@@ -961,13 +1114,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             ("black: false", "palette.black"),
         ):
             with self.subTest(body=body):
-                self.local.write_text(
-                    f"status(working):\n  palette: {{{body}}}\n",
-                    encoding="utf-8",
-                )
+                self.write_rules_text(f"state(working):\n  palette: {{{body}}}\n")
                 with self.assertRaisesRegex(
                     ValueError,
-                    rf"\.tuicolors:2: status\(working\)\.{field}",
+                    rf"\.tuicolors:4: state\(working\)\.{field}",
                 ):
                     self.app()
 
@@ -977,8 +1127,8 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # {#ut-x8j5zp}
     def test_ansi_pairs_and_leaves_resolve_after_theme_cascade(self):
         self.write(self.home_config, {
-            "status(working)": "$theme.day",
-            "status(completed)": {
+            "state(working)": "$theme.day",
+            "state(completed)": {
                 "colors": "$theme.day.palette.black",
                 "palette": {"blue": {"font": "$theme.day.red.font"}},
             },
@@ -995,9 +1145,9 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "black": {"font": "yellow"},
         }}}})
         app = self.app()
-        for status in ("working", "completed"):
-            self.assertEqual(app.color(status), [("navy", None)])
-            self.assertEqual(app.color(status, channel="font"),
+        for state in ("working", "completed"):
+            self.assertEqual(app.color(state), [("navy", None)])
+            self.assertEqual(app.color(state, channel="font"),
                              [("yellow", None)])
         self.assertEqual(app.visuals("working")["palette.red.font"],
                          [("yellow", None)])
@@ -1015,9 +1165,9 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"circular color reference"):
             self.app().color("working", channel="font")
 
-    # @proves s-p3k7x5
-    # @proves s-w8f4n3
-    # @proves s-gj8w2q
+    # @proves s-5c0034
+    # @proves s-5c0036
+    # @proves s-5c0037
     # @proves s-rx6v92
     # @proves s-e5qj9v
     # {#ut-j2w5qm}
@@ -1041,12 +1191,12 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                     "title": "s/^/Busy: /",
                 },
             },
-            "status(*)": {
+            "state(*)": {
                 "colors": {"font": "white"},
                 "palette": {"purple": {"font": "purple"}},
                 "title": "s/^/Inherited: /",
             },
-            "status(blocked)": ["$theme.darker", 200, "$theme.lighter", 750],
+            "state(blocked)": ["$theme.darker", 200, "$theme.lighter", 750],
         })
         app = self.app()
         self.assertEqual(app.color("blocked"), [("navy", .2), ("blue", .75)])
@@ -1065,18 +1215,18 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "title": None,
         })
 
-    # @proves s-dh5qx8
-    # @proves s-w8f4n3
+    # @proves s-5c0035
+    # @proves s-5c0036
     # {#ut-y9z3wx}
     def test_named_status_sequence_animates_the_effective_ansi_palette(self):
         self.write(self.local, {
-            "status(*)": {"palette": {"red": {"bg": "red"}}},
-            "status(working)": "$theme.day",
-            "status(completed)": {"palette": {
+            "state(*)": {"palette": {"red": {"bg": "red"}}},
+            "state(working)": "$theme.day",
+            "state(completed)": {"palette": {
                 "blue": {"bg": ["blue", 200, "light blue"], "font": "white"},
             }},
-            "status(blocked)": ["$status(working)", 400, "$status(completed)"],
-            "status(alert)": ["$status(*)", 300],
+            "state(blocked)": ["$state(working)", 400, "$state(completed)"],
+            "state(alert)": ["$state(*)", 300],
             "theme": {"day": {"palette": {"blue": {"bg": "navy"}}}},
         })
         self.assertEqual(self.app().visuals("blocked"), {
@@ -1106,7 +1256,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "theme": palette,
             "colors": {"bg": "$theme.darker.colors.bg",
                        "font": "$theme.lighter.colors.font"},
-            "status(completed)": "$theme.darker",
+            "state(completed)": "$theme.darker",
         })
         app = self.app()
         self.assertEqual(app.values["theme.description"].value,
@@ -1119,7 +1269,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.color("completed", channel="font"), [("white", None)])
 
     # @proves s-nh2f6k
-    # @proves s-nv5d9m
+    # @proves s-5c0038
     # {#ut-q8mv9r}
     def test_composed_variant_retains_independent_visual_fields_and_theme_name(self):
         self.write(self.themes / "base-palette.yml", {"theme": {"lighter": {
@@ -1140,7 +1290,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.write(self.local, [
             {"include": "base-palette"},
             {"app(editor)": [
-                {"include": "editor-style"}, {"status(working)": "$theme.lighter"},
+                {"include": "editor-style"}, {"state(working)": "$theme.lighter"},
             ]},
         ])
         app = self.app()
@@ -1161,25 +1311,25 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-tc0066
     # {#ut-m8b2qf}
     def test_unset_and_explicit_terminal_default_colors_use_no_override(self):
-        self.write(self.local, {"status(working)": {"colors": {"bg": "default"}}})
+        self.write(self.local, {"state(working)": {"colors": {"bg": "default"}}})
         app = self.app()
         self.assertIsNone(app.color("working"))
         self.assertIsNone(app.color("working", channel="font"))
 
     # @proves s-tc0014
-    # @proves s-tc0024
+    # @proves s-5c0001
     # @proves s-tc0127
     # @proves s-r4m8wq
     # {#ut-p9g5bc}
     def test_last_matching_status_is_independent_for_each_channel(self):
         self.write(self.local, {"app(*)": [
-            {"status(working)": {"colors": {"bg": "black"}}},
-            {"status(working-b*)": {"colors": {"bg": "black"}}},
-            {"status(working-build)": {"colors": {"bg": "pink"}}},
-            {"status(working-b?ild)": {"colors": {"bg": "navy"}}},
-            {"status(working-build)": {"colors": {"font": "white"}}},
-            {"status(completed)": {"colors": {"bg": "teal"}}},
-            {"status(error)": {"colors": {"bg": "red"}}},
+            {"state(working)": {"colors": {"bg": "black"}}},
+            {"state(working-b*)": {"colors": {"bg": "black"}}},
+            {"state(working-build)": {"colors": {"bg": "pink"}}},
+            {"state(working-b?ild)": {"colors": {"bg": "navy"}}},
+            {"state(working-build)": {"colors": {"font": "white"}}},
+            {"state(completed)": {"colors": {"bg": "teal"}}},
+            {"state(error)": {"colors": {"bg": "red"}}},
         ]})
         for shell in ("zsh", "bash", "fish", "tcsh"):
             with self.subTest(shell=shell):
@@ -1193,18 +1343,18 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertIsNone(self.app().color("error-build"))
 
     # @proves s-tc0056
-    # @proves s-tc0057
+    # @proves s-5c0026
     # @proves s-tc0058
     # @proves s-tc0059
     # @proves s-tc0062
-    # @proves s-tc0065
-    # @proves s-tc0067
+    # @proves s-5c0029
+    # @proves s-5c0030
     # {#ut-n4x7zk}
     def test_references_resolve_after_includes_and_report_source_errors(self):
         self.write(self.home_config, {
             "accent": "black",
-            "status(blocked)": ["$status(working)", "$status(completed)"],
-            "status(completed)": {"colors": {"bg": "$accent", "font": "white"}},
+            "state(blocked)": ["$state(working)", "$state(completed)"],
+            "state(completed)": {"colors": {"bg": "$accent", "font": "white"}},
         })
         self.write(self.themes / "profile.yml", {"accent": "navy"})
         self.write(self.local, {"include": "profile"})
@@ -1212,19 +1362,18 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(app.color("blocked"), [("navy", .5), ("navy", .5)])
         self.assertEqual(app.color("blocked", channel="font"),
                          [("white", .5), ("white", .5)])
-        self.local.write_text(
+        self.write_rules_text(
             "metadata: {kind: dark}\n"
-            "status(working): {colors: {bg: '$metadata'}}\n"
-            "status(waiting): ['$status(unknown)']\n"
-            "status(saving): ['$status(saving)']\n",
-            encoding="utf-8",
+            "state(working): {colors: {bg: '$metadata'}}\n"
+            "state(waiting): ['$state(unknown)']\n"
+            "state(saving): ['$state(saving)']\n",
         )
         app = self.app()
         self.assertEqual(app.values["metadata"].value, {"kind": "dark"})
         for state, message in (
-            ("working", r"\.tuicolors:1:.*metadata: expected a color"),
-            ("waiting", r"\.tuicolors:3:.*undefined color reference"),
-            ("saving", r"\.tuicolors:4:.*circular color reference"),
+            ("working", r"\.tuicolors:3:.*metadata: expected a color"),
+            ("waiting", r"\.tuicolors:5:.*undefined color reference"),
+            ("saving", r"\.tuicolors:6:.*circular color reference"),
         ):
             with self.subTest(state=state):
                 with self.assertRaisesRegex(ValueError, message):
@@ -1276,7 +1425,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         update_config(self.project, lambda doc: {**doc, "label": "lumière"})
         saved = self.local.read_bytes()
         self.assertNotEqual(self.local.stat().st_ino, inode)
-        self.assertEqual(yaml.safe_load(saved)["label"], "lumière")
+        self.assertEqual(yaml.safe_load(saved)["rules"]["label"], "lumière")
         self.assertIn(b"/.tuicolors\n", (self.project / ".gitignore").read_bytes())
         with self.assertRaisesRegex(ValueError, r"not-found"):
             update_config(self.project, lambda doc: {**doc, "include": "not-found"})
@@ -1286,14 +1435,14 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     # @proves s-tc0137
     # @proves s-tc0138
     # @proves s-tc0139
-    # @proves s-tc0140
+    # @proves s-5c0055
     # {#ut-b6q8tf}
     def test_inline_palette_preserves_variant_assignment_and_scopes(self):
         self.write(self.local, {
-            "status(working)": "$theme.darker", "status(completed)": "$theme.lighter",
+            "state(working)": "$theme.darker", "state(completed)": "$theme.lighter",
         })
         set_palette(self.project, "child", "editor", "#646464")
-        directory = read_yaml(self.local, allow_sequence=True)["dir(child)"]
+        directory = configuration.read_config(self.local)["dir(child)"]
         self.assertTrue(configuration.document_entry(directory, "app(editor)", ()))
         app = self.app(directory=self.child)
         self.assertEqual(app.values["theme.description"].value,
@@ -1307,7 +1456,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(resolve(app.color("working")[0][0]), "#505050")
         self.assertEqual(resolve(app.color("completed")[0][0]), "#787878")
 
-    # @proves s-q8r4k2
+    # @proves s-5c0056
     # @proves s-tc0155
     # @proves s-e2m5bk
     # @proves s-w3v8cz
@@ -1317,15 +1466,15 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         with patch("tuicolors_config.update_config", wraps=update_config) as write:
             set_colors(self.project, "*", "*", "bg", states)
         write.assert_called_once()
-        self.assertEqual(read_yaml(self.local, allow_sequence=True)["dir(*)"], [
-            {"app(*)": [{f"status({status})": [{"colors": {"bg": expression}}]}
-                        for status, expression in states.items()]},
+        self.assertEqual(configuration.read_config(self.local)["dir(*)"], [
+            {"app(*)": [{f"state({state})": [{"colors": {"bg": expression}}]}
+                        for state, expression in states.items()]},
         ])
         app = self.app(directory=self.child)
-        for status, expression in states.items():
-            self.assertEqual(app.color(status), [(expression, None)])
+        for state, expression in states.items():
+            self.assertEqual(app.color(state), [(expression, None)])
         self.local.write_text(
-            "directory-*:\n- app-codex:\n  - status(working):\n"
+            "directory-*:\n- app-codex:\n  - state(working):\n"
             "      colors:\n        bg: #050505\n",
             encoding="utf-8",
         )
@@ -1339,13 +1488,13 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     # @proves s-tc0027
     # @proves s-tc0130
-    # @proves s-n8d4h2
+    # @proves s-5c0057
     # @proves s-t7x6kn
     # {#ut-p8n3rf}
     def test_set_options_matches_the_selected_scope_for_a_state_file(self):
         set_options(self.project, "child", "editor", {"state-file": "logs/state.yml"})
-        self.assertEqual(read_yaml(self.local, allow_sequence=True), {
-            "dir(child)": [{"app(editor)": [{"status(*)": [{"state-file": "logs/state.yml"}]}]}],
+        self.assertEqual(configuration.read_config(self.local), {
+            "dir(child)": [{"app(editor)": [{"state(*)": [{"state-file": "logs/state.yml"}]}]}],
         })
         self.assertEqual(self.app(directory=self.child).path,
                          self.child / "logs" / "state.yml")
@@ -1360,10 +1509,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
                 self.assertEqual(self.local.read_bytes(), before)
 
     # @proves s-q5cc6n
-    # @proves s-e4r7k2
-    # @proves s-d3j8q5
-    # @proves s-m5f8r4
-    # @proves s-j7n4d9
+    # @proves s-5c0044
+    # @proves s-5c0046
+    # @proves s-5c0054
+    # @proves s-5c0059
     # @proves s-r6mg2t
     # @proves s-jx3z6n
     # {#ut-v6k9qb}
@@ -1380,11 +1529,11 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         viewer = self.app("viewer")
         self.assertEqual(viewer.values["theme.darker.colors.bg"].value, "navy")
         self.assertEqual(viewer.values["profile"].value, {"count": 2})
-        saved = read_yaml(self.local, allow_sequence=True)
+        saved = configuration.read_config(self.local)
         directory = saved["dir(*)"]
         wildcard_app = configuration.document_entry(directory, "app(*)", ())
-        wildcard_status = configuration.document_entry(wildcard_app, "status(*)", ())
-        self.assertEqual(configuration.document_entry(wildcard_status, "profile", None),
+        wildcard_state = configuration.document_entry(wildcard_app, "state(*)", ())
+        self.assertEqual(configuration.document_entry(wildcard_state, "profile", None),
                          {"count": 2})
         selected_app = configuration.document_entry(directory, "app(editor)", ())
         self.assertTrue(configuration.document_entry(selected_app, "theme", ()))
@@ -1392,7 +1541,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             set_variable(self.project, "*", None, "theme.darker.colors.border", "red")
         self.assertEqual(self.local.read_bytes(), before)
-        with self.assertRaisesRegex(ValueError, r"state-file requires status\(\*\)"):
+        with self.assertRaisesRegex(ValueError, r"state-file requires state\(\*\)"):
             configuration.set_scoped_variable(self.project, "*", "editor", "working",
                                               "state-file", ".state")
         self.assertEqual(self.local.read_bytes(), before)
@@ -1402,10 +1551,10 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         }}}})
         set_variable(self.project, "*", "editor", "cursor", "$theme.lighter")
         set_variable(self.project, "*", "editor", "cursor.colors.bg", "blue")
-        set_variable(self.project, "*", "editor", "status(working)", {
+        set_variable(self.project, "*", "editor", "state(working)", {
             "selection": "$theme.lighter",
         })
-        set_variable(self.project, "*", "editor", "status(working).selection.colors.font", "pink")
+        set_variable(self.project, "*", "editor", "state(working).selection.colors.font", "pink")
         self.assertEqual(self.app().visuals("working"), {
             "cursor.colors.bg": [("blue", None)],
             "cursor.colors.font": [("white", None)],
@@ -1413,11 +1562,11 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             "selection.colors.font": [("pink", None)],
         })
 
-    # @proves s-j6m3c8
+    # @proves s-5c0048
     # @proves s-x4f8w2
     # @proves s-k7d2m5
     # @proves s-h8p4r6
-    # @proves s-n3q5b7
+    # @proves s-5c0053
     # @proves s-w9t2c4
     # {#ut-f6p8v3}
     def test_clear_unsets_exact_local_fields_and_preserves_other_rules(self):
@@ -1429,16 +1578,16 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.write(self.local, [
             {"include": "profile"},
             {"directory(*)": {"app(editor)": [
-                {"status(working)": {"colors": {"bg": "black", "font": "teal"}}},
-                {"status(completed)": {"colors": {"bg": "yellow"}}},
-                {"status(working)": [
+                {"state(working)": {"colors": {"bg": "black", "font": "teal"}}},
+                {"state(completed)": {"colors": {"bg": "yellow"}}},
+                {"state(working)": [
                     {"colors": {"bg": "blue"}},
                     {"cursor": {"shape": "bar", "colors": {"bg": "orange"}}},
                 ]},
                 {"selection": "$theme.lighter"},
             ]}},
             {"app(viewer)": {"colors": {"bg": "pink"}}},
-            {"app(editor)": {"dir(child)": {"status(working)": {
+            {"app(editor)": {"dir(child)": {"state(working)": {
                 "colors": {"bg": "orange"},
             }}}},
         ])
@@ -1459,12 +1608,12 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         self.assertEqual(self.app("viewer").color("working"), [("pink", None)])
         self.assertEqual(self.app(directory=self.child).color("working"),
                          [("orange", None)])
-        updated = read_yaml(self.local, allow_sequence=True)
+        updated = configuration.read_config(self.local)
         scope = next(row["dir(*)"] for row in updated if "dir(*)" in row)
         self.assertEqual(configuration.document_entry(scope, "app(editor)", ()), [
-            {"status(working)": {"colors": {"font": "teal"}}},
-            {"status(completed)": {"colors": {"bg": "yellow"}}},
-            {"status(working)": [{"cursor": {"shape": "bar"}}]},
+            {"state(working)": {"colors": {"font": "teal"}}},
+            {"state(completed)": {"colors": {"bg": "yellow"}}},
+            {"state(working)": [{"cursor": {"shape": "bar"}}]},
         ])
         self.assertEqual(updated[0], {"include": "profile"})
         self.assertEqual(self.home_config.read_bytes(), home_before)
@@ -1515,7 +1664,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             {"app(*)": {"directory(*)": {"include": "nested_before"}}},
         ])
         self.assertEqual(set_theme(self.project, "*", None, "profile"), "profile")
-        self.assertEqual(yaml.safe_load(self.local.read_text()), [
+        self.assertEqual(configuration.read_config(self.local), [
             {"app(editor)": {"colors": {"bg": "pink"}}},
             {"dir(*)": [{"label": "shared"}, {"include": "profile"}]},
         ])
@@ -1528,7 +1677,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             },
         })
         set_theme(self.project, "*", "editor", "profile")
-        self.assertEqual(yaml.safe_load(self.local.read_text()), {
+        self.assertEqual(configuration.read_config(self.local), {
             "app(editor)": [{"dir(child)": {"colors": {"bg": "teal"}}}],
             "dir(*)": [{"app(editor)": [{"include": "profile"}]}],
         })
@@ -1554,7 +1703,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         configuration.add_theme(self.project, "*", "editor", "overlay")
         configuration.add_theme(self.project, "child", None, "overlay")
 
-        self.assertEqual(yaml.safe_load(self.local.read_text()), {
+        self.assertEqual(configuration.read_config(self.local), {
             "dir(*)": [*existing, {"app(editor)": [
                 {"include": "overlay"}, {"include": "overlay"},
             ]}],
@@ -1582,7 +1731,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         previous_inode = self.local.stat().st_ino
         configuration.add_theme(self.project, "*", None, "overlay")
         self.assertNotEqual(self.local.stat().st_ino, previous_inode)
-        self.assertEqual(yaml.safe_load(self.local.read_text()), {
+        self.assertEqual(configuration.read_config(self.local), {
             "allow-in-git": False,
             "dir(*)": [{"include": "overlay"}],
         })

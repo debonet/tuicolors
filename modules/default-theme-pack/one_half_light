@@ -40,7 +40,7 @@ theme:
       purple: {bg: '#efeef7', font: '#7062a2'}
       cyan: {bg: '#e2f1f3', font: '#297483'}
       white: {bg: '#e8eaec', font: '#5a6673'}
-status(error*):
+state(error*):
   colors:
     bg: '#f3c9c5'
     font: '#383a42'

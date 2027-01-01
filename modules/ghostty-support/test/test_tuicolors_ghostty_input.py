@@ -1,7 +1,10 @@
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
+import tty
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -25,6 +28,7 @@ class GhosttyInputTests(unittest.TestCase):
         clock = Mock(return_value=100)
         patches = (
             patch.object(macos_ghostty, "supports_platform", return_value=True),
+            patch.object(platform, "mac_ver", return_value=("26.5.1", (), "arm64")),
             patch.object(
                 macos_ghostty, "key_down_counter", return_value=counter,
             ),
@@ -55,7 +59,7 @@ class GhosttyInputTests(unittest.TestCase):
         self.assertFalse(watch())
         start.assert_not_called()
 
-    # @proves s-k2n7yf
+    # @proves s-t5n8zk
     # {#ut-h8n5q3}
     def test_ghostty_input_needs_a_matching_focused_terminal(self):
         _, tty = self.pty()
@@ -131,11 +135,78 @@ class GhosttyInputTests(unittest.TestCase):
     def test_ghostty_input_watch_is_unavailable_without_core_graphics(self):
         _, tty = self.pty()
         with patch.object(macos_ghostty, "supports_platform", return_value=True), \
+             patch.object(platform, "mac_ver", return_value=("26.5.1", (), "arm64")), \
              patch.object(
                  macos_ghostty, "key_down_counter",
                  side_effect=OSError("CoreGraphics unavailable"),
              ):
             self.assertIsNone(macos_ghostty.watch_input(tty))
+
+    # @proves s-j9x4wp
+    # @proves s-x6r2fh
+    # {#ut-f4t7xk}
+    def test_macos_26_5_2_watches_only_the_retained_pty_without_consuming_input(self):
+        peer, terminal = self.pty()
+        other_peer, other_terminal = self.pty()
+        tty.setraw(terminal)
+        tty.setraw(other_terminal)
+        os.set_blocking(terminal, False)
+        os.set_blocking(other_terminal, False)
+        count = Mock(return_value=10)
+        with (
+            patch.object(macos_ghostty, "supports_platform", return_value=True),
+            patch.object(platform, "mac_ver", return_value=("26.5.2", (), "arm64")),
+            patch.object(macos_ghostty, "key_down_counter", return_value=count),
+            patch.object(macos_ghostty.subprocess, "Popen") as start,
+        ):
+            watch = macos_ghostty.watch_input(terminal)
+            other_watch = macos_ghostty.watch_input(other_terminal)
+            self.assertIsNotNone(watch)
+            self.assertIsNotNone(other_watch)
+            os.write(terminal, b"output")
+            os.write(other_peer, b"\x1b[I")
+            self.assertFalse(watch())
+            self.assertFalse(other_watch())
+            self.assertEqual(os.read(other_terminal, 16), b"\x1b[I")
+            self.assertFalse(other_watch())
+
+            count.return_value += 1
+            os.write(peer, b"a")
+            with patch.object(macos_ghostty.os, "read") as read:
+                self.assertTrue(watch())
+                self.assertFalse(other_watch())
+                self.assertFalse(watch())
+            read.assert_not_called()
+            self.assertEqual(os.read(terminal, 1), b"a")
+        start.assert_not_called()
+
+    # @proves s-j9x4wp
+    # {#ut-c3y8vw}
+    def test_pty_watch_pairs_consumed_input_with_a_recent_key_down(self):
+        count = Mock(return_value=10)
+        clock = Mock(return_value=10.0)
+        device = SimpleNamespace(st_atime_ns=100)
+        with (
+            patch.object(macos_ghostty.os, "fstat", return_value=device),
+            patch.object(macos_ghostty.select, "select", return_value=([], [], [])),
+            patch.object(macos_ghostty.time, "monotonic", clock),
+        ):
+            watch = macos_ghostty.PtyInputWatch(9, count)
+            device.st_atime_ns += 1
+            self.assertFalse(watch())
+            count.return_value += 1
+            self.assertFalse(watch())
+            clock.return_value += 0.1
+            device.st_atime_ns += 1
+            self.assertTrue(watch())
+            device.st_atime_ns += 1
+            self.assertFalse(watch())
+
+            count.return_value += 1
+            self.assertFalse(watch())
+            clock.return_value += 0.21
+            device.st_atime_ns += 1
+            self.assertFalse(watch())
 
     # @proves s-w6pd4m
     # {#ut-p3y7b4}

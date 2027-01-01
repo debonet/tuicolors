@@ -20,7 +20,7 @@ from tuicolors_themes import theme_pack_files
 
 
 class CoolorsPaletteDataTests(unittest.TestCase):
-    # @proves s-p4jr8d
+    # @proves s-5c0043
     # @proves s-pm4w6x
     # {#ut-v9m3za}
     def test_each_variant_has_eight_paired_roles_with_legible_ansi_colors(self):
@@ -47,7 +47,7 @@ class CoolorsPaletteDataTests(unittest.TestCase):
     # @proves s-z8kn3p
     # @proves s-h7dm4w
     # @proves s-mx9t6c
-    # @proves s-tc0084
+    # @proves s-5c0041
     # {#ut-j6p4ke}
     def test_cobalt_denim_is_a_palette_variant_pair_in_the_coolors_pack(self):
         directory = ROOT / "theme-packs" / "coolors-trending"
@@ -66,8 +66,8 @@ class CoolorsPaletteDataTests(unittest.TestCase):
             self.assertFalse(path.stem.startswith("coolors_"))
         self.assertEqual(len(sources), len(names))
         document = yaml.safe_load(source.read_text(encoding="utf-8"))
-        self.assertNotIn("status(working*)", document)
-        self.assertNotIn("status(completed*)", document)
+        self.assertNotIn("state(working*)", document)
+        self.assertNotIn("state(completed*)", document)
         backgrounds = []
         for label in ("darker", "lighter"):
             colors = document["theme"][label]["colors"]

@@ -19,7 +19,7 @@ CLI = ROOT / "bin" / "tuicolors"
 
 
 def palette(color):
-    return f"- status(working): {{colors: {{bg: {color}}}}}\n"
+    return f"- state(working): {{colors: {{bg: {color}}}}}\n"
 
 
 class ThemePackTests(unittest.TestCase):
@@ -73,7 +73,7 @@ class ThemePackTests(unittest.TestCase):
         self.assertEqual(config.read_text(encoding="utf-8"), "include: ocean\n")
         with patch.dict(os.environ, self.env):
             rule, reef_theme, ocean_theme = ThemeResolver().expand({"include": "ocean"}, config)
-        self.assertEqual(rule.key, "status(working)")
+        self.assertEqual(rule.key, "state(working)")
         self.assertEqual(rule.value, {"colors": {"bg": "orange"}})
         self.assertEqual((reef_theme.value, ocean_theme.value),
                          ({"name": "reef"}, {"name": "ocean"}))

@@ -1,5 +1,5 @@
 theme:
   description: A steady hollow block that outlines the current cell.
-status(*):
+state(*):
   cursor:
     shape: box

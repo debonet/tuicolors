@@ -13,12 +13,12 @@ from tuicolors_apps import APP_NAMES as APPS, app_module
 from tuicolors_bootstrap import ROOT
 from tuicolors_colors import COLOR_CHANNELS, checked_frames, parse_pattern
 from tuicolors_config import (
-    GLOB_TOKENS, add_theme, clear_scoped_variable, normalize_rules,
-    set_allow_in_git, set_colors, set_palette, set_scoped_variable, set_theme,
-    split_field_path,
+    GLOB_TOKENS, add_theme, clear_scoped_variable, normalize_rules, read_config,
+    serialize_config, set_allow_in_git, set_colors, set_palette,
+    set_scoped_variable, set_theme, split_field_path,
 )
 from tuicolors_describe import describe, find_themes
-from tuicolors_files import file_lock, parse_yaml, read_yaml, write_text
+from tuicolors_files import VERSION, file_lock, parse_yaml, write_text
 from tuicolors_install_warnings import (
     installed_theme_effects, warn_install_effects,
 )
@@ -49,7 +49,8 @@ CONFIG_TARGET_HELP = (
 STATE_TARGET_HELP = (
     "A state.app(APP).session(ID) address uses that app's configured state file. "
     "An empty session() uses the parent PID. 'in DIRECTORY' selects the "
-    "app's working directory for state-file lookup."
+    "app's working directory for state-file lookup. State writes require a "
+    "nonempty reason and accept --pid PID to specify the owning process."
 )
 
 
@@ -73,7 +74,9 @@ def parse_args(argv):
     # @implements s-j6w2pb
     # @implements s-c7m4rg
     # @implements s-e6p9nv
+    # @implements s-y8m3wf
     # @tested-by #ut-9j4cx8
+    # @tested-by #ut-z8c3vx
     # #im-a1c346de
     cli = argparse.ArgumentParser(
         prog="tuicolors",
@@ -87,6 +90,7 @@ def parse_args(argv):
             "'man 5 tuicolors' for configuration."
         ),
     )
+    cli.add_argument("--version", action="version", version=VERSION)
     sub = cli.add_subparsers(dest="command", metavar="COMMAND")
     add_command(sub, "run", "Start the monitor in this terminal.")
     add_command(
@@ -118,7 +122,8 @@ def parse_args(argv):
 
     state = add_command(
         sub, "state", "Report or clear a session state.",
-        usage="%(prog)s [--app APP] [--session ID] (STATE | --clear)",
+        usage="%(prog)s [--app APP] [--session ID] [--pid PID] "
+              "(STATE REASON | --clear)",
     )
     state.add_argument("--app", help="application name (default: parent command)")
     state.add_argument(
@@ -128,21 +133,25 @@ def parse_args(argv):
         "--clear", action="store_true", help="remove the session's stored state"
     )
     state.add_argument("state", nargs="?", metavar="STATE", help="state to report")
+    state.add_argument("reason", nargs="?", metavar="REASON",
+                       help="why the session entered the state")
+    state.add_argument("--pid", type=int, metavar="PID",
+                       help="PID of the process that owns the session")
 
     setting = add_command(
         sub, "set", "Set a color, theme, configuration value, or session state.",
         usage=(
-            "%(prog)s SETTING [in DIRECTORY]\n"
+            "%(prog)s [--pid PID] SETTING [in DIRECTORY]\n"
             "       SETTING can be any of:\n"
             "         color COLOR                  build a palette\n"
             "         color bg|font [STATE] COLOR  set a rule or channel preset\n"
             "         STATE COLOR                  set a built-in, shell, or glob state\n"
             "         theme NAME                   use a named or 'random' theme\n"
             "         FIELD VALUE                  assign a configuration field\n"
-            "         state.app(APP).session(ID) STATE  report a session state"
+            "         state.app(APP).session(ID) STATE REASON  report a state"
         ),
         epilog=(
-            "Field selectors follow dir(GLOB).app(PATTERN).status(PATTERN).FIELD. "
+            "Field selectors follow dir(GLOB).app(PATTERN).state(PATTERN).FIELD. "
             "Use 'set colors' as an alias for 'set color' with a plain color. "
             "Values use YAML syntax. Example: tuicolors set "
             "'app(codex).colors' '$theme.lighter'. "
@@ -153,6 +162,8 @@ def parse_args(argv):
     )
     setting.add_argument("setting", help=argparse.SUPPRESS)
     setting.add_argument("parts", nargs="+", help=argparse.SUPPRESS)
+    setting.add_argument("--pid", type=int, metavar="PID",
+                         help="PID of the process that owns a session state")
 
     adding = add_command(
         sub, "add", "Append a theme to the selected scope.",
@@ -167,7 +178,7 @@ def parse_args(argv):
         sub, "clear", "Remove a local configuration field or a session state.",
         usage="%(prog)s FIELD [in DIRECTORY]",
         epilog=(
-            "Field selectors follow dir(GLOB).app(PATTERN).status(PATTERN).FIELD. "
+            "Field selectors follow dir(GLOB).app(PATTERN).state(PATTERN).FIELD. "
             "Example: tuicolors clear 'app(codex).cursor.colors'. "
             + CONFIG_TARGET_HELP + " " + STATE_TARGET_HELP
         ),
@@ -229,7 +240,7 @@ def parse_args(argv):
         "fields", nargs="*", metavar="FIELD",
         help=(
             "setting or scoped field, such as "
-            "'app(codex).status(working).colors.bg'"
+            "'app(codex).state(working).colors.bg'"
         ),
     )
 
@@ -410,7 +421,7 @@ def set_preset(directory, pattern, app, channel, color, *, target_app):
 
 
 def theme_scope(selectors, field):
-    if field != "theme" or "status" in selectors:
+    if field != "theme" or "state" in selectors:
         raise ValueError("provide a theme field scoped by directory or app")
     return selectors.get("dir", "*"), selectors.get("app")
 
@@ -419,7 +430,7 @@ def select_theme(directory, selectors, parts):
     # @implements s-n6mp2v
     # @implements s-tc0098
     # @implements s-kr83bf
-    # @implements s-mq84dy
+    # @implements s-d3n5lw
     # @tested-by #ut-g7r3mc
     # #im-a9806d4f
     directory_glob, app = theme_scope(selectors, "theme")
@@ -435,12 +446,12 @@ def configuration_scope(selectors, field):
     root_field = field.partition(".")[0]
     if app is None and root_field not in {"theme", "include", "allow-in-git"}:
         app = configuration_app(current_app())
-    return selectors.get("dir", "*"), app, selectors.get("status", "*"), field
+    return selectors.get("dir", "*"), app, selectors.get("state", "*"), field
 
 
 def timeout_scope_options(selectors, field):
-    if field.partition(".")[0] == "timeouts" and selectors.get("status") == "*":
-        return {"status_explicit": True}
+    if field.partition(".")[0] == "timeouts" and selectors.get("state") == "*":
+        return {"state_explicit": True}
     return {}
 
 
@@ -448,13 +459,13 @@ def assign_setting(directory, setting, parts):
     # @implements s-tc0142
     # @implements s-p7mj3v
     # @implements s-f8z3bh
-    # @implements s-zt65cr
-    # @implements s-e3x7qn
+    # @implements s-y2x1ft
+    # @implements s-v9r5az
     # @implements s-h5d9wv
     # @implements s-y6k3jb
     # @implements s-t8z4mc
     # @implements s-a9m5gt
-    # @implements s-d8z7qh
+    # @implements s-k1w7vh
     # @tested-by #ut-w4fz8v
     # @tested-by #ut-n8m6k2
     # @tested-by #ut-d2r4j8
@@ -495,7 +506,7 @@ def assign_setting(directory, setting, parts):
 
 def clear_setting(directory, setting):
     # @implements s-f84n2p
-    # @implements s-u7p3xa
+    # @implements s-s9d1ht
     # @tested-by #ut-r3nv6q
     # @tested-by #ut-r5g3x6
     # #im-4d790a53
@@ -508,36 +519,56 @@ def clear_setting(directory, setting):
     )
 
 
-def edit_session_state(directory, address, parts):
-    # @implements s-d9s4ra
+def report_session_state(directory, app, session, state, reason, *, pid):
+    # @implements s-c9x5vu
+    # @implements s-j7q2cm
+    # @tested-by #ut-u6s9qk
+    # @tested-by #ut-c6q2vh
+    # #im-be951c3d
+    if not reason or not reason.strip():
+        raise ValueError("provide a nonempty reason for the state change")
+    if app is None:
+        app = process_app(os.getppid())
+    set_state(directory, app, session, state, reason, pid=pid)
+
+
+def edit_session_state(directory, address, parts, *, pid=None):
+    # @implements s-f4q3bp
     # @implements s-g7xc21
     # @implements s-z9md5v
     # @implements s-d3cev8
-    # @implements s-r9vp6q
+    # @implements s-f9m2xa
     # @implements s-cj62qs
+    # @implements s-w2q3nf
+    # @implements s-a3r8vw
     # @tested-by #ut-k3m4zp
+    # @tested-by #ut-h7r2jx
     # #im-a347ac52
     match = STATE_ADDRESS.fullmatch(address)
     if match is None or not match[1].strip():
         raise ValueError("provide a state address as state.app(APP).session(ID)")
     app, session = match.groups()
-    if parts is not None and len(parts) != 1:
-        raise ValueError("provide one state string")
-    state = None if parts is None else parts[0]
-    set_state(directory, app, session or str(os.getppid()), state)
+    session = session or str(os.getppid())
+    if parts is None:
+        set_state(directory, app, session, None)
+        return
+    if len(parts) > 2:
+        raise ValueError("provide one state string and one reason")
+    state = parts[0]
+    reason = parts[1] if len(parts) == 2 else None
+    report_session_state(directory, app, session, state, reason, pid=pid)
 
 
 def home_defaults():
-    text = Path(__file__).with_name("tuicolors_default").read_text(encoding="utf-8")
-    base, _ = parse_yaml(text)
+    settings = read_config(Path(__file__).with_name("tuicolors_default"),
+                           persist=False)
     try:
-        previous = read_yaml(Path.home() / ".tuicolors", allow_sequence=True)
+        previous = read_config(Path.home() / ".tuicolors", persist=False)
     except (OSError, ValueError):
         previous = {}
-    settings = base
     for app in APPS:
         settings = restore_app_defaults(settings, previous, app_module(app))
-    return text if settings == base else yaml.safe_dump(settings, sort_keys=False, allow_unicode=True)
+    return settings
 
 
 def existing_directory(directory):
@@ -552,15 +583,15 @@ def existing_directory(directory):
 
 def reset_config(directory):
     # @implements s-tc0148
-    # @implements s-tc0149
+    # @implements s-n4vb9q
     # @implements s-tc0150
     # @implements s-tc0151
     # @tested-by #ut-v3rw8g
     # #im-f4a91ac7
     path = directory / ".tuicolors"
     with file_lock(path):
-        content = home_defaults() if directory == Path.home().resolve() else ""
-        write_text(path, content)
+        rules = home_defaults() if directory == Path.home().resolve() else []
+        write_text(path, serialize_config(rules))
 
 
 def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
@@ -588,7 +619,7 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
                        {args.state: " ".join(args.color)})
         elif args.command == "add":
             # @implements s-ad9v4k
-            # @implements s-j7m2fq
+            # @implements s-j6t2my
             # @implements s-y4q8vz
             # @implements s-t9e6bh
             # @tested-by #ut-w9p6ak
@@ -597,10 +628,13 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             add_theme(directory, directory_glob, app, args.name)
         elif args.command in ("set", "clear"):
             if args.setting.startswith("state."):
-                edit_session_state(directory, args.setting, args.parts)
+                edit_session_state(directory, args.setting, args.parts,
+                                   pid=getattr(args, "pid", None))
             elif args.command == "clear":
                 clear_setting(directory, args.setting)
             else:
+                if args.pid is not None:
+                    raise ValueError("--pid requires a session state address")
                 assign_setting(directory, args.setting, args.parts)
         elif args.command == "pick":
             # @implements s-k3qy6f
@@ -669,6 +703,7 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             # #im-c9d1a245
             set_allow_in_git(directory, args.value == "true")
         elif args.command == "state":
+            # @implements s-kg7jra
             # @implements s-tc0157
             # @implements s-tc0158
             # @implements s-r7m4jp
@@ -676,10 +711,14 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
             # #im-3dfac631
             if args.clear != (args.state is None):
                 raise ValueError("provide a state or use --clear")
-            pid = os.getppid()
-            app = args.app if args.app is not None else process_app(pid)
-            session = args.session if args.session is not None else str(pid)
-            set_state(directory, app, session, args.state)
+            parent = os.getppid()
+            session = args.session if args.session is not None else str(parent)
+            if args.clear:
+                app = args.app if args.app is not None else process_app(parent)
+                set_state(directory, app, session, None)
+            else:
+                report_session_state(directory, args.app, session, args.state,
+                                     args.reason, pid=args.pid)
         elif args.command == "_monitor":
             _, terminal = registered_terminal_adapter(args.adapter)
             return run_monitor(args.fd, args.lock, args.directory, args.context, terminal)

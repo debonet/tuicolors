@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from tuicolors_bootstrap import ROOT
-from tuicolors_colors import structured_color_rule
+from tuicolors_colors import canonical_references, state_rule_key, structured_color_rule
 from tuicolors_files import (
     file_lock, file_stamp, migrate_yaml_filename, parse_yaml, read_yaml, write_bytes, write_text,
 )
@@ -147,9 +147,15 @@ def rule_entries(value, source, node, chain):
 
 
 def rules(value, source, node, chain):
+    # @implements s-5c0073
+    # @tested-by #ut-z4r8hw
+    # #im-a92d6a59
     for key, entry, row, child in rule_entries(value, source, node, chain):
         if not isinstance(key, str):
             raise rule_error(source, row, chain, "expected a string rule key")
+        key = state_rule_key(key)
+        if key.startswith("state(") or key in {"colors.bg", "colors.font"}:
+            entry = canonical_references(entry)
         canonical, entry = structured_color_rule(key, entry)
         rule = Rule(canonical, entry, source, row, chain, child if canonical == key else None)
         if key == "theme" and not isinstance(entry, dict):
@@ -200,7 +206,7 @@ def wallpaper_references(document):
                     for variant in value.values():
                         if isinstance(variant, dict):
                             yield variant.get("wallpaper")
-                elif isinstance(key, str) and key.startswith("status("):
+                elif isinstance(key, str) and key.startswith("state("):
                     entries = value if isinstance(value, list) else [value]
                     for entry in entries:
                         if isinstance(entry, dict):
@@ -286,8 +292,9 @@ def uninstall_theme(name):
 
 
 class ThemeResolver:
-    def __init__(self):
+    def __init__(self, *, read_config=None):
         self.directory = theme_directory()
+        self.read_config = read_config
         self.documents = {}
         self.stamps = {}
 
@@ -327,12 +334,16 @@ class ThemeResolver:
             raise rule_error(rule.source, rule.node, chain, "circular theme include")
         if path not in self.documents:
             try:
-                content = path.read_text(encoding="utf-8")
+                if path.name == ".tuicolors" and self.read_config is not None and path.is_file():
+                    document = self.read_config(path, with_node=True)
+                else:
+                    content = path.read_text(encoding="utf-8")
+                    document = parse_theme(content, path, chain)
             except FileNotFoundError as exc:
                 raise rule_error(rule.source, rule.node, chain, missing) from exc
             except (OSError, UnicodeError) as exc:
                 raise rule_error(path, None, chain, str(exc)) from exc
-            self.documents[path] = parse_theme(content, path, chain)
+            self.documents[path] = document
         value, node = self.documents[path]
         return path, value, node, chain
 
@@ -401,7 +412,7 @@ def install_theme_pack(source, *, replace, normalize, skip_existing,
 
 def install_theme_files(files, *, replace, normalize, skip_existing,
                         refresh=None):
-    # @implements s-wa6p2x
+    # @implements s-5c0042
     # @implements s-b7m5rx
     # @tested-by #ut-az7s3k
     # #im-a7e3ac92

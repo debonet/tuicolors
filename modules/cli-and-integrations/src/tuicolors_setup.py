@@ -8,7 +8,10 @@ import yaml
 
 from tuicolors_apps import app_module
 from tuicolors_bootstrap import ROOT
-from tuicolors_config import compact_scope_rows, normalize_rules, ordered_rows, update_config
+from tuicolors_config import (
+    compact_scope_rows, normalize_rules, ordered_rows, serialize_config,
+    update_config,
+)
 from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_theme_history import migrate_theme_state
 from tuicolors_themes import install_theme, install_theme_files, migrate_theme_registry
@@ -26,7 +29,8 @@ def initialize_home_config(home):
     with file_lock(config):
         if not config.exists() and not config.is_symlink():
             template = Path(__file__).with_name("tuicolors_default")
-            write_text(config, template.read_text(encoding="utf-8"))
+            rules, _ = parse_yaml(template.read_text(encoding="utf-8"))
+            write_text(config, serialize_config(rules))
 
 
 def initialize_profile(home):
@@ -87,13 +91,13 @@ def bundled_app_theme(module):
 
 def register_app_theme(name, source):
     # @implements s-q6w4mt
-    # @implements s-n6p2fx
-    # @implements s-k3t9dr
-    # @implements s-x8m4jq
-    # @implements s-g5h3nv
-    # @implements s-y7v2pm
-    # @implements s-m4c8rw
-    # @implements s-f4w7jt
+    # @implements s-n8p3sw
+    # @implements s-k5d2tx
+    # @implements s-x7z1wr
+    # @implements s-g6f9jp
+    # @implements s-y8z5qm
+    # @implements s-m9a7hj
+    # @implements s-f7m2kq
     # @tested-by #ut-c7h5mv
     # #im-d1f4bc25
     install_theme_files({name: source}, replace=False, normalize=normalize_rules,

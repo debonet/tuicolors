@@ -140,7 +140,7 @@ class ColorTrack:
         return min(self.next_frame, self.next_paint), written
 
 
-class StatusVisuals:
+class StateVisuals:
     # @implements s-tm2m8j
     # @implements s-j7p2kw
     # @implements s-w7a9kx
@@ -310,43 +310,44 @@ def monitor(fd, lock, original_directory, context, terminal, *,
         input_watch.close()
 
 
-def activity_status(idle_anchor, idle_timeouts, last_activity, now):
+def activity_state(idle_anchor, idle_timeouts, last_activity, now):
     deadlines = tuple(last_activity + seconds for seconds in idle_timeouts)
     levels_elapsed = bisect_right(deadlines, now)
     if levels_elapsed:
         index = levels_elapsed - 1
         suffix = f"idle-{index}" if index else "idle"
-        status = f"{idle_anchor}-{suffix}"
+        state = f"{idle_anchor}-{suffix}"
     else:
-        status = idle_anchor
+        state = idle_anchor
     deadline = (deadlines[levels_elapsed]
                 if levels_elapsed < len(deadlines) else math.inf)
-    return status, deadline
+    return state, deadline
 
 
 def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                    input_watch, *, stop_requested=lambda: False):
     # @implements s-tc0002
     # @implements s-tc0009
+    # @implements s-y4r6nh
     # @implements s-v5hc8q
-    # @implements s-j8c7w2
+    # @implements s-p5j9kh
     # @implements s-h4g9vf
-    # @implements s-q9f6z2
+    # @implements s-t8q2nc
     # @implements s-g7k2vn
-    # @implements s-y6m4jc
-    # @implements s-q4r7vk
-    # @implements s-p8b6dw
+    # @implements s-z4x7wk
+    # @implements s-v8r9jw
+    # @implements s-n5p9ks
     # @implements s-r9d6bc
-    # @implements s-n4w9kt
-    # @implements s-t3d8hy
-    # @implements s-v7m4kq
+    # @implements s-b7t2pm
+    # @implements s-w9q4ga
+    # @implements s-m8j7kz
     # @implements s-e3w9tx
-    # @implements s-v4m8qy
-    # @implements s-k5p2hd
-    # @implements s-b9c6rw
+    # @implements s-a1g9jr
+    # @implements s-d2b7cz
+    # @implements s-n7x8qj
     # @implements s-z5n7gf
     # @implements s-m8f5qj
-    # @implements s-p8m4zw
+    # @implements s-c8q3yr
     # @implements s-k7tc9x
     # @implements s-t3q8rk
     # @implements s-v4z8dt
@@ -356,10 +357,10 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tc0101
     # @implements s-tc0102
     # @implements s-tc0123
-    # @implements s-tc0170
-    # @implements s-tm2m8e
-    # @implements s-tm2m8f
-    # @implements s-b6p9kc
+    # @implements s-e5v7kw
+    # @implements s-t7w3vx
+    # @implements s-t4a5jz
+    # @implements s-h8y2zc
     # @implements s-y2h8kd
     # @implements s-rq73cv
     # @implements s-mb82nf
@@ -369,18 +370,18 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tk24dz
     # @implements s-hm56qw
     # @implements s-wm39gt
-    # @implements s-v6p2da
+    # @implements s-p7k9qa
     # @implements s-w8r3cf
     # @implements s-n2j8tx
-    # @implements s-j6h4gd
+    # @implements s-m6x2sk
     # @implements s-y3z7mc
     # @implements s-q5r8ny
     # @implements s-tm2m8j
-    # @implements s-tm2m8l
+    # @implements s-v3y9wk
     # @implements s-tm2m8n
     # @implements s-tm2m8q
-    # @implements s-n2gv5h
-    # @implements s-c6p8qx
+    # @implements s-n6z4cp
+    # @implements s-c7k2ws
     # #im-a562b0fe
     # @tested-by #ut-k7w4fn
     # @tested-by #ut-m7j9rb
@@ -401,6 +402,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @tested-by #ut-h4d8xj
     # @tested-by #ut-v9c4kp
     # @tested-by #ut-g3s7kx
+    # @tested-by #ut-z6x4pf
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
     optional_painters = {
         channel: paint
@@ -423,7 +425,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
         }
     optional_painters.update(palette_painters)
     painters.update(optional_painters)
-    visuals = StatusVisuals(terminal, fd)
+    visuals = StateVisuals(terminal, fd)
     start_repaint = getattr(terminal, "start_repaint", None)
     repaint = Repaint(
         (lambda: start_repaint(fd, lock)) if start_repaint is not None else None,
@@ -439,6 +441,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     last_activity = 0.0
     interacted = False
     previous_command = observed_app = None
+    previous_state_stamp = None
     next_title = 0.0
     title = None
     title_rule = None
@@ -458,8 +461,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                 config_stamp = source_stamp + sorted(config.themes.stamps.values())
                 previous_inputs = None
             command = (directory, shell, foreground, stamp([context])) if shell and foreground else None
-            current_inputs = (command, shell, shell_app, foreground,
-                              stamp(sorted(config.state_paths())))
+            state_stamp = stamp(sorted(config.state_paths()))
+            current_inputs = (command, shell, shell_app, foreground, state_stamp)
             refresh = current_inputs != previous_inputs
             if refresh:
                 if command != previous_command:
@@ -467,7 +470,9 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                 app, state = selected_state(
                     config, shell=shell, shell_app=shell_app,
                     foreground=foreground, observed_app=observed_app,
+                    prune=state_stamp != previous_state_stamp,
                 )
+                previous_state_stamp = state_stamp
                 if command and app != observed_app:
                     # An app can report completed while its enclosing shell command is still running.
                     observed_app = app if app not in SHELL_APPS and state != "completed" else None
@@ -494,7 +499,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                 idle_timeouts = definitions.idle_timeouts_for(
                     idle_anchor, fallback=not interacted,
                 )
-            effective, idle_deadline = activity_status(
+            effective, idle_deadline = activity_state(
                 idle_anchor, idle_timeouts, last_activity, now,
             )
             if refresh or selection is None or effective != selection[5]:
@@ -533,8 +538,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
             if same_context or now >= working_deadline:
                 previous_frames = plan[3] if plan is not None else {}
                 frames = selection[3]
-                same_status = same_context and selection[5] == plan[5]
-                reset_animations = same_status and any(
+                same_state = same_context and selection[5] == plan[5]
+                reset_animations = same_state and any(
                     sequence != previous_frames[channel]
                     and (ColorTrack.is_animated(sequence) or
                          ColorTrack.is_animated(previous_frames[channel]))

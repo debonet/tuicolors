@@ -7,10 +7,9 @@ import shlex
 import shutil
 
 from tuicolors_colors import add_color_modifiers
-from tuicolors_config import Config
-from tuicolors_files import read_yaml, update_file, write_text
+from tuicolors_files import update_file, write_text
 from tuicolors_monitor import runtime_dir
-from tuicolors_state import read_states, set_state
+from tuicolors_state import session_record, set_state
 
 
 def script_path(app):
@@ -123,9 +122,8 @@ def command_name(line):
     return ";"
 
 
-def pending_command(directory, app, session):
-    path = Config(directory).for_app(app).path
-    state = read_states(read_yaml(path)).get(app, {}).get(session, "")
+def pending_command(record):
+    state = record.get("state", "")
     if state == "working":
         return ";"
     return state.removeprefix("working-") if state.startswith("working-") else ""
@@ -133,6 +131,9 @@ def pending_command(directory, app, session):
 
 # @implements s-d9v4ny
 # @implements s-w7r2vn
+# @implements s-z4x8nb
+# @implements s-q6m8ya
+# @implements s-g8q6dx
 # #im-ccb511d4
 # @tested-by #ut-f7mz3r
 # @tested-by #ut-h3kp6n
@@ -155,20 +156,27 @@ def shell_event(app, pid, phase, detail=""):
             set_state(previous, app, session, None)
             path.unlink(missing_ok=True)
         return code
+    if phase == "after" and (command or previous is None):
+        record = session_record(previous or directory, app, session)
+        if previous is None:
+            command = pending_command(record)
     if previous is not None and directory != previous and previous.is_dir():
         set_state(previous, app, session, None)
     if phase == "before":
         command = command_name(detail)
         state = "working" if command == ";" else f"working-{command}"
-        set_state(directory, app, session, state)
+        excerpt = detail[:120]
+        reason = excerpt if excerpt.strip() else "Shell command"
+        set_state(directory, app, session, state, reason, pid=pid)
     else:
-        if phase == "after" and previous is None:
-            command = pending_command(directory, app, session)
         if phase == "after" and command:
             state = "completed" if code == 0 else "error"
             if command != ";":
                 state += f"-{command}"
-            set_state(directory, app, session, state)
+            reason = record.get("reason") or "Shell command"
+            if code:
+                reason = f"Exit code {code}: {reason}"
+            set_state(directory, app, session, state, reason, pid=pid)
         command = ""
     path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     write_text(path, "\0".join((str(directory), session, command, app, "")))

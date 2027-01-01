@@ -2,12 +2,14 @@
 
 import fcntl
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
 
+VERSION = "5.0.0"
 DEFAULT_STATE_FILE = ".tuicolors-state"
 STATE_IGNORE_RULES = (os.fsencode(DEFAULT_STATE_FILE), os.fsencode(f"{DEFAULT_STATE_FILE}.lock"))
 CONFIG_POLICY_MARKER = b"# tuicolors allow-in-git"
@@ -113,6 +115,80 @@ def update_file(path, read, edit, serialize):
 def update_yaml(path, edit, *, allow_sequence=False):
     update_file(path, lambda target: read_yaml(target, allow_sequence=allow_sequence), edit,
                 lambda doc: yaml.safe_dump(doc, sort_keys=False, allow_unicode=True))
+
+
+def version_major(version):
+    match = re.fullmatch(r"(\d+)\.\d+\.\d+(?:[-+][\w.+-]+)?", str(version))
+    return int(match[1]) if match is not None else None
+
+
+def migrate_version(path, document, migrations, *, versioned):
+    # @implements s-5c0068
+    # @tested-by #ut-k9x5jc
+    # #im-52f67ace
+    current = version_major(VERSION)
+    while True:
+        has_header = versioned(document)
+        version = document.get("version") if has_header else None
+        major = version_major(version) if has_header else 0
+        if major == current:
+            return document
+        if major not in migrations or major >= current:
+            name = version if has_header else "unversioned"
+            raise ValueError(f"{path}: unsupported version {name!r}")
+        updated = migrations[major](document)
+        next_major = version_major(updated.get("version"))
+        if next_major is None or not major < next_major <= current:
+            raise ValueError(f"{path}: migration did not advance version {version!r}")
+        document = updated
+
+
+def has_version(document):
+    return isinstance(document, dict) and "version" in document
+
+
+def versioned_yaml(path, default):
+    document, node = read_yaml(path, with_node=True, allow_sequence=True)
+    return (default, None) if node is None and not path.exists() else (document, node)
+
+
+def serialize_versioned(document):
+    return yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
+
+
+def read_versioned(path, migrations, *, default, with_node=False,
+                   persist=True, versioned=has_version):
+    # @implements s-5c0069
+    # @tested-by #ut-r6p2ws
+    # #im-8e4f3cb2
+    previous, node = versioned_yaml(path, default)
+    document = migrate_version(path, previous, migrations, versioned=versioned)
+    if document is previous:
+        return (document, node) if with_node else document
+    if persist:
+        with file_lock(path):
+            previous, node = versioned_yaml(path, default)
+            document = migrate_version(path, previous, migrations, versioned=versioned)
+            if document is not previous:
+                write_text(path, serialize_versioned(document))
+    if with_node and document is not previous:
+        _, node = parse_yaml(serialize_versioned(document))
+    return (document, node) if with_node else document
+
+
+def update_versioned(path, migrations, edit, *, default, versioned=has_version):
+    # @implements s-5c0061
+    # @implements s-5c0070
+    # @tested-by #ut-g2d7rh
+    # #im-9c7d4a52
+    with file_lock(path):
+        previous, _ = versioned_yaml(path, default)
+        document = migrate_version(path, previous, migrations, versioned=versioned)
+        updated = edit(document)
+        if updated != previous:
+            updated = {"version": VERSION, **{k: v for k, v in updated.items() if k != "version"}}
+            write_text(path, serialize_versioned(updated))
+        return updated
 
 
 def repository_root(path):

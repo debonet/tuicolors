@@ -39,6 +39,7 @@ Statement ids: complete
 * {#s-w4j2xp <m-r9w7kx} The npm distribution ships the Codex installer and its default theme together in the importable Codex integration package.
 * {#s-p4q8mv <m-e5c7az} Distributions ship each built-in integration in its own importable application package.
 * {#s-t3n7yx <m-j8r4ky} Distributions bundle the stock, visual, and Coolors theme files under their extensionless theme names.
+* {#s-5c0074 <m-r5j8vk,arch} Bundled theme data uses `state(...)` selectors and `$state(...)` references wherever it defines or references state rules.
 
 ## Visual Styles Theme Pack
 

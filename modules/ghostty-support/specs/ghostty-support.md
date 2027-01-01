@@ -30,17 +30,20 @@ Statement ids: complete
 * {#s-r6wb7a <m-h6m4vs,arch} With Ghostty's `title-report` setting enabled, `get_title(fd)` requests the pane's application title using CSI 21 t, which reports the original even while a native title override is displayed.
 * {#s-n5jx2q <m-h6m4vs,arch} On Ghostty 1.4 for macOS, `set_title(fd, value, previous)` updates the native AppleScript `name override` only on the pane matching the terminal device for `fd` and only when its current override equals `previous`, with `None` representing no override.
 * {#s-b5cp9f <m-h6m4vs,arch} The title setter returns whether it applied the request, and a `None` value clears only the matching override.
+* {#s-j7h5fw <m-e3km7q,arch} On macOS 26.5.2, the title setter returns false without sending an Apple Event.
 
 ## Input activity
 
 * {#s-c5x2vn <arch,m-f7r2hp} Input detection preserves delivery of every keystroke to its normal recipient.
 * {#s-w6pd4m <arch,m-f7r2hp} Input detection uses a signal that exposes no keystroke content to the monitor.
 * {#s-4n8v6c <arch,m-f7r2hp} Input detection requires a new key-down event, so terminal output and terminal responses alone do not count as user input.
-* {#s-k2n7yf <arch,m-f7r2hp} Input detection attributes a key-down event to the monitored terminal only when Ghostty is frontmost and its focused pane matches the monitored terminal device.
+* {#s-t5n8zk <arch,m-f7r2hp,m-q2v8td} When Apple Events are available, the focus check attributes a key-down event to the monitored terminal only when Ghostty is frontmost and its focused pane matches the monitored terminal device.
 * {#s-b9j4pc <arch,m-f7r2hp} If a focus check reaches its deadline, input detection cancels it and disregards its result.
 * {#s-v6c2nh <arch,m-f7r2hp} Closing input detection cancels any outstanding focus check.
 * {#s-h8rz3k <arch,m-f7r2hp} Closing input detection returns without waiting to reap a slow focus-check process.
 * {#s-f5nd9t <arch,m-f7r2hp} Input detection is unavailable when the CoreGraphics key-down counter cannot be used.
+* {#s-j9x4wp <m-q2v8td,m-e3km7q,arch} On macOS 26.5.2, the monitor pairs a macOS key-down with a read timestamp change or a newly readable input queue on its own PTY, in the same sample or within 200 milliseconds after the key-down.
+* {#s-x6r2fh <m-q2v8td,m-e3km7q,arch} On macOS 26.5.2, the input watcher sends no Apple Events and never reads the terminal input stream.
 
 ## Repaint
 

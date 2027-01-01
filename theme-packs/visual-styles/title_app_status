@@ -1,12 +1,12 @@
 theme:
   description: Puts the app name and its activity in front of the existing title.
-status(*):
+state(*):
   title: 's/^(.*)$/($app) \1/'
-status(working*):
+state(working*):
   title: 's/^(.*)$/($app) Working: \1/'
-status(completed*):
+state(completed*):
   title: 's/^(.*)$/($app) Completed: \1/'
-status(blocked):
+state(blocked):
   title: 's/^(.*)$/($app) Blocked: \1/'
-status(error*):
+state(error*):
   title: 's/^(.*)$/($app) Error: \1/'

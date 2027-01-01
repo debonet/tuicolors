@@ -13,6 +13,7 @@ command mkdir -p -m 700 -- "$_tuicolors_runtime" || return 0
 typeset -g _tuicolors_context="$_tuicolors_runtime/${TTY:t}.context"
 typeset -g _tuicolors_directory=$PWD
 typeset -g _tuicolors_foreground=''
+typeset -g _tuicolors_reason=''
 
 _tuicolors_publish_context() {
   local temporary="$_tuicolors_context.$$"
@@ -22,15 +23,21 @@ _tuicolors_publish_context() {
 }
 
 _tuicolors_write_state() {
-  local phase=$1
+  local phase=$1 reason=${_tuicolors_reason:-Working directory changed}
+  if [[ $phase == error ]]; then
+    reason="Exit code $2: $reason"
+  fi
   if [[ -n $_tuicolors_foreground && $_tuicolors_foreground != ';' ]]; then
     phase+="-$_tuicolors_foreground"
   fi
-  "$_tuicolors_bin" state --app zsh --session "$$" "$phase"
+  "$_tuicolors_bin" state --app zsh --session "$$" --pid "$$" -- "$phase" "$reason"
 }
 
 _tuicolors_preexec() {
   local word line=${3:-$1}
+  _tuicolors_reason=${1:-$line}
+  _tuicolors_reason=${_tuicolors_reason[1,120]}
+  [[ -n ${_tuicolors_reason//[[:space:]]/} ]] || _tuicolors_reason='Shell command'
   _tuicolors_foreground=';'
   for word in ${(z)line}; do
     case $word in
@@ -50,10 +57,11 @@ _tuicolors_precmd() {
     if (( code == 0 )); then
       _tuicolors_write_state completed
     else
-      _tuicolors_write_state error
+      _tuicolors_write_state error "$code"
     fi
   fi
   _tuicolors_foreground=''
+  _tuicolors_reason=''
   _tuicolors_publish_context
 }
 

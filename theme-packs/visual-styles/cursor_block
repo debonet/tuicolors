@@ -1,5 +1,5 @@
 theme:
   description: A steady filled block that makes the active cell easy to find.
-status(*):
+state(*):
   cursor:
     shape: block

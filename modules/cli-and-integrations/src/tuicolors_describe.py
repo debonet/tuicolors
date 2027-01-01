@@ -10,10 +10,9 @@ import yaml
 
 from tuicolors_colors import COLOR_CHANNELS, TITLE, ColorWindow, resolve
 from tuicolors_config import (
-    Config, normalize_rules, scope_selector, split_field_path, status_sequence,
+    Config, normalize_rules, scope_selector, split_field_path, state_sequence,
 )
-from tuicolors_files import read_yaml
-from tuicolors_state import read_states, selected_state
+from tuicolors_state import read_state_file, selected_state
 from tuicolors_themes import Rule, ThemeResolver, installed_themes, rules, theme_name
 
 
@@ -92,7 +91,7 @@ def theme_search_text(resolver, entries, ancestors=()):
                 source, value, node, chain = resolver.load(rule)
             else:
                 selector = scope_selector(rule.key)
-                if selector is None or selector[0] == "status":
+                if selector is None or selector[0] == "state":
                     continue
                 source, value = rule.source, rule.value
                 node, chain = rule.value_node, rule.chain
@@ -111,7 +110,7 @@ def find_themes(pattern):
     # @implements s-m5e8bt
     # @implements s-k6y3dg
     # @implements s-w9u4pc
-    # @implements s-c7q5zr
+    # @implements s-f1z8mq
     # @tested-by #ut-s3j8mr
     # #im-25accb11
     pattern = pattern.casefold()
@@ -188,7 +187,7 @@ def combined_body(entries):
     palette_index = None
     for _, _, rule in entries:
         key, value = rule.key, rule.value
-        if key.startswith("status("):
+        if key.startswith("state("):
             value = normalize_rules(value)
         if key == "theme":
             if palette_index is not None:
@@ -211,7 +210,7 @@ def combined_body(entries):
 
         if body and key in body[-1] and key not in {"theme", "colorset"}:
             previous = body[-1][key]
-            if key.startswith("status("):
+            if key.startswith("state("):
                 if isinstance(previous, dict) and isinstance(value, dict):
                     merged = merge_properties(previous, value)
                     if merged is not None:
@@ -232,6 +231,7 @@ def combined_body(entries):
 def describe_stack(config):
     # @implements s-tc0110
     # @implements s-u2v7c9
+    # @implements s-x8f3jq
     # @tested-by #ut-k9q8mc
     # #im-942af107
     settings = []
@@ -259,23 +259,23 @@ def app_names(config, active_app):
     for patterns, _, _ in config.rules:
         names.update(name for name in patterns if not is_pattern(name))
     for path in config.state_paths():
-        names.update(read_states(read_yaml(path)))
+        names.update(read_state_file(path))
     return sorted(names)
 
 
-def current_status(config, app, sessions):
+def current_state(config, app, sessions):
     session = os.environ.get("CODEX_SESSION_ID") if app == "codex" else str(os.getppid())
     if session in sessions:
-        return sessions[session]
-    selected, state = selected_state(config, foreground=app)
+        return sessions[session]["state"]
+    selected, state = selected_state(config, foreground=app, prune=False)
     return state if selected == app else "completed"
 
 
-def status_names(config, app, settings, sessions):
-    names = dict.fromkeys(sessions.values())
+def state_names(config, app, settings, sessions):
+    names = dict.fromkeys(record["state"] for record in sessions.values())
     for _, rule in config.matching_rules(app):
         selector = scope_selector(rule.key)
-        if selector is not None and selector[0] == "status":
+        if selector is not None and selector[0] == "state":
             names.setdefault(selector[1])
     for entries in settings.colors.values():
         for pattern, _, _ in entries:
@@ -311,7 +311,7 @@ def render_frames(config, frames, *, nested=False):
     return items[0] if len(items) == 1 else items or None
 
 
-def colors_for(config, app, status, channels, *, pattern):
+def colors_for(config, app, state, channels, *, pattern):
     # @implements s-tc0114
     # @implements s-n7g3qk
     # @implements s-u4w9fc
@@ -320,20 +320,20 @@ def colors_for(config, app, status, channels, *, pattern):
     colors = {}
     for channel in channels:
         if pattern:
-            definition = app.find_color(channel, status, exact_pattern=True)
+            definition = app.find_color(channel, state, exact_pattern=True)
             frames = app.expand_color(*definition, ()) if definition else None
         else:
-            frames = app.color(status, channel=channel) or app.color("completed", channel=channel)
+            frames = app.color(state, channel=channel) or app.color("completed", channel=channel)
         colors[channel] = render_frames(config, frames)
     return colors
 
 
-def fields_for(config, app, status, *, pattern, field):
+def fields_for(config, app, state, *, pattern, field):
     # @implements s-g8v5dm
-    # @implements s-r3v5g8
+    # @implements s-e8n1sx
     # @implements s-q5a4x8
     # @implements s-k7b9x2
-    # @implements s-f5n8yk
+    # @implements s-r6t1mv
     # @tested-by #ut-gh3n5k
     # @tested-by #ut-k2s8wd
     # @tested-by #ut-z6m9p2
@@ -351,9 +351,9 @@ def fields_for(config, app, status, *, pattern, field):
             settings[key] = rule.value
     for _, rule in config.matching_rules(app.app):
         selector = scope_selector(rule.key)
-        if selector is None or selector[0] != "status":
+        if selector is None or selector[0] != "state":
             continue
-        match = selector[1] == status if pattern else fnmatchcase(status, selector[1])
+        match = selector[1] == state if pattern else fnmatchcase(state, selector[1])
         if not match:
             continue
         if isinstance(rule.value, str):
@@ -361,19 +361,19 @@ def fields_for(config, app, status, *, pattern, field):
             if isinstance(variant, dict):
                 settings.update({key: value for key, value in variant.items()
                                  if key not in resolved_fields})
-        elif not status_sequence(rule.value):
+        elif not state_sequence(rule.value):
             for entry in rules(rule.value, rule.source, rule.value_node, rule.chain):
                 if entry.key not in resolved_fields:
                     settings[entry.key] = entry.value
     timeouts = settings.get("timeouts")
     has_idle = isinstance(timeouts, dict) and "idle" in timeouts
     if field == "timeouts.idle" or has_idle:
-        idle = [milliseconds(value) for value in app.idle_timeouts_for(status)]
+        idle = [milliseconds(value) for value in app.idle_timeouts_for(state)]
         settings["timeouts"] = {
             **(timeouts if isinstance(timeouts, dict) else {}), "idle": idle,
         }
     if not field or field.partition(".")[0] in VISUAL_FIELDS:
-        for key, value in app.visuals(status, exact_pattern=pattern).items():
+        for key, value in app.visuals(state, exact_pattern=pattern).items():
             group, _, member = key.partition(".")
             if group in COLOR_PAIRS:
                 pair = settings.setdefault(group, {})
@@ -389,11 +389,11 @@ def fields_for(config, app, status, *, pattern, field):
             else:
                 settings[key] = value.source if key == "title" and value is not None else value
     if not field or field == "colors":
-        settings["colors"] = colors_for(config, app, status, COLOR_CHANNELS, pattern=pattern)
+        settings["colors"] = colors_for(config, app, state, COLOR_CHANNELS, pattern=pattern)
     elif field.startswith("colors."):
         channel = field.partition(".")[2]
         if channel in COLOR_CHANNELS:
-            settings["colors"] = colors_for(config, app, status, (channel,), pattern=pattern)
+            settings["colors"] = colors_for(config, app, state, (channel,), pattern=pattern)
     return settings
 
 
@@ -412,20 +412,20 @@ def field_value(settings, path):
 
 def describe_field(config, app, selector, field):
     settings = config.for_app(app)
-    sessions = read_states(read_yaml(settings.path)).get(app, {})
+    sessions = read_state_file(settings.path).get(app, {})
     if selector is not None and is_pattern(selector):
         values = {}
-        for status in status_names(config, app, settings, sessions):
-            if fnmatchcase(status, selector):
-                contextual = fields_for(config, settings, status, pattern=is_pattern(status), field=field)
+        for state in state_names(config, app, settings, sessions):
+            if fnmatchcase(state, selector):
+                contextual = fields_for(config, settings, state, pattern=is_pattern(state), field=field)
                 try:
-                    values[status] = field_value(contextual, field)
+                    values[state] = field_value(contextual, field)
                 except KeyError:
                     continue
         return values
-    status = selector or current_status(config, app, sessions)
+    state = selector or current_state(config, app, sessions)
     try:
-        return field_value(fields_for(config, settings, status, pattern=False, field=field), field)
+        return field_value(fields_for(config, settings, state, pattern=False, field=field), field)
     except KeyError as exc:
         raise ValueError(f"unknown field {field!r}") from exc
 
@@ -435,10 +435,10 @@ def describe(directory, fields, active_app):
     # @implements s-tc0106
     # @implements s-b5x8n2
     # @implements s-tc0109
-    # @implements s-q9p3dw
-    # @implements s-tc0112
-    # @implements s-tc0113
-    # @implements s-tc0115
+    # @implements s-p3x5jn
+    # @implements s-qf64r9
+    # @implements s-b1v6td
+    # @implements s-k8c4mx
     # @tested-by #ut-v8rg2n
     # #im-ebafa249
     if not fields:
@@ -461,11 +461,11 @@ def describe(directory, fields, active_app):
             configs[target] = Config(target)
         config = configs[target]
         app = selectors.get("app", active_app)
-        status = selectors.get("status")
+        state = selectors.get("state")
         if is_pattern(app):
-            value = {name: describe_field(config, name, status, field) for name in app_names(config, active_app)
+            value = {name: describe_field(config, name, state, field) for name in app_names(config, active_app)
                      if fnmatchcase(name, app)}
         else:
-            value = describe_field(config, app, status, field)
+            value = describe_field(config, app, state, field)
         values[path] = value
     return dump(values[fields[0]] if len(fields) == 1 else values)

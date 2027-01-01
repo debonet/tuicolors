@@ -11,33 +11,50 @@ Statement ids: complete
 * {#s-tc0015 <arch} A property omitted by a more local file retains its inherited value.
 * {#s-tc0016 <arch} Directory scopes accept `directory(<pattern>)` and `dir(<pattern>)`.
 * {#s-tc0017 <arch} Application scopes use `app(<pattern>)`.
+* {#s-5c0075 <m-r5j8vk} State scopes use `state(<pattern>)`.
 * {#s-tc0018 <arch} Directory and application scopes may appear at the top level or inside each other.
 * {#s-tc0019 <arch} A rule matches when all of its enclosing selectors match.
 * {#s-tc0020 <arch} Directory selectors match the working directory relative to the configuration file.
 * {#s-tc0021 <arch} `directory(.)` matches only the directory that contains the file.
 * {#s-tc0022 <arch} `directory(*)` matches the directory that contains the file and its descendants.
 * {#s-tc0023 <arch} A top-level app scope has the directory specificity of `directory(*)`.
-* {#s-tc0024 <arch} App and status selectors match the reported names with shell globs.
-* {#s-tc0025 <arch} Configuration files and scope bodies accept ordered YAML mappings and sequences of one-key entries.
+* {#s-5c0001 <m-r5j8vk,arch} Application and state selectors match the reported names with shell globs.
+* {#s-5c0002 <m-r5j8vk,arch} The `rules` value in `.tuicolors` and each scope body accept ordered YAML mappings and sequences of one-key entries.
 * {#s-tc0026 <arch} An ordered sequence may repeat an entry key.
 * {#s-y3k8jm <arch} A recursive YAML alias in an application or directory scope reports a circular YAML scope and identifies the source file and line.
 * {#s-tc0027 <arch} A relative state-file path resolves from the application's working directory.
 * {#s-tc0028 <arch} The reader accepts legacy `directory-<pattern>` and `app-<pattern>` selectors.
 * {#s-tc0029 <arch} Editing a config converts legacy directory and app selectors to the parenthesized form.
 
+## Configuration versions and migration
+
+* {#s-5c0061 <m-r5j8vk,arch} A `.tuicolors` file written by tuicolors begins with `version` containing the full tuicolors release number followed by `rules` containing the configuration body.
+* {#s-5c0062 <m-r5j8vk,arch} Configuration reads check the stored major version before applying rules and use the file as written when it is already on the current major.
+* {#s-5c0063 <m-r5j8vk} Reading an unversioned or supported pre-5 configuration migrates it to the versioned document format.
+* {#s-5c0064 <m-r5j8vk} The version-5 configuration migration renames `status(...)` rule selectors to `state(...)`.
+* {#s-5c0065 <m-r5j8vk} The version-5 configuration migration renames `$status(...)` references to `$state(...)`.
+* {#s-5c0066 <m-r5j8vk,s-tc0026,arch} Configuration migration preserves the order and precedence of the original rules, including when renamed selectors share an identical key.
+* {#s-5c0067 <m-r5j8vk,arch} Configuration migration preserves settings and YAML data unrelated to the state syntax.
+* {#s-5c0068 <m-r5j8vk,arch} A read of a supported old format applies each available migration in ascending major-version order until the file reaches the current major version.
+* {#s-5c0069 <m-r5j8vk,arch} A successful migration on a configuration read outside an edit replaces the file atomically under the same lock as configuration edits.
+* {#s-5c0070 <m-r5j8vk,s-jx3z6n,arch} A configuration edit persists its required migrations together with the validated edit under the configuration lock.
+* {#s-5c0071 <m-r5j8vk,arch} A configuration version with no supported migration path reports an error identifying the file and version without rewriting the file.
+* {#s-5c0072 <m-r5j8vk} Configuration field paths use `state(...)` for state selectors.
+* {#s-5c0073 <m-r5j8vk,arch} Including a legacy theme interprets its `status(...)` rule selectors and `$status(...)` references as their `state` equivalents without rewriting the theme file.
+
 ## Activity settings
 
 * {#s-v8m4qa <m-w4c8qp} A configuration, directory scope, or app scope accepts `timeouts.idle` as a YAML sequence of elapsed inactivity thresholds in milliseconds.
-* {#s-v6h4q8 <m-v6w4np,s-v8m4qa} A status scope accepts `timeouts.idle` as a YAML sequence of elapsed inactivity thresholds in milliseconds.
+* {#s-5c0003 <m-v6w4np,s-v8m4qa} A state scope accepts `timeouts.idle` as a YAML sequence of elapsed inactivity thresholds in milliseconds.
 * {#s-f4d2nk <m-w4c8qp,s-tc0015} The last matching `timeouts.idle` definition wins in the configuration cascade.
 * {#s-b6r7wp <m-w4c8qp,arch} An invalid `timeouts.idle` reports the source location when available and requires thresholds to be strictly increasing positive finite numbers.
-* {#s-b9r5kw <m-v6w4np,s-f4d2nk,s-tc0024} `AppConfig.idle_timeouts_for(state)` exposes the effective inactivity thresholds for the supplied reported status as a tuple of seconds, empty when no definition applies.
-* {#s-j6a4hx <m-v6w4np,s-tc0127,s-r4m8wq,arch} A command-specific shell status with no matching idle-timeout definition uses its plain status's idle-timeout definition.
-* {#s-z8f4kp <m-h4z8pk,s-f4d2nk,s-tc0024} With `fallback=False`, `AppConfig.idle_timeouts_for(state)` uses the supplied status name as the sole candidate for matching status selector globs.
-* {#s-t8n3jy <m-v6w4np,s-f4d2nk,arch} A matching empty `timeouts.idle` sequence disables inherited inactivity thresholds for that status.
-* {#s-y9w5pq <m-w4c8qp,m-v6w4np,s-v8m4qa} `AppConfig.idle_timeouts` exposes the effective inactivity thresholds declared outside status scopes as a tuple of seconds, empty when the sequence is empty or absent.
-* {#s-v5r7hn <m-n5w8fz,s-tc0014,s-tc0024} With `fallback=False`, `AppConfig.color` resolves each channel using only status selectors whose glob matches the supplied status name.
-* {#s-n4c8xf <m-n5w8fz,s-7t3nkq,s-tc0024} With `fallback=False`, `AppConfig.visuals` resolves each visual field using only status selectors whose glob matches the supplied status name.
+* {#s-5c0004 <m-v6w4np,s-f4d2nk,s-5c0001} `AppConfig.idle_timeouts_for(state)` exposes the effective inactivity thresholds for the supplied reported state as a tuple of seconds, empty when no definition applies.
+* {#s-5c0005 <m-v6w4np,s-tc0127,s-r4m8wq,arch} A command-specific shell state with no matching idle-timeout definition uses its plain state's idle-timeout definition.
+* {#s-5c0006 <m-h4z8pk,s-f4d2nk,s-5c0001} With `fallback=False`, `AppConfig.idle_timeouts_for(state)` uses the supplied state name as the sole candidate for matching state selector globs.
+* {#s-5c0007 <m-v6w4np,s-f4d2nk,arch} A matching empty `timeouts.idle` sequence disables inherited inactivity thresholds for that state.
+* {#s-5c0008 <m-w4c8qp,m-v6w4np,s-v8m4qa} `AppConfig.idle_timeouts` exposes the effective inactivity thresholds declared outside state scopes as a tuple of seconds, empty when the sequence is empty or absent.
+* {#s-5c0009 <m-n5w8fz,s-tc0014,s-5c0001} With `fallback=False`, `AppConfig.color` resolves each channel using only state selectors whose glob matches the supplied state name.
+* {#s-5c0010 <m-n5w8fz,s-5c0021,s-5c0001} With `fallback=False`, `AppConfig.visuals` resolves each visual field using only state selectors whose glob matches the supplied state name.
 
 ## Git ignore rules
 
@@ -51,11 +68,11 @@ Statement ids: complete
 ## Color expressions
 
 * {#s-tc0036 <arch} The `colors.bg` and `colors.font` declarations set the background and foreground channels independently.
-* {#s-tc0037 <arch} A `colors` mapping outside a status scope applies to every status in its containing scope.
+* {#s-5c0011 <arch} A `colors` mapping outside a state scope applies to every state in its containing scope.
 * {#s-h8g4t5 <m-y3k9fd} A `colors` rule such as `colors: $theme.lighter` takes both channels from the named theme variant after the configuration cascade.
 * {#s-q6v2zc <m-w4c8qp,s-h8g4t5} A `colors` value such as `$theme.darker.colors` takes both channels from the named theme variant's color pair.
-* {#s-x3m7vh <m-w4c8qp,s-p3k7x5,s-w8f4n3} A `colors` list such as `[$theme.lighter, $theme.darker]` sequences the terminal color channels of the named variants in order using the existing color timing rules.
-* {#s-w5q8fn <m-w4c8qp,s-tc0036} A theme sequence assigned to `colors` leaves all status visual fields to their own rules.
+* {#s-5c0012 <m-w4c8qp,s-5c0034,s-5c0036} A `colors` list such as `[$theme.lighter, $theme.darker]` sequences the terminal color channels of the named variants in order using the existing color timing rules.
+* {#s-5c0013 <m-w4c8qp,s-tc0036} A theme sequence assigned to `colors` leaves all state visual fields to their own rules.
 * {#s-tc0038 <arch} Both channels accept named colors, six-digit hex, decimal RGB tuples, and the terminal color `default`.
 * {#s-tc0039 <m-b6p3v9} The bundled named color catalog is a data file separate from the implementation.
 * {#s-tc0040 <m-g4k8f2} Named colors match case-insensitively and ignore non-alphanumeric separators.
@@ -76,7 +93,7 @@ Statement ids: complete
 * {#s-j9f4m6 <m-k6r4yp} A numeric suffix gives the preceding pattern a total play time in milliseconds.
 * {#s-v5q2n4 <m-k6r4yp,arch} The case-insensitive suffix `stop` gives the preceding pattern unbounded play time.
 * {#s-n8z3m7 <m-k6r4yp,arch} A recursive YAML sequence used as a color pattern reports a configuration error.
-* {#s-g8r4mc <arch} When YAML reads an unquoted hexadecimal status color as a comment, the missing-color error identifies the source file, line, and status channel and tells the user to quote the hexadecimal value.
+* {#s-5c0014 <arch} When YAML reads an unquoted hexadecimal state color as a comment, the missing-color error identifies the source file, line, and state channel and tells the user to quote the hexadecimal value.
 
 ### Expanded color frames
 
@@ -84,34 +101,34 @@ Statement ids: complete
 * {#s-k4a9r2 <m-k6r4yp,arch} A color window exposes one copy of its child frames regardless of how many times the child plays within the window.
 * {#s-c7h2f4 <m-k6r4yp,arch} The expanded frame duration represents explicit `stop` with positive infinity and an untimed scalar color with `None`.
 
-## Status visuals
+## State visuals
 
-* {#s-3hwq9j <m-h6m4vs,arch} A status `wallpaper` accepts a nonempty file path, resolving relative paths from the file that defines the field and expanding `~/` from the user's home directory.
-* {#s-4d6vqw <m-h6m4vs,arch} A status `title` accepts a single sed-style `s/pattern/replacement/` substitution with an optional `g` flag.
+* {#s-5c0015 <m-h6m4vs,arch} A state `wallpaper` accepts a nonempty file path, resolving relative paths from the file that defines the field and expanding `~/` from the user's home directory.
+* {#s-5c0016 <m-h6m4vs,arch} A state `title` accepts a single sed-style `s/pattern/replacement/` substitution with an optional `g` flag.
 * {#s-v9k3fy <m-h6m4vs,arch} A title substitution accepts numbered capture references and `&` for the whole match in the replacement.
 * {#s-ty6q9p <m-v7q9jm} In a title replacement, `$app` and `${app}` expand to the application supplied to `.apply(original, app=...)`.
 * {#s-tt8k2r <m-v7q9jm} In a title replacement, `$dir` and `${dir}` expand to the working directory path supplied to `.apply(original, directory=...)`.
 * {#s-td4m7v <m-v7q9jm,arch} A backslash before the dollar sign keeps a title replacement variable literal.
 * {#s-tr5c8n <m-v7q9jm,arch} A title replacement inserts application and directory values literally, without interpreting any characters in the values as substitution syntax.
-* {#s-8a7c4t <m-h6m4vs,arch} A status `shader` accepts a lowercase extension identifier containing letters, digits, underscores, or hyphens and beginning with a letter or digit.
+* {#s-5c0017 <m-h6m4vs,arch} A state `shader` accepts a lowercase extension identifier containing letters, digits, underscores, or hyphens and beginning with a letter or digit.
 * {#s-bc7h4m <m-h6m4vs,m-v7q9jm} A `cursor.shape` accepts `block`, `box`, `bar`, or `underline`, optionally prefixed by `blinking`.
 * {#s-w8k3yn <m-n8c4yp,m-h6m4vs} The `cursor.colors.bg` and `cursor.colors.font` fields independently accept the color expressions and animations described in [Color expressions](#color-expressions) and [References](#references).
-* {#s-b4rv6x <m-n8c4yp,arch} A `cursor` rule outside a status applies to every status in its enclosing directory or application scope.
+* {#s-5c0018 <m-n8c4yp,arch} A `cursor` rule outside a state applies to every state in its enclosing directory or application scope.
 * {#s-c7hf2z <m-n8c4yp} A rule such as `cursor: $theme.lighter` takes its cursor colors from the corresponding `colors` channels of the named theme variant after the configuration cascade.
 * {#s-n4ga8p <m-n8c4yp,arch} A cursor theme reference supplies only cursor color fields, leaving both the terminal colors and cursor shape to their own rules.
 * {#s-j9sv3h <m-n8c4yp,arch} A YAML null for `cursor.colors` clears both cursor color channels.
 * {#s-x8bp6t <m-n8c4yp,arch} A YAML null for `cursor` clears its shape and both color channels.
 * {#s-b2wn6f <m-p9q6jf} The `selection.colors.bg` and `selection.colors.font` fields independently accept the color expressions and animations described in [Color expressions](#color-expressions) and [References](#references).
-* {#s-f4pe7s <m-p9q6jf,arch} A `selection` rule outside a status applies to every status in its enclosing directory or application scope.
+* {#s-5c0019 <m-p9q6jf,arch} A `selection` rule outside a state applies to every state in its enclosing directory or application scope.
 * {#s-t6qp3h <m-p9q6jf,arch} A rule such as `selection: $theme.lighter` takes its selection colors from the corresponding `colors` channels of the named theme variant after the configuration cascade.
 * {#s-z3dr9v <m-p9q6jf,arch} A selection theme reference supplies only selection color fields.
 * {#s-v5ma2y <m-p9q6jf,arch} A YAML null for `selection` or `selection.colors` clears both selection color channels.
-* {#s-h9yc4k <m-h6m4vs,arch} When a status references a whole theme variant, its visual fields resolve from that variant after the configuration cascade.
-* {#s-7t3nkq <arch,m-h6m4vs} The last matching status entry wins independently for each visual field, with the same status-family fallback as the color channels and a final fallback to `completed`.
+* {#s-5c0020 <m-h6m4vs,arch} When a state references a whole theme variant, its visual fields resolve from that variant after the configuration cascade.
+* {#s-5c0021 <arch,m-h6m4vs} The last matching state entry wins independently for each visual field, with the same state-family fallback as the color channels and a final fallback to `completed`.
 * {#s-6crx8k <arch,m-h6m4vs} An explicit YAML null clears the visual field and prevents fallback for that field.
 * {#s-r5twq8 <arch,m-h6m4vs} An invalid visual value reports its field and source location when available.
 * {#s-gb3d4v <arch,m-p9q6jf,m-n8c4yp,m-h6m4vs,m-p7k2za} `AppConfig.visuals(state, *, exact_pattern=False)` returns a flat mapping of visual fields keyed by dotted path, omitting absent fields and returning `None` for explicit resets.
-* {#s-hj7w4d <arch,m-h6m4vs} `AppConfig.visuals` with `exact_pattern=True` selects status entries with exactly the supplied selector and skips status-family and `completed` fallback.
+* {#s-5c0022 <arch,m-h6m4vs} `AppConfig.visuals` with `exact_pattern=True` selects state entries with exactly the supplied selector and skips state-family and `completed` fallback.
 * {#s-k5uf2c <arch,m-h6m4vs} `AppConfig.visuals` returns wallpaper paths, shader identifiers, and cursor shapes as strings.
 * {#s-q7bn5r <arch,m-n8c4yp,m-h6m4vs} `AppConfig.visuals` returns each configured cursor color in the same expanded frame format as a terminal color channel.
 * {#s-r6av8x <arch,m-p9q6jf} `AppConfig.visuals` returns each configured selection color in the same expanded frame format as a terminal color channel.
@@ -119,9 +136,9 @@ Statement ids: complete
 
 ### ANSI palettes
 
-* {#s-qp8s6k <m-p7k2za} A status or named theme variant accepts `palette` entries for `black`, `red`, `green`, `yellow`, `blue`, `purple`, `cyan`, and `white`.
+* {#s-5c0023 <m-p7k2za} A state or named theme variant accepts `palette` entries for `black`, `red`, `green`, `yellow`, `blue`, `purple`, `cyan`, and `white`.
 * {#s-jbr72v <m-p7k2za} Each palette entry accepts independent `bg` and `font` color expressions, including the ordinary color animations and references.
-* {#s-un4f58 <m-p7k2za,s-7t3nkq,s-vr2n7m} Palette channels, including channels supplied by whole theme variants, participate in the cascade independently using their full dotted paths.
+* {#s-5c0024 <m-p7k2za,s-5c0021,s-vr2n7m} Palette channels, including channels supplied by whole theme variants, participate in the cascade independently using their full dotted paths.
 * {#s-hqp5x6 <m-p7k2za,s-gb3d4v} `AppConfig.visuals` returns an effective palette channel under `palette.<name>.<bg|font>` as expanded color frames.
 * {#s-lf7zp4 <m-p7k2za,s-r5twq8} Invalid palette names, channel names, and values report the affected path and source location when available.
 * {#s-y4aj86 <m-p7k2za,s-6crx8k} A YAML null for a palette channel explicitly resets that channel.
@@ -129,29 +146,29 @@ Statement ids: complete
 ## References
 
 * {#s-tc0054 <arch} An entry with an ordinary name stores its YAML value for all apps at directory scope or for matching apps at app scope.
-* {#s-t4b6w8 <m-y3k9fd,arch} An ordinary value under `status(*)` is available to color expressions in the enclosing scope.
+* {#s-5c0025 <m-y3k9fd,arch} An ordinary value under `state(*)` is available to color expressions in the enclosing scope.
 * {#s-tc0055 <arch} Later matching definitions replace earlier definitions of the same name.
 * {#s-tc0056 <arch} A color expression reads a stored value with `$name`.
-* {#s-tc0057 <arch} A color expression reads an effective status channel with a reference such as `$status(working).colors.bg` or `$status(working).colors.font`.
+* {#s-5c0026 <arch,m-r5j8vk} A color expression reads an effective state channel with a reference such as `$state(working).colors.bg` or `$state(working).colors.font`.
 * {#s-tc0058 <arch} A named value accepts any YAML data, and a color expression requires the referenced value to resolve to a color or sequence.
 * {#s-tc0059 <arch} References resolve after the full configuration cascade and theme expansion, including when the referencing rule comes from home.
 * {#s-tc0060 <arch} A modifier on a reference applies to each referenced frame.
-* {#s-h6p4k8 <m-k6r4yp,s-tc0056,s-tc0057} An unsuffixed color reference in a sequence plays one natural pass of the referenced value with its frame timing intact.
+* {#s-5c0027 <m-k6r4yp,s-tc0056,s-5c0026} An unsuffixed color reference in a sequence plays one natural pass of the referenced value with its frame timing intact.
 * {#s-tc0062 <arch} A missing or circular reference reports the requested rule and its source location when available.
-* {#s-tc0063 <arch} A status rule can sequence the effective colors of named states for both channels using values such as `[$status(working), $status(completed)]`.
-* {#s-tc0065 <arch} In a status sequence, a missing working color falls back to the completed color for that channel.
+* {#s-5c0028 <arch,m-r5j8vk} A state rule can sequence the effective colors of named states for both channels using values such as `[$state(working), $state(completed)]`.
+* {#s-5c0029 <arch} In a state sequence, a missing working color falls back to the completed color for that channel.
 * {#s-tc0066 <arch} An unset channel uses the terminal default.
-* {#s-tc0067 <arch} An undefined status or a circular status reference in a sequence reports a configuration error.
-* {#s-c6p4ra <m-w4c8qp,s-tc0057,s-tc0059} A scalar status alias such as `status(blocked-idle): $status(blocked)` takes the named status's effective terminal colors.
-* {#s-u9j7md <m-w4c8qp,s-7t3nkq,s-tc0059} A scalar status alias takes the named status's effective visual fields, including cursor and ANSI palette settings.
-* {#s-z5x3yk <m-w4c8qp,s-tc0062} A cycle through scalar status aliases reports a status-reference error.
+* {#s-5c0030 <arch} An undefined state or a circular state reference in a sequence reports a configuration error.
+* {#s-5c0031 <m-w4c8qp,s-5c0026,s-tc0059} A scalar state alias such as `state(blocked-idle): $state(blocked)` takes the named state's effective terminal colors.
+* {#s-5c0032 <m-w4c8qp,s-5c0021,s-tc0059} A scalar state alias takes the named state's effective visual fields, including cursor and ANSI palette settings.
+* {#s-5c0033 <m-w4c8qp,s-tc0062} A cycle through scalar state aliases reports a state-reference error.
 * {#s-vm2g9x <m-p7k2za,s-tc0059} A `colors` value can reference a theme palette entry, as in `colors: $theme.lighter.palette.black`, taking `bg` and `font` from the corresponding leaves of that entry.
 * {#s-r3j7vf <m-p7k2za,s-tc0059} A theme's palette entries and other color channels can reference one another regardless of declaration order.
 * {#s-h5n7t9 <m-p7k2za,s-tc0059} `$theme.<variant>.<palette-name>.<channel>` is shorthand for `$theme.<variant>.palette.<palette-name>.<channel>`.
-* {#s-p3k7x5 <m-p7k2za,s-tc0063,s-h6p4k8} A status list such as `[$theme.darker, $theme.lighter]` sequences corresponding color leaves across the referenced variants, including terminal, palette, cursor, and selection channels, in the order given.
-* {#s-dh5qx8 <m-p7k2za,s-tc0063} A sequence of named status references also sequences their palette color leaves.
-* {#s-w8f4n3 <m-k6r4yp,s-tc0063,s-p3k7x5} A timing suffix after a whole theme variant or status reference gives each corresponding color leaf the same total play window.
-* {#s-gj8w2q <m-p7k2za,s-tc0065,s-tc0015} In a theme variant sequence, a color leaf absent in one variant uses its first defined value in the sequence for that step, while a leaf absent in every variant follows the ordinary cascade.
+* {#s-5c0034 <m-p7k2za,s-5c0028,s-5c0027} A state list such as `[$theme.darker, $theme.lighter]` sequences corresponding color leaves across the referenced variants, including terminal, palette, cursor, and selection channels, in the order given.
+* {#s-5c0035 <m-p7k2za,s-5c0028} A sequence of named state references also sequences their palette color leaves.
+* {#s-5c0036 <m-k6r4yp,s-5c0028,s-5c0034} A timing suffix after a whole theme variant or state reference gives each corresponding color leaf the same total play window.
+* {#s-5c0037 <m-p7k2za,s-5c0029,s-tc0015} In a theme variant sequence, a color leaf absent in one variant uses its first defined value in the sequence for that step, while a leaf absent in every variant follows the ordinary cascade.
 * {#s-rx6v92 <m-p7k2za,arch} A color leaf explicitly reset in a theme variant contributes a terminal-default frame when sequenced alongside a defined color.
 * {#s-e5qj9v <m-p7k2za,arch} A theme variant sequence uses the first defined value, including an explicit reset, for each non-color visual field.
 
@@ -171,13 +188,13 @@ Statement ids: complete
 * {#s-tc0076 <arch} A `theme` mapping accepts a human-readable `description`.
 * {#s-tc0077 <arch} A `theme` mapping defines named palette variants, such as `lighter` and `darker`.
 * {#s-tc0078 <arch} A palette variant can contain a `colors` mapping with `bg` and `font` entries.
-* {#s-nv5d9m <m-v7q9jm,s-h9yc4k} A palette variant accepts `cursor`, `selection`, `title`, `wallpaper`, and `shader` fields alongside `colors`, using the same syntax as status visuals.
-* {#s-tc0079 <arch} A status accepts an inline `colors` mapping or a whole palette variant such as `$theme.darker`.
+* {#s-5c0038 <m-v7q9jm,s-5c0020} A palette variant accepts `cursor`, `selection`, `title`, `wallpaper`, and `shader` fields alongside `colors`, using the same syntax as state visuals.
+* {#s-5c0039 <arch} A state accepts an inline `colors` mapping or a whole palette variant such as `$theme.darker`.
 * {#s-tc0080 <arch} A color channel accepts a palette field reference such as `$theme.darker.colors.bg` or `$theme.darker.colors.font`.
-* {#s-tc0081 <arch} Directory, app, and status selectors are optional.
+* {#s-5c0040 <arch} Directory, app, and state selectors are optional.
 * {#s-tc0082 <arch} Palette fields follow the configuration cascade and can be overridden independently.
 * {#s-vr2n7m <m-v7q9jm,s-tc0082} When themes compose or override the same variant, each visual field cascades independently, including individual cursor and selection color channels.
-* {#s-tc0084 <arch} Bundled themes define palette variants independently of assignments to working and completed statuses.
+* {#s-5c0041 <arch} Bundled themes define palette variants independently of assignments to working and completed states.
 
 ## Theme installation and selection
 
@@ -213,14 +230,14 @@ Statement ids: complete
 * {#s-f8nd6q <m-y6d4k2} Theme packs can be installed and updated independently of the tuicolors application.
 * {#s-c9qy2h <arch,m-y6d4k2} A theme installed from a pack resolves by the same name as the matching YAML theme installed individually.
 * {#s-d3vp9w <m-y6d4k2} The Default Theme Pack uses the same installation operation as other theme packs.
-* {#s-wa6p2x <m-v7q9jm,s-3hwq9j} Installing a theme from a file or pack carries its referenced wallpaper assets under `wallpapers/<theme-name>/` alongside the installed theme, preserving their relative paths.
+* {#s-5c0042 <m-v7q9jm,s-5c0015} Installing a theme from a file or pack carries its referenced wallpaper assets under `wallpapers/<theme-name>/` alongside the installed theme, preserving their relative paths.
 
 ### Coolors Trending Theme Pack
 
 * {#s-q9cx3m <arch,m-r4h8zk} The separately installable Coolors Trending Theme Pack contains between 180 and 220 distinct palettes from `https://coolors.co/palettes/trending`.
 * {#s-t6vq2b <arch,m-r4h8zk} Each Coolors theme assigns palette colors to the `colors.bg` and `colors.font` fields of its `lighter` and `darker` variants.
 * {#s-cc9g5r <m-v7q9jm,s-t6vq2b} Each Coolors theme provides a cursor background and foreground that coordinate with each of its two palette variants.
-* {#s-p4jr8d <m-p7k2za,s-qp8s6k,s-jbr72v} Each bundled Coolors theme defines both channels of all eight ANSI palette entries in its `lighter` and `darker` variants.
+* {#s-5c0043 <m-p7k2za,s-5c0023,s-jbr72v} Each bundled Coolors theme defines both channels of all eight ANSI palette entries in its `lighter` and `darker` variants.
 * {#s-pm4w6x <m-p7k2za,arch} In each bundled Coolors variant, each ANSI palette `font` color has an sRGB relative luminance contrast ratio of at least 4.5:1 against that variant's terminal background.
 * {#s-z8kn3p <arch,m-r4h8zk} Each Coolors theme's lighter background has higher luminance than its darker background.
 * {#s-h7dm4w <arch,m-r4h8zk} Each Coolors theme uses foreground and background colors chosen for legible contrast in each variant.
@@ -245,40 +262,40 @@ Statement ids: complete
 ## Configuration edits
 
 * {#s-tc0130 <arch} Directory patterns written by a command are relative to its selected configuration file.
-* {#s-e4r7k2 <m-y3k9fd} A newly written ordinary field is nested under `dir(pattern)`, then `app(pattern)`, then `status(pattern)` in that order.
+* {#s-5c0044 <m-y3k9fd,m-r5j8vk} A newly written ordinary field is nested under `dir(pattern)`, then `app(pattern)`, then `state(pattern)` in that order.
 * {#s-a6x8m3 <m-y3k9fd,arch} An edit uses the same canonical path for compatible legacy rules addressing the selected scope when the rules can be relocated without changing their precedence.
-* {#s-k4p7c2 <m-y3k9fd,arch} `split_field_path(path)` returns the supplied `dir`, `app`, and `status` selectors and the remaining dot-separated field.
+* {#s-5c0045 <m-y3k9fd,arch,m-r5j8vk} `split_field_path(path)` returns the supplied `dir`, `app`, and `state` selectors and the remaining dot-separated field.
 * {#s-v6b2n5 <m-y3k9fd} `split_field_path(path)` rejects duplicate or out-of-order selector prefixes.
 * {#s-a9q5f2 <m-y3k9fd,arch} `split_field_path(path)` returns an empty field for a selector-only inspection path.
-* {#s-d3j8q5 <m-y3k9fd,arch} `set_scoped_variable(directory, directory_glob, app_glob, status_glob, field, value)` assigns the field using the supplied selectors, preserving unrelated fields.
-* {#s-r4x8mk <m-v6w4np,s-d3j8q5} Setting `timeouts.idle` with an explicit status selector writes the sequence inside that status scope.
-* {#s-j6m3c8 <m-s6j3cx} `clear_scoped_variable(directory, directory_glob, app_glob, status_glob, field)` removes every local definition of the field or its subtree at the exact supplied selectors.
-* {#s-c3q7xm <m-v6w4np,s-j6m3c8} Clearing `timeouts.idle` with an explicit status selector removes the local sequence at that selector.
+* {#s-5c0046 <m-y3k9fd,arch} `set_scoped_variable(directory, directory_glob, app_glob, state_glob, field, value)` assigns the field using the supplied selectors, preserving unrelated fields.
+* {#s-5c0047 <m-v6w4np,s-5c0046} Setting `timeouts.idle` with an explicit state selector writes the sequence inside that state scope.
+* {#s-5c0048 <m-s6j3cx} `clear_scoped_variable(directory, directory_glob, app_glob, state_glob, field)` removes every local definition of the field or its subtree at the exact supplied selectors.
+* {#s-5c0049 <m-v6w4np,s-5c0048} Clearing `timeouts.idle` with an explicit state selector removes the local sequence at that selector.
 * {#s-x4f8w2 <m-s6j3cx,s-tc0015} Clearing a local definition leaves the field absent so an inherited definition can apply.
 * {#s-k7d2m5 <m-s6j3cx} Clearing a field preserves the other entries and their relative order.
 * {#s-h8p4r6 <m-s6j3cx} Clearing a local field leaves definitions from other configuration files and included themes intact.
-* {#s-n3q5b7 <m-s6j3cx} Clearing a field that is already absent leaves the configuration file untouched.
+* {#s-5c0053 <m-s6j3cx,m-r5j8vk} Clearing a field that is already absent leaves a current-format `.tuicolors` file untouched.
 * {#s-w9t2c4 <m-s6j3cx,s-n4ga8p,s-z3dr9v} Clearing `cursor.colors` or `selection.colors` also removes a theme reference stored as the value of the corresponding `cursor` or `selection` field.
-* {#s-m5f8r4 <m-y3k9fd} A scoped theme definition or include is stored at its directory or application scope outside any status.
+* {#s-5c0054 <m-y3k9fd} A scoped theme definition or include is stored at its directory or application scope outside any state.
 * {#s-b7r2q4 <m-y3k9fd,arch} An inline palette is written into the selected directory and application scope.
 * {#s-tc0137 <arch} The inline palette records the base command in its description.
 * {#s-tc0138 <arch} The inline palette uses 80% of the base RGB channels for the darker background and 120% for the lighter background.
 * {#s-tc0139 <m-p8j2s5} The inline palette calculates each foreground with `contrast` using that variant's background.
-* {#s-tc0140 <arch} The inline palette leaves the existing status assignments to variants intact.
+* {#s-5c0055 <arch} The inline palette leaves the existing state assignments to variants intact.
 * {#s-q5cc6n <m-y4dt5c} `tuicolors set VAR VALUE` assigns a named value or a dot-separated field in the selected configuration.
 * {#s-r6mg2t <m-y4dt5c} An assignment to `theme.VARIANT.colors.CHANNEL` changes that channel while preserving the theme's other fields and the configuration outside the selected scope.
 * {#s-bh4p2m <arch,m-y4dt5c} A variable assignment uses the existing atomic configuration write and Git ignore policy.
 * {#s-jx3z6n <arch,m-y4dt5c} An invalid variable assignment leaves the configuration file unchanged.
-* {#s-q8r4k2 <m-y3k9fd,arch} A background color edit writes a rule for the selected directory, application, and status.
+* {#s-5c0056 <m-y3k9fd,arch} A background color edit writes a rule for the selected directory, application, and state.
 * {#s-e2m5bk <arch} A valid `tuicolors color` edit can replace a selected rule whose unquoted hexadecimal value was parsed as a YAML comment.
 * {#s-w3v8cz <arch} A color edit that supplies an invalid color expression is rejected without changing the configuration file.
-* {#s-n8d4h2 <m-y3k9fd,arch} A state-file assignment writes `state-file` under `status(*)` for the selected directory and application.
-* {#s-b5j6q2 <m-y3k9fd,arch} A `state-file` under `status(*)` selects the file used to determine the application status.
-* {#s-j7n4d9 <m-y3k9fd,arch} A state-file assignment rejects any status selector other than `*`.
+* {#s-5c0057 <m-y3k9fd,arch} A state-file assignment writes `state-file` under `state(*)` for the selected directory and application.
+* {#s-5c0058 <m-y3k9fd,arch} A `state-file` under `state(*)` selects the file used to determine the application state.
+* {#s-5c0059 <m-y3k9fd,arch} A state-file assignment rejects any state selector other than `*`.
 * {#s-t7x6kn <arch} A state-file assignment rejects absolute paths and paths to a `.tuicolors` configuration without changing the configuration file.
 * {#s-tc0155 <arch} Applying a preset writes all of its state colors in one update.
 
 ## Legacy configuration
 
 * {#s-tc0192 <arch} The reader accepts legacy flat color settings.
-* {#s-tc0193 <arch} A configuration save converts earlier color keys and references to structured status colors.
+* {#s-5c0060 <arch} A configuration save converts earlier color keys and references to structured state colors.

@@ -67,6 +67,9 @@ class ShellIntegrationTests(unittest.TestCase):
     # @proves s-tc0167
     # @proves s-tc0168
     # @proves s-tc0169
+    # @proves s-z4x8nb
+    # @proves s-q6m8ya
+    # @proves s-g8q6dx
     # {#ut-z6t9ob}
     @unittest.skipUnless(shutil.which("zsh"), "zsh is required")
     def test_zsh_startup_binds_terminal_and_reports_command_names(self):
@@ -98,14 +101,23 @@ class ShellIntegrationTests(unittest.TestCase):
                         self.assertFalse((runtime / "tuicolors").exists())
                         continue
                     self.assertIn("run", events)
-                    state = f"state --app zsh --session {pid}"
-                    os.write(terminal, b"/usr/bin/true\n")
-                    self.wait_for(log, f"{state} working-true", terminal)
-                    self.wait_for(log, f"{state} completed-true", terminal)
+                    state = f"state --app zsh --session {pid} --pid {pid} --"
+                    command = "/usr/bin/true " + "x" * 120
+                    reason = command[:120]
+                    os.write(terminal, f"{command}\n".encode())
+                    self.wait_for(
+                        log, f"{state} working-true {reason}\n", terminal,
+                    )
+                    self.wait_for(
+                        log, f"{state} completed-true {reason}\n", terminal,
+                    )
                     os.write(terminal, b"/usr/bin/false\n")
-                    self.wait_for(log, f"{state} error-false", terminal)
+                    self.wait_for(
+                        log, f"{state} error-false Exit code 1: /usr/bin/false",
+                        terminal,
+                    )
                     os.write(terminal, b"cd child\n")
-                    self.wait_for(log, f"{state} completed-cd", terminal)
+                    self.wait_for(log, f"{state} completed-cd cd child", terminal)
                     [context] = (runtime / "tuicolors").glob("*.context")
                     self.wait_for(context, str(child), terminal)
                     self.assertEqual(context.read_text().split("\0")[:2],
@@ -205,6 +217,9 @@ class ShellIntegrationTests(unittest.TestCase):
 
     # @proves s-w7r2vn
     # @proves s-d9v4ny
+    # @proves s-z4x8nb
+    # @proves s-q6m8ya
+    # @proves s-g8q6dx
     # {#ut-f7mz3r}
     def test_shell_event_states_follow_directory_and_command(self):
         old_directory = self.home / "old"
@@ -213,35 +228,51 @@ class ShellIntegrationTests(unittest.TestCase):
         new_directory.mkdir()
         context = self.home / "ttys123.context"
         session = str(os.getpid())
+        command = "/usr/bin/false " + "x" * 120
+        reason = command[:120]
         with patch("tuicolors_shell.context_path", return_value=context), patch(
             "tuicolors_shell.set_state",
         ) as report, patch(
             "tuicolors_shell.Path.cwd", side_effect=[old_directory, old_directory, new_directory],
+        ), patch(
+            "tuicolors_shell.session_record",
+            return_value={"state": "working-false", "reason": reason},
         ):
             shell_event("bash", int(session), "start")
-            shell_event("bash", int(session), "before", "/usr/bin/false")
+            shell_event("bash", int(session), "before", command)
             shell_event("bash", int(session), "after", "1")
-        trace = [call.args for call in report.call_args_list]
-        self.assertIn((old_directory, "bash", session, "working-false"), trace)
-        self.assertIn((old_directory, "bash", session, None), trace)
-        self.assertIn((new_directory, "bash", session, "error-false"), trace)
+        start, clear, finish = report.call_args_list
+        self.assertEqual(start.args, (old_directory, "bash", session, "working-false", reason))
+        self.assertEqual(start.kwargs, {"pid": int(session)})
+        self.assertEqual(clear.args, (old_directory, "bash", session, None))
+        self.assertEqual(finish.args, (
+            new_directory, "bash", session, "error-false", f"Exit code 1: {reason}",
+        ))
+        self.assertEqual(finish.kwargs, {"pid": int(session)})
         self.assertEqual(context.read_text().split("\0"), [
             str(new_directory), session, "", "bash", "",
         ])
 
     # @proves s-w7r2vn
     # @proves s-d9v4ny
+    # @proves s-q6m8ya
     # {#ut-h3kp6n}
     def test_shell_recovers_running_command_after_nested_shell(self):
         context = self.home / "ttys123.context"
         session = str(os.getpid())
         with patch("tuicolors_shell.context_path", return_value=context), patch(
             "tuicolors_shell.Path.cwd", return_value=self.home,
-        ), patch("tuicolors_shell.pending_command", return_value="fish"), patch(
+        ), patch(
+            "tuicolors_shell.session_record",
+            return_value={"state": "working-fish", "reason": "fish -i"},
+        ), patch(
             "tuicolors_shell.set_state",
         ) as report:
             shell_event("bash", int(session), "after", "0")
-        report.assert_called_once_with(self.home, "bash", session, "completed-fish")
+        report.assert_called_once_with(
+            self.home, "bash", session, "completed-fish", "fish -i",
+            pid=int(session),
+        )
 
     # @proves s-h3f6wb
     # {#ut-b9a7fc}

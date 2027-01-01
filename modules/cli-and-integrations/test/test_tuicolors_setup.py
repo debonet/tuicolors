@@ -191,19 +191,51 @@ class SetupUnitTests(unittest.TestCase):
     # @proves s-v7q3fp
     # {#ut-r8n5qb}
     def test_hook_state_changes_are_keyed_by_cwd_and_session_without_output(self):
-        expectations = (
+        for event, state in (
             ("UserPromptSubmit", "working"), ("PermissionRequest", "blocked"),
             ("PostToolUse", "working"), ("PostToolUseFailure", "working"),
             ("Stop", "completed"), ("SessionEnd", None),
-        )
-        for event, expected in expectations:
-            payload = {"hook_event_name": event, "session_id": "id", "cwd": str(self.home)}
-            with self.subTest(event=event), patch.object(claude_install.json, "load", return_value=payload), patch.object(
-                claude_install, "set_state"
-            ) as report, patch("builtins.print") as output:
+        ):
+            payload = {"hook_event_name": event, "session_id": "id",
+                       "cwd": str(self.home)}
+            with (
+                self.subTest(event=event),
+                patch.object(claude_install.json, "load", return_value=payload),
+                patch.object(claude_install, "session_record", return_value={}),
+                patch.object(claude_install, "hook_reason", return_value="Reason"),
+                patch.object(claude_install, "set_state") as report,
+                patch("builtins.print") as output,
+            ):
                 claude.hook()
-                report.assert_called_once_with(self.home.resolve(), "claude", "id", expected)
+                expected = (state, "Reason") if state is not None else (None,)
+                report.assert_called_once_with(
+                    self.home.resolve(), "claude", "id", *expected,
+                )
                 output.assert_not_called()
+
+    # @proves s-g5f8jt
+    # @proves s-w8b4ad
+    # {#ut-d8q4mf}
+    def test_hook_reasons_keep_the_prompt_through_permission_checks(self):
+        prompt = "Explain this\n" + "x" * 200
+        excerpt = prompt[:120]
+        permission = f"Permission requested for Read\n{excerpt}"
+        expectations = (
+            ("UserPromptSubmit", {"prompt": prompt}, {}, excerpt),
+            ("PermissionRequest", {"tool_name": "Read"},
+             {"state": "working", "reason": excerpt}, permission),
+            ("PostToolUse", {}, {"state": "blocked", "reason": permission},
+             excerpt),
+            ("PostToolUseFailure", {}, {"state": "working", "reason": excerpt},
+             excerpt),
+            ("Stop", {}, {"state": "blocked", "reason": permission}, excerpt),
+            ("PostToolUseFailure", {}, {}, "Tool use failed"),
+        )
+        for event, payload, previous, reason in expectations:
+            with self.subTest(event=event):
+                self.assertEqual(
+                    claude_install.hook_reason(payload, event, previous), reason,
+                )
 
 
 class SetupTests(unittest.TestCase):
@@ -214,14 +246,17 @@ class SetupTests(unittest.TestCase):
         (self.home / ".git").mkdir()
         (self.home / "sitecustomize.py").write_text(
             "from pathlib import Path\n"
+            "import os\n"
             "from tuicolors_bootstrap import add_module_paths\n"
             "add_module_paths()\n"
             "import tuicolors_config\n"
+            "import tuicolors_state\n"
             "sources = tuicolors_config.config_sources\n"
             "def fixture_sources(*args, **kwargs):\n"
             "    return [path for path in sources(*args, **kwargs)"
             " if path.is_relative_to(Path.home())]\n"
             "tuicolors_config.config_sources = fixture_sources\n"
+            "tuicolors_state._resolve_owner_pid = lambda app, record: os.getppid()\n"
         )
         self.bin = self.home / "path"
         self.bin.mkdir()
@@ -322,7 +357,7 @@ class SetupTests(unittest.TestCase):
         self.assertTrue((self.codex_home / "hooks.json").exists())
         self.assertTrue((self.home / "config/tuicolors/themes/app_codex").is_file())
         settings = yaml.safe_load((self.home / ".tuicolors").read_text())
-        self.assertIn({"include": "app_codex"}, settings)
+        self.assertIn({"include": "app_codex"}, settings["rules"])
         self.assertIn("tuicolors zsh integration", dotfile.read_text())
         self.assertIn("alias sample=ls", dotfile.read_text())
 
@@ -421,6 +456,8 @@ class SetupTests(unittest.TestCase):
     # @proves s-x8c6jm
     # @proves s-x4y9cw
     # @proves s-v7q3fp
+    # @proves s-g5f8jt
+    # @proves s-w8b4ad
     # {#it-e9p4vj}
     def test_claude_hook_reports_lifecycle_without_agent_output(self):
         for event, state in (
@@ -433,15 +470,28 @@ class SetupTests(unittest.TestCase):
             ("SessionEnd", None),
         ):
             with self.subTest(event=event):
-                response = self.cli("hook", "claude", input=json.dumps({
+                payload = {
                     "hook_event_name": event,
                     "session_id": "conversation",
                     "cwd": str(self.home),
-                }))
+                }
+                if event == "UserPromptSubmit":
+                    payload["prompt"] = "Inspect the integration"
+                response = self.cli("hook", "claude", input=json.dumps(payload))
                 self.assertEqual(response.stdout, "")
-                status = (self.home / ".tuicolors-state").read_text()
+                document = yaml.safe_load(
+                    (self.home / ".tuicolors-state").read_text(),
+                )
                 self.assertFalse((self.project / ".tuicolors-state").exists())
+                sessions = document["states"].get("app(claude)", {})
                 if state is None:
-                    self.assertNotIn("conversation", status)
+                    self.assertNotIn("conversation", sessions)
                 else:
-                    self.assertIn(f"conversation: {state}", status)
+                    record = sessions["conversation"]
+                    self.assertEqual(record["state"], state)
+                    self.assertEqual(record["pid"], os.getpid())
+                    if state == "blocked":
+                        self.assertEqual(record["reason"],
+                                         "Permission requested\nInspect the integration")
+                    else:
+                        self.assertEqual(record["reason"], "Inspect the integration")

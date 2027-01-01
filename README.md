@@ -114,15 +114,17 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 | Command | Effect |
 | --- | --- |
 | `tuicolors [run]` | Starts the monitor in the current terminal. |
+| `tuicolors --version` | Prints the running release version. |
 | `tuicolors restart` | Restarts the running monitors on their existing terminals using this installation. |
-| `tuicolors set FIELD VALUE` | Writes a named value or scoped field such as `app(codex).status(working).colors.bg`. |
+| `tuicolors set FIELD VALUE` | Writes a named value or scoped field such as `app(codex).state(working).colors.bg`. |
 | `tuicolors set color COLOR` | Builds an inline palette for both channels from one base color. |
 | `tuicolors set color bg\|font COLOR` | Applies the detected app or shell's preset for one channel. |
 | `tuicolors set STATE COLOR` | Sets a background for a built-in state, shell command state, or state glob. |
 | `tuicolors set color bg\|font STATE COLOR` | Sets one rule for the chosen channel. |
-| `tuicolors color [--state GLOB] COLOR` | Sets a background rule. The status selector defaults to `*`. |
+| `tuicolors color [--state GLOB] COLOR` | Sets a background rule. The state selector defaults to `*`. |
 | `tuicolors statefile PATH` | Sets the relative state file. Use a scoped field path for an explicit app or directory. |
-| `tuicolors set 'state.app(APP).session(ID)' STATE` | Reports a state for one session. Use `session()` for the parent PID. |
+| `tuicolors set 'state.app(APP).session(ID)' STATE REASON` | Reports a state and reason for one session. Use `session()` for the parent PID. |
+| `tuicolors state [--app APP] [--session ID] [--pid PID] STATE REASON` | Reports the same session state using separate selectors. |
 | `tuicolors clear FIELD` | Removes a locally stored configuration field or an exact session state. |
 | `tuicolors setup` | Prepares bundled themes and home defaults, and offers to enable detected app integrations. |
 | `tuicolors install APP` / `tuicolors uninstall APP` | Adds or removes an app integration. |
@@ -146,17 +148,17 @@ install, use `man -M "$HOME/.local/share/man" 1 tuicolors`.
 Config edits default to the current directory. Append `in DIRECTORY` to
 `set`, `add`, `clear`, `pick theme`, `color`, `statefile`, `reset`, or `allow-in-git`
 to select another directory. Quote paths with spaces. Supply scope in the field
-path, in `dir(pattern).app(pattern).status(pattern)` order. Directory patterns
-are relative to the configuration file. Omitted directory and status patterns
+path, in `dir(pattern).app(pattern).state(pattern)` order. Directory patterns
+are relative to the configuration file. Omitted directory and state patterns
 are `*`. An omitted app is the calling app, or `*` when called from a shell.
 
 ```sh
 tuicolors set 'app(codex).colors' '$theme.lighter'
 tuicolors set 'dir(projects/*).app(*).colors.bg' blue in ~/
-tuicolors set 'status(foo).colors' '$theme.lighter'
+tuicolors set 'state(foo).colors' '$theme.lighter'
 tuicolors clear 'app(codex).cursor.colors'
 tuicolors set theme random in ~/
-tuicolors set 'dir(.).app(codex).status(working).colors.bg' 'dark blue' in "../Other Project"
+tuicolors set 'dir(.).app(codex).state(working).colors.bg' 'dark blue' in "../Other Project"
 ```
 
 For configuration, `clear` uses the same scope as `set`. It removes the
@@ -166,27 +168,38 @@ to remove the reference as a pair.
 
 Use `tuicolors reset in ~/` or `tuicolors reset ~/` to rebuild your home
 config from the bundled template and restore defaults from installed app integrations. A reset in
-another directory empties its `.tuicolors`, so it inherits its colors again.
+another directory leaves a versioned `.tuicolors` with no rules, so it inherits its colors again.
 Reset changes only the selected configuration file. Installed themes,
 app hooks, and session state stay in place.
 
 ## Configuration
 
-The installer seeds `~/.tuicolors` with these rules.
+The installer seeds `~/.tuicolors` with a version header and ordered rules.
 
 ```yaml
-- include: default
-- dir(*):
-    app(*):
-      status(completed): $theme.darker
-      status(working): $theme.lighter
-      status(error):
-        colors:
-          bg: 0.8 * red
-      status(*):
-        state-file: .tuicolors-state
-- allow-in-git: false
+version: 5.0.0
+rules:
+  - include: default
+  - dir(*):
+      app(*):
+        state(completed*): $theme.darker
+        state(working*): $theme.lighter
+        state(error*):
+          colors:
+            bg: dark red
+        state(*):
+          state-file: .tuicolors-state
+  - allow-in-git: false
 ```
+
+The wildcards keep the same colors through interaction and idle states unless
+a later matching rule overrides them.
+
+Tuicolors checks the file's major version on each read. Upgrading older
+configuration adds the header and renames `status(...)` rules and references
+to `state(...)`. A newer major version or an unsupported migration produces
+an error and leaves the file intact.
+Open a fresh shell after upgrading to load the hooks that report reasons.
 
 Any directory can have its own `.tuicolors`. Settings cascade from the home
 file through parent directories to the current directory. If no config file
@@ -205,77 +218,79 @@ colors.
 Ghostty redraws existing text as tuicolors updates its default foreground,
 including when two foreground colors alternate. Font size stays steady.
 macOS may ask for permission to control Ghostty when tuicolors checks terminal focus.
+On macOS 26.5.2, tuicolors uses activity on each pane's PTY to detect typing
+without sending Apple Events. Ghostty title overrides are disabled on that release.
 
 Use `dir(pattern)` at the outer level, then `app(pattern)`, then
-`status(pattern)`. Use `*` at any level for a catchall. Theme definitions and
-includes can sit above a status so the whole scope can use them. Existing
+`state(pattern)`. Use `*` at any level for a catchall. Theme definitions and
+includes can sit above a state so the whole scope can use them. Existing
 files with legacy nesting are still readable.
 
-### Interaction and idle statuses
+### Interaction and idle states
 
-A keypress in the monitored terminal selects `<status>-interacted`.
-Before any keypress, the reported status selects the timeout schedule, and
-the idle levels use `<status>-idle`, `<status>-idle-1`, and so on. After a
-keypress, `<status>-interacted` selects a separate schedule, and the idle
-levels use `<status>-interacted-idle`, `<status>-interacted-idle-1`, and so on.
+A keypress in the monitored terminal selects `<state>-interacted`.
+Before any keypress, the reported state selects the timeout schedule, and
+the idle levels use `<state>-idle`, `<state>-idle-1`, and so on. After a
+keypress, `<state>-interacted` selects a separate schedule, and the idle
+levels use `<state>-interacted-idle`, `<state>-interacted-idle-1`, and so on.
 Thresholds are measured in milliseconds from entry into the current directory,
-app, and reported status, or from the most recent keypress. A keypress while
+app, and reported state, or from the most recent keypress. A keypress while
 idle returns to `-interacted` and restarts its timer.
 Display rules match the display name. Use a glob to share settings across
-activity statuses, then add exact rules for individual overrides.
+activity states, then add exact rules for individual overrides.
 
 ```yaml
-- status(blocked*): {colors: {bg: red, font: white}}
-- status(blocked-interacted): {colors: {bg: blue}}
+- state(blocked*): {colors: {bg: red, font: white}}
+- state(blocked-interacted): {colors: {bg: blue}}
 ```
 
 This displays a blue background with white text after a keypress. An exact
-`status(blocked)` rule applies while the display name is `blocked`.
+`state(blocked)` rule applies while the display name is `blocked`.
 The same matching rule applies to timeout schedules. Use a wildcard to
 share a list between the two phases.
 
 ```yaml
-status(blocked*): {timeouts: {idle: [30000, 120000]}}
+state(blocked*): {timeouts: {idle: [30000, 120000]}}
 ```
 
 ```yaml
 - timeouts:
     idle: [120000, 600000, 900000]
 - app(codex):
-    status(blocked):
+    state(blocked):
       timeouts:
         idle: [30000, 120000]
       colors: [$theme.lighter, $theme.darker]
-    status(blocked-interacted):
+    state(blocked-interacted):
       timeouts:
         idle: [60000, 180000]
       colors: $theme.darker.colors
       cursor:
         colors:
           bg: [red, white]
-    status(blocked-idle): $status(blocked)
-    status(blocked-idle-1):
+    state(blocked-idle): $state(blocked)
+    state(blocked-idle-1):
       colors:
         bg: [$theme.darker.colors.bg, red]
         font: [$theme.darker.colors.font, white]
-    status(blocked-interacted-idle): $status(blocked-idle)
+    state(blocked-interacted-idle): $state(blocked-idle)
 ```
 
 The top-level list supplies idle thresholds of 2, 10, and 15 minutes. The
 Codex rules replace those with 30 seconds and 2 minutes before input, and
 1 and 3 minutes after input. Each schedule keeps running through its idle
-levels. Put an override inside a directory, app, or status scope. Use an
+levels. Put an override inside a directory, app, or state scope. Use an
 empty list to disable inherited idle thresholds. The `colors` list changes
 the terminal background and font.
-A whole-status alias such as `$status(blocked)` also takes that status's
+A whole-state alias such as `$state(blocked)` also takes that state's
 visual settings.
 
-### Status visuals
+### State visuals
 
 ```yaml
 dir(*):
   app(codex):
-    status(blocked):
+    state(blocked):
       title: 's/^/[waiting] /'
       cursor:
         shape: bar
@@ -290,11 +305,11 @@ before the shape for native on-and-off blinking. A `box` is a hollow block.
 Ghostty can select a hollow block as its configured default, and changing to
 that shape live requires a terminal adapter that supports it. `cursor.colors` and
 `selection.colors` each take independent `bg` and `font` patterns. Supported
-channels follow their own frame timing in the effective display status.
+channels follow their own frame timing in the effective display state.
 
 Use `cursor: $theme.lighter` or `selection: $theme.lighter` to take both
-colors from a theme variant. Place these rules under `status(*)` to set
-defaults for every status in a directory or app. Ghostty 1.4 applies cursor
+colors from a theme variant. Place these rules under `state(*)` to set
+defaults for every state in a directory or app. Ghostty 1.4 applies cursor
 fill live. Its cursor text and selection colors are controlled by Ghostty's
 `cursor-text`, `selection-background`, and `selection-foreground` settings.
 
@@ -308,20 +323,20 @@ Use `${app}` and `${dir}` to mark the end of a variable next to other text.
 Escape the dollar sign to keep a variable literal.
 
 ```yaml
-status(working*):
+state(working*):
   title: 's/^(.*)$/($app) working: \1/'
-status(blocked):
+state(blocked):
   title: 's/^(.*)$/BLOCKED — $dir — \1/'
 ```
 
 An explicit YAML `null` clears an inherited visual field. Each field resolves
-independently, so a status can inherit a cursor shape while setting its own color.
+independently, so a state can inherit a cursor shape while setting its own color.
 Use the existing `set` and `describe` commands to edit and inspect the values.
 
 ```sh
-tuicolors set 'app(codex).status(blocked).cursor.shape' 'blinking bar'
-tuicolors set 'app(codex).status(blocked).selection' '$theme.lighter'
-tuicolors describe 'app(codex).status(blocked).selection.colors'
+tuicolors set 'app(codex).state(blocked).cursor.shape' 'blinking bar'
+tuicolors set 'app(codex).state(blocked).selection' '$theme.lighter'
+tuicolors describe 'app(codex).state(blocked).selection.colors'
 ```
 
 `wallpaper` accepts an image path relative to the file that defines it.
@@ -335,17 +350,17 @@ prints a warning once per terminal kind and effect.
 ```yaml
 dir(services/*):
   - app(*):
-      status(error):
+      state(error):
         colors:
           bg: dark red
   - app(codex):
-      status(working):
+      state(working):
         colors:
           bg: dark blue
 
 dir(projects/*):
   app(zsh):
-    status(error*):
+    state(error*):
       colors:
         font: yellow
 ```
@@ -357,7 +372,7 @@ a YAML value. Saved color rules use the structured form shown above.
 Use `set color COLOR` or `set colors COLOR` to build an inline palette for both channels. It
 defines the darker and lighter backgrounds as `dark COLOR` and
 `light COLOR` and uses `contrast` on each background for the text.
-Existing status rules select the palette variants. Specify `bg` or `font`
+Existing state rules select the palette variants. Specify `bg` or `font`
 to apply the app's preset for one channel. Use `set color bg STATE COLOR`
 for any custom state. Built-in states, shell command states, and state globs
 also accept `set STATE COLOR`. The shorthand takes presets from the calling
@@ -377,9 +392,9 @@ tuicolor set color font working yellow
 Use a field path to target a background rule or a state file in a specific scope.
 
 ```sh
-tuicolors set 'app(codex).status(blocked).colors.bg' 'dark red, 800, dark dark gray'
-tuicolors set 'dir(services/*).app(zsh).status(error).colors.bg' '#550011'
-tuicolors set 'app(codex).status(*).state-file' .codex-colors-state
+tuicolors set 'app(codex).state(blocked).colors.bg' 'dark red, 800, dark dark gray'
+tuicolors set 'dir(services/*).app(zsh).state(error).colors.bg' '#550011'
+tuicolors set 'app(codex).state(*).state-file' .codex-colors-state
 ```
 
 zsh can color ordinary commands through its own state rules. For example,
@@ -388,11 +403,11 @@ zsh can color ordinary commands through its own state rules. For example,
 ```yaml
 dir(*):
   app(zsh):
-    status(working*): {colors: {bg: black}}
-    status(working-telnet): {colors: {bg: green}}
-    status(completed-ls): {colors: {bg: dark blue}}
-    status(completed-df): {colors: {bg: dark green}}
-    status(error*): {colors: {font: '#ff6b6b'}}
+    state(working*): {colors: {bg: black}}
+    state(working-telnet): {colors: {bg: green}}
+    state(completed-ls): {colors: {bg: dark blue}}
+    state(completed-df): {colors: {bg: dark green}}
+    state(error*): {colors: {font: '#ff6b6b'}}
 ```
 
 An app's preset sets its working, completed, and blocked colors. The default
@@ -444,14 +459,14 @@ base color. Use a YAML list if a comma-separated expression also matches a
 color name.
 Quote hex colors beginning with `#` in shell commands and YAML. For example,
 use `tuicolor set completed '#050505'` or
-`status(completed): {colors: {bg: '#050505'}}`.
+`state(completed): {colors: {bg: '#050505'}}`.
 
 Use `set FIELD VALUE` to write a named value or edit a dot-separated field.
 Values use YAML syntax. Quote hex colors and YAML collections for the shell.
-For example, `status(foo).colors` is short for
-`dir(*).app(<calling-app>).status(foo).colors`. Use `app(*)` to set a value
+For example, `state(foo).colors` is short for
+`dir(*).app(<calling-app>).state(foo).colors`. Use `app(*)` to set a value
 for all apps explicitly. A theme field assignment preserves the other theme
-fields and sits above status rules.
+fields and sits above state rules.
 
 ```sh
 tuicolors set accent '#884444'
@@ -466,18 +481,18 @@ uses a darkened version of `#884444` for every state in `bar`.
 ```yaml
 dir(*):
   app(*):
-    status(*):
+    state(*):
       red: '#ff0000'
 
 dir(bar):
   app(codex):
-    status(*):
+    state(*):
       red: '#884444'
       colors:
         bg: dark $red
 ```
 
-Use `$status(working).colors.bg` or `$status(working).colors.font` to reuse a color from the same
+Use `$state(working).colors.bg` or `$state(working).colors.font` to reuse a color from the same
 app. References use the final matching values after theme and directory
 overrides. A reference in a sequence plays one pass at its own timing by
 default. A duration after the reference bounds playback while preserving
@@ -579,8 +594,8 @@ app, use these directives in `~/.tuicolors`. Keep your other settings.
 - include: default
 - dir(*):
     app(*):
-      status(working*): $theme.darker
-      status(completed*): $theme.lighter
+      state(working*): $theme.darker
+      state(completed*): $theme.lighter
 ```
 
 A theme selected in a project supplies the pair values. Both channels
@@ -609,7 +624,7 @@ theme:
       font: white
 ```
 
-Use `$theme.lighter` in a status to select the whole variant. To reuse one
+Use `$theme.lighter` in a state to select the whole variant. To reuse one
 channel in a color expression, reference a field such as
 `$theme.lighter.colors.font`. Use `font: default` for the terminal's
 foreground fallback.
@@ -634,13 +649,13 @@ themes, its own name is the final name for that include. Inspect the name
 with `tuicolors describe theme.name`.
 
 A variant can have `colors`, `palette`, `cursor`, `selection`, `title`,
-`wallpaper`, and `shader` fields. Set a status to the whole variant to use all
+`wallpaper`, and `shader` fields. Set a state to the whole variant to use all
 its fields.
 Separate includes can supply different fields of the same variant.
 
 ### ANSI palettes and variant animation
 
-Under a theme variant or a status, `palette` accepts `black`, `red`, `green`,
+Under a theme variant or a state, `palette` accepts `black`, `red`, `green`,
 `yellow`, `blue`, `purple`, `cyan`, and `white`. Each entry can define `bg`
 and `font` using the same color expressions as terminal colors.
 
@@ -666,28 +681,28 @@ Ghostty shares each ANSI index between foreground and background. Tuicolors
 sets that index with `font` when supplied and falls back to `bg`.
 
 ```sh
-tuicolors set 'dir(*).app(codex).status(working).palette.red.font' '#ff9aa6'
+tuicolors set 'dir(*).app(codex).state(working).palette.red.font' '#ff9aa6'
 ```
 
 ```yaml
 - include: shades_of_blue
 - app(codex):
-    status(completed): $theme.lighter
-    status(working): $theme.darker
-    status(blocked): [$theme.darker, 600, $theme.lighter, 400]
+    state(completed): $theme.lighter
+    state(working): $theme.darker
+    state(blocked): [$theme.darker, 600, $theme.lighter, 400]
 ```
 
 The sequence animates matching terminal, palette, cursor, and selection
 colors with shared frame durations. Each non-color field uses its first
 defined value. Inspect the resulting palette or one leaf with
-`tuicolors describe 'app(codex).status(blocked).palette.red.font'`.
+`tuicolors describe 'app(codex).state(blocked).palette.red.font'`.
 
 Save the following as `sea_foam_alert` to extend the installed
 `sea_foam` theme.
 
 ```yaml
 - include: sea_foam
-- status(blocked):
+- state(blocked):
     colors:
       font: [white, 600, yellow, 400]
 ```
@@ -696,9 +711,9 @@ Save the following as `sea_foam_alert` to extend the installed
 dir(.):
 - include: sea_foam
 - app(*):
-    status(*): {colors: {font: red}}
+    state(*): {colors: {font: red}}
 - app(codex):
-    status(blocked):
+    state(blocked):
       colors: {font: yellow}
 ```
 
@@ -744,17 +759,17 @@ tuicolors describe themes
 tuicolors describe theme
 tuicolors describe theme one_half_dark
 tuicolors describe colors.bg colors.font
-tuicolors describe 'app(codex).status(*).colors.bg'
-tuicolors describe 'dir(services/api).app(zsh).status(error).colors'
+tuicolors describe 'app(codex).state(*).colors.bg'
+tuicolors describe 'dir(services/api).app(zsh).state(error).colors'
 ```
 
 With no arguments, `describe` shows the combined YAML for the current
 directory. It merges compatible settings and retains the order of
 overlapping rules. To inspect a field, prefix it with any of `dir(PATH)`,
-`app(PATTERN)`, or `status(PATTERN)`. Omitted selectors use the current
-directory, app, and session status.
+`app(PATTERN)`, or `state(PATTERN)`. Omitted selectors use the current
+directory, app, and session state.
 
-A status glob selects known status names and configured status patterns.
+A state glob selects known state names and configured state patterns.
 Color fields show resolved colors. Sequence entries retain their durations
 in milliseconds. `tuicolors describe theme` shows the active palette and
 its name, derived from the theme include. You can also inspect individual
@@ -762,30 +777,43 @@ fields such as `theme.name` or `theme.darker.colors.bg`.
 
 ## Application state
 
-Report any nonempty state string with `tuicolors set` and a
+Report a nonempty state and reason with `tuicolors set` and a
 `state.app(APP).session(ID)` path. Use the same app and session ID throughout
-the session.
+the session. App integrations use a prefix of up to 120 characters from the
+command or prompt when reporting working and completed.
 
 ```sh
-tuicolors set 'state.app(editor).session(window-2)' indexing
-tuicolors set 'state.app(editor).session(window-2)' completed
+tuicolors set 'state.app(editor).session(window-2)' indexing 'Indexing the workspace'
+tuicolors set 'state.app(editor).session(window-2)' completed 'Indexing the workspace'
 tuicolors clear 'state.app(editor).session(window-2)'
 ```
 
 Use `session()` to key the entry by the parent process's PID. A supplied ID
 matches exactly. Use double quotes around the path to expand a shell variable.
+Tuicolors reuses a live owner for the session or looks for a matching app in
+the caller's process ancestry. Use `--pid PID` to report from outside that app.
 `in DIRECTORY` looks up the state file from that directory.
 The default state file is `.tuicolors-state` in the app's working directory.
 Use `tuicolors statefile` or the `state-file` directive to set a different
-relative path. The file records each app's sessions.
+relative path. Each record stores the owner process, the UTC time of the
+state change, and the reason.
 
 ```yaml
+version: 5.0.0
 states:
-- editor:
-  - window-2: indexing
-- zsh:
-  - '4021': working-telnet
+  app(editor):
+    window-2:
+      state: indexing
+      pid: 4021
+      timestamp: '2027-01-01T12:00:00Z'
+      reason: Indexing the workspace
 ```
+
+The monitor clears stale records when it first reads a state file or sees it
+change. A record is stale when its owner exits, the PID belongs to another
+app, or the current process at that PID started after the state was recorded.
+The upgrade to version 5 resets legacy state files because they lack this
+ownership information. Integrations write fresh records as they report state.
 
 When available, the monitor uses the app running in the foreground of the
 shell. For shared state, blocked and error states take precedence, followed
@@ -817,8 +845,8 @@ Any app can report its session state. For example, add these rules to
 ```yaml
 dir(*):
   app(builder):
-    status(building): {colors: {bg: dark blue}}
-    status(completed): {colors: {bg: dark green}}
+    state(building): {colors: {bg: dark blue}}
+    state(completed): {colors: {bg: dark green}}
 ```
 
 Have the tool or its wrapper run the following commands at the corresponding
@@ -826,13 +854,13 @@ lifecycle events. Use a stable, unique ID for each concurrent instance and
 run the commands from that app's working directory.
 
 ```sh
-tuicolors set 'state.app(builder).session(build-42)' building
-tuicolors set 'state.app(builder).session(build-42)' completed
+tuicolors set 'state.app(builder).session(build-42)' building 'Building the package'
+tuicolors set 'state.app(builder).session(build-42)' completed 'Building the package'
 tuicolors clear 'state.app(builder).session(build-42)'
 ```
 
 For ordinary shell commands, the zsh integration already reports
-command-specific states. Add rules such as `status(working-telnet)` under
+command-specific states. Add rules such as `state(working-telnet)` under
 `app(zsh)` to color commands that have no lifecycle hooks of their own.
 
 ### Add an installable integration

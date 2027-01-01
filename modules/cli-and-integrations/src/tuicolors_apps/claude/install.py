@@ -9,7 +9,7 @@ import sys
 
 from tuicolors_colors import add_color_modifiers
 from tuicolors_files import update_file
-from tuicolors_state import set_state
+from tuicolors_state import session_record, set_state
 
 
 DISPLAY_NAME = "Claude Code"
@@ -20,6 +20,13 @@ EVENT_STATES = {
     "PostToolUseFailure": "working",
     "Stop": "completed",
     "SessionEnd": None,
+}
+EVENT_REASONS = {
+    "UserPromptSubmit": "Prompt submitted",
+    "PermissionRequest": "Permission requested",
+    "PostToolUse": "Tool use completed",
+    "PostToolUseFailure": "Tool use failed",
+    "Stop": "Turn completed",
 }
 
 
@@ -117,6 +124,30 @@ def configure(executable, *, install, home=None):
     print(f"{'Installed' if install else 'Removed'} tuicolors Claude Code hooks")
 
 
+def hook_reason(event, name, previous):
+    # @implements s-g5f8jt
+    # @implements s-w8b4ad
+    # @tested-by #ut-d8q4mf
+    # #im-f7a835d0
+    fallback = EVENT_REASONS[name]
+    if name == "UserPromptSubmit":
+        prompt = event.get("prompt")
+        excerpt = prompt[:120] if isinstance(prompt, str) else ""
+        return excerpt if excerpt.strip() else fallback
+    reason = previous.get("reason") or ""
+    if previous.get("state") == "blocked":
+        summary, _, excerpt = reason.partition("\n")
+        prefix = EVENT_REASONS["PermissionRequest"]
+        matches = summary == prefix or summary.startswith(prefix + " for ")
+        reason = excerpt if matches else ""
+    if name == "PermissionRequest":
+        tool = event.get("tool_name")
+        if isinstance(tool, str) and tool.strip():
+            fallback += f" for {' '.join(tool.split())}"
+        return f"{fallback}\n{reason}" if reason else fallback
+    return reason or fallback
+
+
 def hook():
     # @implements s-x8c6jm
     # @implements s-x4y9cw
@@ -135,4 +166,12 @@ def hook():
         raise ValueError("Claude Code hook requires a session ID")
     if not isinstance(directory, str) or not directory.strip():
         raise ValueError("Claude Code hook requires a working directory")
-    set_state(Path(directory).resolve(), "claude", session, EVENT_STATES[name])
+    directory = Path(directory).resolve()
+    state = EVENT_STATES[name]
+    if state is None:
+        set_state(directory, "claude", session, None)
+        return
+    previous = ({} if name == "UserPromptSubmit"
+                else session_record(directory, "claude", session))
+    set_state(directory, "claude", session, state,
+              hook_reason(event, name, previous))

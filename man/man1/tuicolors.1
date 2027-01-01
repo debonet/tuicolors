@@ -11,6 +11,8 @@
 .Nm
 .Fl Fl help
 .Nm
+.Fl Fl version
+.Nm
 .Ar command
 .Fl Fl help
 .Sh DESCRIPTION
@@ -18,7 +20,7 @@
 uses the background and foreground of Ghostty on macOS to show the
 state of the shell and applications.
 It runs one detached monitor per terminal.
-Terminal input and inactivity select the activity statuses described in
+Terminal input and inactivity select the activity states described in
 .Xr tuicolors 5 .
 A working state must stay active for 200 milliseconds before its colors appear.
 Completed and error colors apply as soon as selected.
@@ -41,26 +43,26 @@ installation.
 .Xc
 Build an inline palette with darker and lighter backgrounds and
 contrasting foregrounds.
-The existing status rules select the palette variants.
+The existing state rules select the palette variants.
 .Cm set colors
 accepts all the same forms as
 .Cm set color .
 .It Xo
 .Cm set
 .Cm color Cm bg Ns | Ns Cm font
-.Op Ar status
+.Op Ar state
 .Ar color
 .Xc
 Set a single color channel.
-With a status, set that status's color.
+With a state, set that state's color.
 With only a base color, apply the app's preset for that channel.
 .It Xo
 .Cm set
-.Ar status color
+.Ar state color
 .Xc
 Set the background for a built-in state, shell command state, or state glob.
 For a custom state use
-.Cm set color bg Ar status color .
+.Cm set color bg Ar state color .
 .It Xo
 .Cm set
 .Cm theme Ar name
@@ -103,22 +105,25 @@ or a scoped theme field as with
 .Ar field value
 .Xc
 Assign a named value or edit a dot-separated configuration field.
-Write scope selectors in directory, app, and status order, for example
-.Ql dir(*).app(codex).status(working).colors.bg .
+Write scope selectors in directory, app, and state order, for example
+.Ql dir(*).app(codex).state(working).colors.bg .
 Values use YAML syntax.
 Quote hex colors and YAML collections in the shell.
 A theme field assignment preserves the other theme fields.
 .It Xo
 .Cm set
-.Ar state-path state
+.Op Fl Fl pid Ar pid
+.Ar state-path state reason
 .Xc
-Report a nonempty state string for one app session.
+Report a nonempty state and reason for one app session.
 Use a path of the form
 .Ql state.app(APP).session(ID) .
 An empty
 .Ql session()
 uses the parent process ID.
 A supplied ID identifies the exact session in the app's configured state file.
+The PID defaults to the session's live owner or a matching app process
+in the caller's ancestry. Supply the app PID when reporting from outside it.
 .It Xo
 .Cm clear
 .Ar field-or-state-path
@@ -140,7 +145,7 @@ for that terminal kind.
 .It Cm shader list
 List the installed shader names alphabetically.
 .It Cm shader uninstall Ar name
-Remove an installed shader. Status references to the name remain in their files.
+Remove an installed shader. State references to the name remain in their files.
 .It Xo
 .Cm color
 .Op Fl Fl state Ar glob
@@ -159,13 +164,14 @@ The path is relative to the app's working directory.
 .Cm state
 .Op Fl Fl app Ar app
 .Op Fl Fl session Ar id
-.Ar status
+.Op Fl Fl pid Ar pid
+.Ar state reason
 .Xc
 Set the state for an app session.
 The app and session ID default to the parent process's command name and PID.
 Use
 .Fl Fl clear
-in place of the status to remove the session entry.
+in place of the state and reason to remove the session entry.
 .It Cm setup
 Register missing bundled themes and initialize the home configuration if absent.
 In a terminal, offer to install support for all, selected, or none of the
@@ -212,9 +218,9 @@ Fields may start with dot-separated
 .Ql dir(PATH) ,
 .Ql app(PATTERN) ,
 and
-.Ql status(PATTERN)
+.Ql state(PATTERN)
 selectors.
-Omitted selectors use the current directory, app, and session status.
+Omitted selectors use the current directory, app, and session state.
 .It Cm describe themes
 List installed themes and the bundled default with their descriptions.
 .It Cm describe theme Op Ar name
@@ -254,7 +260,7 @@ and
 The
 .Ic dir(pattern)
 selector matches paths relative to the configuration file.
-Omitted directory and status selectors use
+Omitted directory and state selectors use
 .Sq * .
 Use
 .Ql dir(.)
@@ -268,15 +274,15 @@ when called from a shell. An unscoped theme selection applies to the directory.
 .Bd -literal -offset indent
 tuicolors set 'app(codex).colors' '$theme.lighter'
 tuicolors clear 'app(codex).cursor.colors'
-tuicolors set "state.app(codex).session($CODEX_SESSION_ID)" blocked
+tuicolors set "state.app(codex).session($CODEX_SESSION_ID)" blocked 'Waiting for a directory choice'
 tuicolors clear "state.app(codex).session($CODEX_SESSION_ID)"
-tuicolors set 'dir(.).app(codex).status(working).colors.bg' blue
-tuicolors set 'status(blocked).colors.bg' '[[red, lime, stop], 2000, blue, stop]'
+tuicolors set 'dir(.).app(codex).state(working).colors.bg' blue
+tuicolors set 'state(blocked).colors.bg' '[[red, lime, stop], 2000, blue, stop]'
 tuicolors set theme.lighter.colors.bg '#123456'
 tuicolors color --state 'working-telnet' green
 tuicolors set theme random in ~/
 tuicolors add theme cursor_block
-tuicolors describe 'app(codex).status(*).colors.bg'
+tuicolors describe 'app(codex).state(*).colors.bg'
 tuicolors find themes palette
 tuicolors theme install --help
 .Ed

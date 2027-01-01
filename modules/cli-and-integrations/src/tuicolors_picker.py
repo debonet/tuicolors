@@ -64,8 +64,8 @@ def theme_preview(name, directory):
         selector = scope_selector(rule.key)
         if selector is None:
             settings.add(rule)
-        elif selector[0] == "status":
-            settings.add_status(rule, selector[1], directory)
+        elif selector[0] == "state":
+            settings.add_state(rule, selector[1], directory)
     config = AppConfig(
         "theme preview", source, settings.colors, settings.values,
         visual_variants=settings.visual_variants,

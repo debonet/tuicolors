@@ -21,31 +21,41 @@ Within an ordered scope, the last matching rule wins for each color
 channel.
 Place catchalls before exceptions.
 .Sh RULES
-Use an ordered YAML mapping or a sequence of one-key mappings.
+Start with the release
+.Ic version
+and place an ordered YAML mapping or a sequence of one-key mappings under
+.Ic rules .
 Use the sequence form to repeat a key such as
 .Ic include .
-The canonical hierarchy is directory, application, then status. For example
+The canonical hierarchy is directory, application, then state. For example
 .Bd -literal -offset indent
-- include: default
-- dir(*):
-    app(codex):
-      status(working):
-        colors: $theme.lighter
-      status(completed):
-        cursor: $theme.darker
+version: 5.0.0
+rules:
+  - include: default
+  - dir(*):
+      app(codex):
+        state(working):
+          colors: $theme.lighter
+        state(completed):
+          cursor: $theme.darker
 .Ed
 .Pp
 The corresponding field path is
-.Ql dir(*).app(codex).status(working).colors .
-On writes, omitted directory and status selectors default to
+.Ql dir(*).app(codex).state(working).colors .
+On writes, omitted directory and state selectors default to
 .Sq * .
 The app defaults to the calling application, or
 .Sq *
 when called from a shell.
 For example,
-.Ql status(working).colors
-selects the same directory and status but uses the calling application's scope.
-Earlier files with legacy nesting remain readable.
+.Ql state(working).colors
+selects the same directory and state but uses the calling application's scope.
+Tuicolors checks the major version on each read. Earlier files are migrated
+in order and configuration selectors and references named
+.Ic status(...)
+become
+.Ic state(...) .
+An unsupported version leaves the file intact and reports an error.
 .Bl -tag -width Ds
 .It Ic dir Ns Pq Ar pattern
 Match the working directory relative to this configuration file.
@@ -56,7 +66,7 @@ for the directory containing the configuration file and
 for that directory and its descendants.
 .It Ic app Ns Pq Ar pattern
 Match an app name using a shell glob.
-.It Ic status Ns Pq Ar pattern
+.It Ic state Ns Pq Ar pattern
 Match a state name using a shell glob.
 .It Ic colors
 Set terminal background with
@@ -66,8 +76,8 @@ and foreground with
 Assign a theme variant such as
 .Ql $theme.lighter
 to set both channels. Use
-.Ql status(*)
-to supply defaults for all statuses.
+.Ql state(*)
+to supply defaults for all states.
 .It Ic include
 Insert an installed theme by name or include a YAML file by path
 relative to the file containing the include.
@@ -88,7 +98,7 @@ mapping and the visual fields
 and
 .Ic shader .
 A whole variant reference such as
-.Ql status(working): $theme.darker
+.Ql state(working): $theme.darker
 applies its colors and visual fields.
 Includes can supply different fields of the same variant.
 An optional
@@ -99,8 +109,8 @@ Choose a state file relative to the app's working directory.
 The default is
 .Pa .tuicolors-state .
 Set this field at
-.Ql status(*)
-because the monitor reads it before it determines the active status.
+.Ql state(*)
+because the monitor reads it before it determines the active state.
 .It Ic allow-in-git
 Choose whether Git can track the configuration.
 The top-level setting in
@@ -171,30 +181,30 @@ To assign a named value or change one field from the shell, use
 Use
 .Ql $name
 to reference that value, or
-.Ql $status(working).colors.bg
-to reference another status's color.
+.Ql $state(working).colors.bg
+to reference another state's color.
 References resolve after the cascade and theme expansion.
-A status may reference an entire palette variant such as
+A state may reference an entire palette variant such as
 .Ql $theme.darker ,
 or sequence corresponding color fields through a list of
-.Ql $status(...)
+.Ql $state(...)
 or whole theme variant references.
 .Bd -literal -offset indent
-status(blocked): [$theme.darker, 600, $theme.lighter, 400]
+state(blocked): [$theme.darker, 600, $theme.lighter, 400]
 .Ed
 Each step applies the same total play time to terminal colors, ANSI palette
 entries, and the color channels of cursor and selection settings.
 Each non-color field uses its first defined value.
-.Sh ACTIVITY STATUSES
-Input in the monitored terminal selects the base status with an
+.Sh ACTIVITY STATES
+Input in the monitored terminal selects the base state with an
 .Ic -interacted
 suffix.
 For a blocked application, configure
-.Ql status(blocked-interacted)
+.Ql state(blocked-interacted)
 to give its terminal or cursor different colors while the user interacts.
-These statuses affect the display. The state file keeps the base status.
-Display rules match the displayed status name.
-.Ql status(blocked)
+These states affect the display. The state file keeps the base state.
+Display rules match the displayed state name.
+.Ql state(blocked)
 does not match
 .Ic blocked-interacted .
 .Pp
@@ -202,12 +212,12 @@ Set
 .Ic timeouts.idle
 in
 .Pa ~/.tuicolors
-or in a directory, app, or status scope.
+or in a directory, app, or state scope.
 Use a list of positive, strictly increasing thresholds in
-milliseconds from entry into the base status in the current directory and
+milliseconds from entry into the base state in the current directory and
 application, or from the most recent observed terminal input in that context.
 .Pp
-Before the first keypress, timeout rules match the reported status.
+Before the first keypress, timeout rules match the reported state.
 The first threshold appends
 .Ic -idle .
 Later thresholds append
@@ -215,17 +225,17 @@ Later thresholds append
 .Ic -idle-2 ,
 and so on.
 .Pp
-After a keypress, timeout rules match the reported status with
+After a keypress, timeout rules match the reported state with
 .Ic -interacted
 appended.
-The first threshold selects the reported status with suffix
+The first threshold selects the reported state with suffix
 .Ic -interacted-idle .
 Later thresholds use
 .Ic -interacted-idle-1 ,
 .Ic -interacted-idle-2 ,
 and so on.
 Each schedule applies throughout its own idle levels.
-A new keypress returns to the interacted status and restarts the timer.
+A new keypress returns to the interacted state and restarts the timer.
 An explicit empty list disables inherited idle thresholds for the matching
 scope.
 .Pp
@@ -234,21 +244,21 @@ The list under
 .Ic colors
 sequences the theme variants' terminal background and foreground only.
 The idle alias
-.Ql $status(blocked)
-reuses the blocked status's effective colors and visuals.
+.Ql $state(blocked)
+reuses the blocked state's effective colors and visuals.
 .Bd -literal -offset indent
 - timeouts:
     idle: [120000, 600000, 900000]
 - app(codex):
-    status(blocked):
+    state(blocked):
       colors: [$theme.lighter, $theme.darker]
       timeouts: {idle: [30000, 120000]}
-    status(blocked-interacted):
+    state(blocked-interacted):
       colors: $theme.darker.colors
       cursor: {colors: {bg: [red, white]}}
       timeouts: {idle: [15000, 60000]}
-    status(blocked-idle): $status(blocked)
-    status(blocked-idle-1):
+    state(blocked-idle): $state(blocked)
+    state(blocked-idle-1):
       colors:
         bg: [$theme.darker.colors.bg, red]
         font: [$theme.darker.colors.font, white]
@@ -256,18 +266,18 @@ reuses the blocked status's effective colors and visuals.
 .Pp
 Use a wildcard to share a timeout schedule before and after input.
 .Bd -literal -offset indent
-- status(blocked*): {timeouts: {idle: [1, 2, 3, 4]}}
+- state(blocked*): {timeouts: {idle: [1, 2, 3, 4]}}
 .Ed
 .Pp
-Use a wildcard to share colors across activity statuses.
+Use a wildcard to share colors across activity states.
 A later matching rule can override one color while keeping the other.
 .Bd -literal -offset indent
-- status(blocked*): {colors: {bg: red, font: white}}
-- status(blocked-interacted): {colors: {bg: blue}}
+- state(blocked*): {colors: {bg: red, font: white}}
+- state(blocked-interacted): {colors: {bg: blue}}
 .Ed
 .Sh ANSI PALETTE
 .Ic palette
-is available under a status or theme variant. The base ANSI slots, in
+is available under a state or theme variant. The base ANSI slots, in
 index order, are
 .Ic black , red , green , yellow , blue , purple , cyan ,
 and
@@ -293,10 +303,10 @@ as its fallback.
 Use
 .Cm tuicolors describe
 with a scoped field such as
-.Ql app(codex).status(blocked).palette.red.font
+.Ql app(codex).state(blocked).palette.red.font
 to inspect a single value.
-.Sh STATUS VISUALS
-A status can set
+.Sh STATE VISUALS
+A state can set
 .Ic title ,
 .Ic cursor.shape ,
 .Ic cursor.colors.bg ,
@@ -334,7 +344,7 @@ Use
 or
 .Ql selection: $theme.lighter
 to take both values from a theme variant.
-Use \&\fBstatus(*)\fR to supply defaults for all statuses in the scope.
+Use \&\fBstate(*)\fR to supply defaults for all states in the scope.
 Ghostty 1.4 applies cursor fill live. Cursor text and selection colors
 follow Ghostty's own settings.
 A
@@ -373,14 +383,18 @@ its own configuration. Installing an extension that uses an unavailable live
 effect prints one warning per terminal kind and effect.
 .Sh STATE FILES
 Session states use a separate YAML file.
-Each entry records an app, an app-specific session ID, and a state string.
+Each entry records the state, owner PID, UTC timestamp, and reason for an
+application session. The header records the Tuicolors release that wrote it.
 For example
 .Bd -literal -offset indent
+version: 5.0.0
 states:
-- zsh:
-  - '4021': working-telnet
-- codex:
-  - example-session: working
+  app(codex):
+    example-session:
+      state: working
+      pid: 4021
+      timestamp: '2027-01-01T12:00:00Z'
+      reason: Checking the configuration
 .Ed
 .Pp
 Use
@@ -393,12 +407,19 @@ to update or remove an entry in the app's configured state file.
 An empty
 .Ql session()
 uses the parent process ID.
+When writing a state, provide a nonempty reason. Use
+.Fl Fl pid Ar pid
+when the caller is outside the app and the session does not yet have a live owner.
+The monitor removes sessions whose recorded owner has exited or whose PID
+identifies a different or newer process when it first reads the file or when
+the file changes. Upgrading an older state file to version 5 discards its
+records. App integrations replace them as they report state.
 The built-in zsh integration reports
 .Ic working- Ns Ar command ,
 .Ic completed- Ns Ar command ,
 and
 .Ic error- Ns Ar command .
-A status rule can give an app-specific state any valid color expression.
+A state rule can give an app-specific state any valid color expression.
 .Sh FILES
 .Bl -tag -width Ds
 .It Pa ~/.tuicolors
@@ -416,17 +437,19 @@ is unset, the directory is
 .El
 .Sh EXAMPLES
 .Bd -literal -offset indent
-- include: default
-- dir(*):
-    - app(*):
-        status(working): $theme.darker
-        status(completed): $theme.lighter
-    - app(codex):
-        status(blocked): [$status(completed), $status(working)]
-    - app(zsh):
-        status(working-telnet):
-          colors:
-            bg: green
+version: 5.0.0
+rules:
+  - include: default
+  - dir(*):
+      - app(*):
+          state(working): $theme.darker
+          state(completed): $theme.lighter
+      - app(codex):
+          state(blocked): [$state(completed), $state(working)]
+      - app(zsh):
+          state(working-telnet):
+            colors:
+              bg: green
 .Ed
 .Pp
 This assignment overrides the lighter background and preserves the other

@@ -19,7 +19,7 @@ PACK = ROOT / "theme-packs" / "coolors-trending"
 
 
 class CoolorsThemePackTests(unittest.TestCase):
-    # @proves s-tc0084
+    # @proves s-5c0041
     # {#it-q8vy3c}
     def test_bundled_palette_roles_are_separate_from_stock_and_coolors_themes(self):
         roots = (ROOT / "modules/default-theme-pack", PACK)
@@ -32,7 +32,7 @@ class CoolorsThemePackTests(unittest.TestCase):
                     self.assertIn("lighter", settings["theme"])
                     self.assertIn("darker", settings["theme"])
                     self.assertFalse(any(
-                        key.startswith(("status(working", "status(completed"))
+                        key.startswith(("state(working", "state(completed"))
                         for key in settings
                     ))
 

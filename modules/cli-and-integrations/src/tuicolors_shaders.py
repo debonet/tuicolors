@@ -10,7 +10,7 @@ from tuicolors_themes import theme_directory
 # @implements s-r6v8hj
 # @implements s-f3w5pn
 # @implements s-q9d5vf
-# @implements s-a7z4mt
+# @implements s-o4id3t
 # @tested-by #ut-rc6v2j
 # #im-9f0531ca
 def shader_command(args):

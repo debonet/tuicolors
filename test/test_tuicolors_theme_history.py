@@ -20,6 +20,7 @@ add_module_paths()
 
 import tuicolors_cli
 from tuicolors_config import config_sources, set_theme
+from tuicolors_files import VERSION
 
 
 class ThemeHistoryTests(unittest.TestCase):
@@ -54,7 +55,7 @@ class ThemeHistoryTests(unittest.TestCase):
         return [path for path in config_sources(directory, user_config)
                 if path.is_relative_to(self.directory)]
 
-    def install(self, name, content="status(working): {colors: {bg: blue}}\n"):
+    def install(self, name, content="state(working): {colors: {bg: blue}}\n"):
         (self.themes / f"{name}").write_text(content)
 
     def invoke(self, *args):
@@ -115,7 +116,8 @@ class ThemeHistoryTests(unittest.TestCase):
             ["zulu", "alpha", "beta", "never", "random", "unused"], self.project
         )
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
-            "dir(.)": [{"app(codex)": [{"include": "random"}]}],
+            "version": VERSION,
+            "rules": {"dir(.)": [{"app(codex)": [{"include": "random"}]}]},
         })
         self.assertGreater(yaml.safe_load(self.history.read_text())["random"], 30)
 
@@ -138,7 +140,8 @@ class ThemeHistoryTests(unittest.TestCase):
             self.project,
         )
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
-            "dir(.)": [{"app(editor)": [{"include": "coolors_amber"}]}],
+            "version": VERSION,
+            "rules": {"dir(.)": [{"app(editor)": [{"include": "coolors_amber"}]}]},
         })
         self.assertGreater(yaml.safe_load(self.history.read_text())["coolors_amber"], 60)
 

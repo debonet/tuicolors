@@ -52,7 +52,7 @@ class TerminalPaintTests(unittest.TestCase):
     def timeline(self, steps, palettes, *, application=None,
                  separate_repaint=True, visuals=None, supports=(),
                  supports_cursor_shape=None, restart_at=None, timeouts=None,
-                 state_path=None):
+                 state_path=None, prune_requests=None):
         directory = ROOT / "tmp"
         context = directory / "terminal.context"
         source = directory / ".tuicolors"
@@ -118,8 +118,10 @@ class TerminalPaintTests(unittest.TestCase):
             }
             return [values[path] for path in paths]
 
-        def select_state(config, *, observed_app, **context):
+        def select_state(config, *, observed_app, prune, **context):
             observed_apps.append(observed_app)
+            if prune_requests is not None:
+                prune_requests.append((current.time, prune))
             return current.app, current.state
 
         terminal = SimpleNamespace(
@@ -220,6 +222,15 @@ class TerminalPaintTests(unittest.TestCase):
                 self.assertEqual(monitor.run_monitor(9, 10, directory, context, terminal), 0)
         return writes, observed_apps, errors
 
+    # @proves s-y4r6nh
+    # {#ut-z6x4pf}
+    def test_monitor_requests_pruning_at_startup_and_when_the_state_file_changes(self):
+        requests = []
+        steps = [Step(0.0), Step(0.1, foreground="codex"),
+                 Step(0.2, foreground="codex", state="working")]
+        self.timeline(steps, {0: {}}, prune_requests=requests)
+        self.assertEqual(requests, [(0.0, True), (0.1, False), (0.2, True)])
+
     # @proves s-tc0002
     # @proves s-tc0009
     # @proves s-v5hc8q
@@ -269,8 +280,8 @@ class TerminalPaintTests(unittest.TestCase):
             (0.53, "font", "#ffffff"), (0.64, "bg", "#008000"),
         ])
 
-    # @proves s-v4m8qy
-    # @proves s-k5p2hd
+    # @proves s-a1g9jr
+    # @proves s-d2b7cz
     # {#ut-v9c4kp}
     def test_activity_display_matches_exact_name_and_shared_globs(self):
         colors = {0: {
@@ -293,7 +304,7 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-b9c6rw
+    # @proves s-n7x8qj
     # {#ut-g3s7kx}
     def test_activity_restores_background_without_a_matching_rule(self):
         colors = {0: {
@@ -306,17 +317,17 @@ class TerminalPaintTests(unittest.TestCase):
         self.assertEqual(writes, [(0, "bg", "#ff0000"), (0.1, "bg", None)])
         self.assertEqual(errors, [])
 
-    # @proves s-j8c7w2
+    # @proves s-p5j9kh
     # @proves s-h4g9vf
-    # @proves s-q9f6z2
+    # @proves s-t8q2nc
     # @proves s-g7k2vn
     # @proves s-r9d6bc
-    # @proves s-n4w9kt
-    # @proves s-t3d8hy
-    # @proves s-v7m4kq
-    # @proves s-y6m4jc
-    # @proves s-q4r7vk
-    # @proves s-p8b6dw
+    # @proves s-b7t2pm
+    # @proves s-w9q4ga
+    # @proves s-m8j7kz
+    # @proves s-z4x7wk
+    # @proves s-v8r9jw
+    # @proves s-n5p9ks
     # {#ut-j6b9fz}
     def test_highest_idle_level_tracks_elapsed_time_since_input_or_base_change(self):
         palette = {
@@ -463,7 +474,7 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-p8m4zw
+    # @proves s-c8q3yr
     # @proves s-k7tc9x
     # @proves s-t3q8rk
     # @proves s-v4z8dt
@@ -489,7 +500,7 @@ class TerminalPaintTests(unittest.TestCase):
             (0.14, "bg", "#ff0000"), (0.46, "bg", "#ffffff"),
         ])
 
-    # @proves s-tc0170
+    # @proves s-e5v7kw
     # {#ut-m9x6gr}
     def test_zsh_uses_the_telnet_status_rule_without_a_telnet_integration(self):
         palette = {
@@ -536,8 +547,8 @@ class TerminalPaintTests(unittest.TestCase):
         self.assertEqual(observed, [None, "editor", None, "editor", None])
         self.assertEqual(errors, ["invalid nested theme"])
 
-    # @proves s-tm2m8e
-    # @proves s-tm2m8f
+    # @proves s-t7w3vx
+    # @proves s-t4a5jz
     # @proves s-tm2m8j
     # {#ut-5rg7yc}
     def test_visuals_follow_delayed_status_reload_and_restore_defaults(self):
@@ -568,7 +579,7 @@ class TerminalPaintTests(unittest.TestCase):
             (0.40, "wallpaper", None),
         ])
 
-    # @proves s-b6p9kc
+    # @proves s-h8y2zc
     # @proves s-y2h8kd
     # {#ut-r8x6yz}
     def test_interacted_cursor_color_animates_with_a_shared_native_shape(self):
@@ -663,7 +674,7 @@ class TerminalPaintTests(unittest.TestCase):
                                           (0.1, channel, None)])
                 self.assertEqual(errors, [])
 
-    # @proves s-v6p2da
+    # @proves s-p7k9qa
     # @proves s-w8r3cf
     # @proves s-n2j8tx
     # {#ut-h6b2pq}
@@ -694,7 +705,7 @@ class TerminalPaintTests(unittest.TestCase):
         writes, _, errors = self.timeline(steps, {0: {}}, visuals=visuals)
         self.assertEqual((writes, errors), ([], []))
 
-    # @proves s-j6h4gd
+    # @proves s-m6x2sk
     # {#ut-u8z5df}
     def test_palette_animates_with_other_colors_through_interaction(self):
         visuals = {0: {"blocked*": {
@@ -717,7 +728,7 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-j6h4gd
+    # @proves s-m6x2sk
     # {#ut-r7p6zc}
     def test_palette_reload_keeps_the_new_animation_in_phase(self):
         colors = {"blocked": {"bg": [("black", 0.125), ("red", 0.125)]}}
@@ -824,8 +835,8 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-n2gv5h
-    # @proves s-c6p8qx
+    # @proves s-n6z4cp
+    # @proves s-c7k2ws
     # {#ut-a4cm6d}
     def test_title_context_follows_the_applied_app_and_directory(self):
         first_directory = ROOT / "tmp" / "first"
@@ -855,7 +866,7 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-tm2m8l
+    # @proves s-v3y9wk
     # @proves s-tm2m8n
     # @proves s-tm2m8p
     # @proves s-tm2m8q
@@ -929,7 +940,7 @@ class TerminalPaintTests(unittest.TestCase):
             (12, "title", (None, "[blocked] editor")),
         ])
 
-    # @proves s-tm2m8e
+    # @proves s-t7w3vx
     # @proves s-tm2m8j
     # {#ut-j8k6pf}
     def test_error_in_one_effect_preserves_other_effects_and_retries_a_busy_tty(self):

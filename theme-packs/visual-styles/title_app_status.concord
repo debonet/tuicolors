@@ -1,6 +1,8 @@
 --- a/theme-packs/visual-styles/title_app_status
 +++ b/theme-packs/visual-styles/title_app_status
-@@ -2,0 +3,3 @@
+@@ -2,0 +3,5 @@
 +@implements s-n4q8m2
++@implements s-5c0074
 +@tested-by #ut-t5m2g7
++@tested-by #ut-d8v4hw
 +#im-53ab08f6

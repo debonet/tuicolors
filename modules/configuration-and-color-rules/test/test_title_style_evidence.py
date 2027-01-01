@@ -48,9 +48,9 @@ class TitleStyleEvidenceTests(unittest.TestCase):
                 with self.subTest(value=value):
                     rule = Rule("shape", value, Path("style.yml"), None, (), None)
                     self.assertEqual(
-                        visual_rule("cursor.shape", rule, "status(working)").value,
+                        visual_rule("cursor.shape", rule, "state(working)").value,
                         value,
                     )
         rule = Rule("shape", "outline", Path("style.yml"), None, (), None)
         with self.assertRaisesRegex(ValueError, r"cursor\.shape: expected"):
-            visual_rule("cursor.shape", rule, "status(working)")
+            visual_rule("cursor.shape", rule, "state(working)")
