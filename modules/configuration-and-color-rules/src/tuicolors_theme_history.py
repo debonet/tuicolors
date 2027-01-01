@@ -8,7 +8,7 @@ import time
 
 import yaml
 
-from tuicolors_files import file_lock, read_yaml, write_text
+from tuicolors_files import file_lock, migrate_yaml_filename, read_yaml, write_text
 from tuicolors_themes import registry_theme_name
 
 
@@ -17,7 +17,16 @@ def theme_history_path():
     # @tested-by #ut-m9w6hh
     # #im-2e4a91c7
     state_home = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(state_home) / "tuicolors" / "theme-history.yml"
+    return Path(state_home) / "tuicolors" / "theme-history"
+
+
+def terminal_warnings_path():
+    return theme_history_path().with_name("terminal-install-warnings")
+
+
+def migrate_theme_state():
+    for path in (theme_history_path(), terminal_warnings_path()):
+        migrate_yaml_filename(path)
 
 
 def recently_used_first(names):

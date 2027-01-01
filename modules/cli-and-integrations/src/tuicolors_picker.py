@@ -11,12 +11,15 @@ import tty
 from tuicolors_colors import COLOR_CHANNELS, color_expressions, resolve
 from tuicolors_config import AppConfig, AppRules, rule_color, scope_selector
 from tuicolors_themes import ThemeResolver
+from tuicolors_visuals import ANSI_COLOR_FIELDS, ANSI_PALETTE_NAMES
 
 
 ALTERNATE_SCREEN = "\033[?1049h"
 RESTORE_SCREEN = "\033[0m\033[?1049l"
 RESET_STYLE = "\033[0m"
 VARIANTS = ("lighter", "darker")
+PALETTE_LABELS = ("Bk", "Rd", "Gn", "Yl", "Bl", "Pu", "Cy", "Wh")
+SWATCH_WIDTH = 8
 
 
 @dataclass(frozen=True)
@@ -42,7 +45,7 @@ def viewport(columns, rows):
             width, start, list_width, body_rows, start, list_width + 3,
             width - list_width - 2, body_rows,
         )
-    preview_rows = min(7, max(2, body_rows // 2), body_rows - 1)
+    preview_rows = min(11, max(4, body_rows // 2), body_rows - 1)
     list_rows = body_rows - preview_rows
     return Viewport(
         width, start, width, list_rows, start + list_rows, 1, width,
@@ -51,6 +54,7 @@ def viewport(columns, rows):
 
 
 # @implements s-c4tb8w
+# @implements s-pd3k8n
 # @tested-by #ut-7g4k6m
 # #im-48ea311c
 def theme_preview(name, directory):
@@ -69,15 +73,30 @@ def theme_preview(name, directory):
     palette = {}
     for variant in VARIANTS:
         colors = {}
+        scope = f"theme.{variant}"
         for channel in COLOR_CHANNELS:
-            key = f"theme.{variant}.colors.{channel}"
+            key = f"{scope}.colors.{channel}"
             if origin := settings.values.get(key):
                 frames = config.expand_color(key, rule_color(origin), origin, ())
-                expression = next(color_expressions(frames), None)
-                if expression is not None:
-                    colors[channel] = resolve(expression, directory.name)
+                if color := first_color(frames, directory.name):
+                    colors[channel] = color
+        entries = config.resolve_visuals(
+            settings.visual_variants.get(scope, {}), ANSI_COLOR_FIELDS, (),
+        )
+        swatches = {}
+        for field, frames in entries.items():
+            if color := first_color(frames, directory.name):
+                _, role, channel = field.split(".")
+                swatches.setdefault(role, {})[channel] = color
+        if swatches:
+            colors["palette"] = swatches
         palette[variant] = colors
     return palette
+
+
+def first_color(frames, directory):
+    expression = next(color_expressions(frames or ()), None)
+    return resolve(expression, directory) if expression is not None else None
 
 
 def color_style(channel, value):
@@ -92,21 +111,53 @@ def at(row, column, text):
     return f"\033[{row};{column}H{text}"
 
 
+def palette_rows(width, height, palette, style):
+    roles = len(ANSI_PALETTE_NAMES)
+    full_columns = width // SWATCH_WIDTH
+    if full_columns * height >= roles:
+        row_count = (roles + full_columns - 1) // full_columns
+        columns = (roles + row_count - 1) // row_count
+        cell_width = width // columns
+        labels = ANSI_PALETTE_NAMES
+    else:
+        cell_width = max(1, min(3, width // roles))
+        columns = min(roles, width // cell_width)
+        labels = PALETTE_LABELS
+
+    swatches = []
+    for index, (role, label) in enumerate(zip(ANSI_PALETTE_NAMES, labels)):
+        colors = palette.get(role, {})
+        if not colors:
+            caption = label[:cell_width - 1].center(cell_width - 1)
+            swatches.append(style + caption + f"\033[{40 + index}m ")
+            continue
+        cell_style = style + "".join(
+            color_style(channel, colors.get(channel)) or f"\033[{base + index}m"
+            for channel, base in (("bg", 40), ("font", 30))
+        )
+        swatches.append(cell_style + label[:cell_width].center(cell_width))
+
+    rows = []
+    for start in range(0, min(roles, columns * height), columns):
+        group = swatches[start:start + columns]
+        rows.append("".join(group) + style + " " * (width - len(group) * cell_width))
+    return rows
+
+
 def preview_panel(view, colors, variant, row, height):
     style = RESET_STYLE + "".join(
         color_style(channel, colors.get(channel)) for channel in COLOR_CHANNELS
     )
-    rendered = []
-    for index in range(height):
-        if index == 0:
-            label = variant.capitalize()
-        elif index == 1:
-            label = "Aa Bb 123" if colors else "Preview unavailable"
-        else:
-            label = ""
-        sample = label[:view.preview_width].center(view.preview_width)
-        rendered.append(at(row + index, view.preview_col, style + sample + RESET_STYLE))
-    return "".join(rendered)
+    width = view.preview_width
+    swatches = palette_rows(width, height - 1, colors.get("palette", {}), style) if colors and height > 1 else []
+    labels = [variant.capitalize()]
+    if height > len(swatches) + 1:
+        labels.append("Aa Bb 123" if colors else "Preview unavailable")
+    lines = [style + label[:width].center(width) for label in labels[:height]]
+    lines.extend(swatches)
+    lines.extend([style + " " * width] * (height - len(lines)))
+    return "".join(at(row + index, view.preview_col, line + RESET_STYLE)
+                   for index, line in enumerate(lines))
 
 
 def draw_picker(output, names, selected, first, view, palette):
@@ -122,8 +173,11 @@ def draw_picker(output, names, selected, first, view, palette):
         rendered.append(at(view.start_row + index - first, 1, label))
     if view.preview_rows:
         gap = int(view.preview_rows >= 5)
-        lighter_rows = min(3, (view.preview_rows - gap + 1) // 2)
-        darker_rows = min(3, view.preview_rows - gap - lighter_rows)
+        columns = max(1, view.preview_width // SWATCH_WIDTH)
+        swatch_rows = (len(ANSI_PALETTE_NAMES) + columns - 1) // columns
+        panel_rows = min(view.preview_rows - gap, 2 * (2 + swatch_rows))
+        lighter_rows = (panel_rows + 1) // 2
+        darker_rows = panel_rows // 2
         rendered.append(preview_panel(
             view, palette.get("lighter", {}), "lighter", view.preview_row, lighter_rows
         ))
@@ -156,6 +210,9 @@ def picker_key(fd):
 
 # @implements s-p8kc5r
 # @implements s-c4tb8w
+# @implements s-s7c5nk
+# @implements s-xp4f8r
+# @implements s-k5r9vz
 # @implements s-b6xq7m
 # @implements s-x8tw4k
 # @implements s-m8b5yr
@@ -163,6 +220,7 @@ def picker_key(fd):
 # @tested-by #ut-j3f9k2
 # @tested-by #ut-c7h4b5
 # @tested-by #ut-k6f9q7
+# @tested-by #ut-b6h3kv
 def pick_theme(names, directory):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise ValueError("the theme picker requires an interactive terminal")

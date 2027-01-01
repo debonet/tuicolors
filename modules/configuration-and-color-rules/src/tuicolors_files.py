@@ -93,6 +93,15 @@ def file_lock(path):
         yield
 
 
+def migrate_yaml_filename(path):
+    legacy = path.with_name(path.name + ".yml")
+    if not legacy.is_file():
+        return
+    with file_lock(path):
+        if not path.exists() and not path.is_symlink() and legacy.is_file():
+            legacy.rename(path)
+
+
 def update_file(path, read, edit, serialize):
     with file_lock(path):
         current = read(path)

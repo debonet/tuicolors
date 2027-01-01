@@ -36,7 +36,10 @@ class Tuicolors < Formula
     Pathname.glob("modules/*/src").each do |source|
       (libexec/source.dirname).install source
     end
-    (libexec/"modules/default-theme-pack").install Dir["modules/default-theme-pack/*.yml"],
+    stock_themes = Pathname.glob("modules/default-theme-pack/[a-z]*").select do |source|
+      source.file? && source.extname.empty?
+    end
+    (libexec/"modules/default-theme-pack").install stock_themes,
                                                    "modules/default-theme-pack/LICENSE",
                                                    "modules/default-theme-pack/README.md"
     (libexec/"theme-packs").install "theme-packs/coolors-trending",

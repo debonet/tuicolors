@@ -37,7 +37,7 @@ class ThemeHistoryTests(unittest.TestCase):
         self.themes = self.directory / "config" / "tuicolors" / "themes"
         self.themes.mkdir(parents=True)
         self.state_home = self.directory / "state"
-        self.history = self.state_home / "tuicolors" / "theme-history.yml"
+        self.history = self.state_home / "tuicolors" / "theme-history"
 
         env = patch.dict(os.environ, {
             "HOME": str(self.home),
@@ -55,7 +55,7 @@ class ThemeHistoryTests(unittest.TestCase):
                 if path.is_relative_to(self.directory)]
 
     def install(self, name, content="status(working): {colors: {bg: blue}}\n"):
-        (self.themes / f"{name}.yml").write_text(content)
+        (self.themes / f"{name}").write_text(content)
 
     def invoke(self, *args):
         stdout, stderr = io.StringIO(), io.StringIO()
@@ -89,7 +89,7 @@ class ThemeHistoryTests(unittest.TestCase):
         with patch.dict(os.environ):
             os.environ.pop("XDG_STATE_HOME", None)
             self.assertEqual(self.invoke("set", "theme", "alpha", "in", str(self.project)), (0, "", ""))
-        fallback = self.home / ".local" / "state" / "tuicolors" / "theme-history.yml"
+        fallback = self.home / ".local" / "state" / "tuicolors" / "theme-history"
         self.assertEqual(set(yaml.safe_load(fallback.read_text())), {"alpha"})
 
     # @proves s-k3qy6f

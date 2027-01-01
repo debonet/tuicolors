@@ -18,13 +18,13 @@ from tuicolors_config import (
     split_field_path,
 )
 from tuicolors_describe import describe, find_themes
-from tuicolors_files import file_lock, parse_yaml, write_text
+from tuicolors_files import file_lock, parse_yaml, read_yaml, write_text
 from tuicolors_install_warnings import (
     installed_theme_effects, warn_install_effects,
 )
 from tuicolors_monitor import restart_monitors, run_monitor, start_monitor
 from tuicolors_platforms import macos_ghostty
-from tuicolors_setup import setup
+from tuicolors_setup import configure_app, restore_app_defaults, setup
 from tuicolors_state import process_app, set_state
 from tuicolors_theme_history import recently_used_first
 from tuicolors_themes import install_theme, installed_themes, uninstall_theme
@@ -260,7 +260,7 @@ def parse_args(argv):
         help="permit or prevent tracking (default: %(default)s)",
     )
     for name, summary in (
-        ("install", "Install an application integration."),
+        ("install", "Install an application integration and its bundled theme, if present."),
         ("uninstall", "Remove an application integration."),
     ):
         integration = add_command(sub, name, summary)
@@ -438,6 +438,12 @@ def configuration_scope(selectors, field):
     return selectors.get("dir", "*"), app, selectors.get("status", "*"), field
 
 
+def timeout_scope_options(selectors, field):
+    if field.partition(".")[0] == "timeouts" and selectors.get("status") == "*":
+        return {"status_explicit": True}
+    return {}
+
+
 def assign_setting(directory, setting, parts):
     # @implements s-tc0142
     # @implements s-p7mj3v
@@ -448,8 +454,10 @@ def assign_setting(directory, setting, parts):
     # @implements s-y6k3jb
     # @implements s-t8z4mc
     # @implements s-a9m5gt
+    # @implements s-d8z7qh
     # @tested-by #ut-w4fz8v
     # @tested-by #ut-n8m6k2
+    # @tested-by #ut-d2r4j8
     # #im-17ca49de
     selectors, field = split_field_path(setting)
     if not field:
@@ -479,17 +487,25 @@ def assign_setting(directory, setting, parts):
             set_colors(directory, directory_glob, target_app, channel, {state: color})
         return
 
-    set_scoped_variable(directory, *configuration_scope(selectors, field), value)
+    set_scoped_variable(
+        directory, *configuration_scope(selectors, field), value,
+        **timeout_scope_options(selectors, field),
+    )
 
 
 def clear_setting(directory, setting):
     # @implements s-f84n2p
+    # @implements s-u7p3xa
     # @tested-by #ut-r3nv6q
+    # @tested-by #ut-r5g3x6
     # #im-4d790a53
     selectors, field = split_field_path(setting)
     if not field:
         raise ValueError("provide a configuration field after the selectors")
-    clear_scoped_variable(directory, *configuration_scope(selectors, field))
+    clear_scoped_variable(
+        directory, *configuration_scope(selectors, field),
+        **timeout_scope_options(selectors, field),
+    )
 
 
 def edit_session_state(directory, address, parts):
@@ -512,14 +528,15 @@ def edit_session_state(directory, address, parts):
 
 
 def home_defaults():
-    text = Path(__file__).with_name("tuicolors_default.yml").read_text(encoding="utf-8")
+    text = Path(__file__).with_name("tuicolors_default").read_text(encoding="utf-8")
     base, _ = parse_yaml(text)
+    try:
+        previous = read_yaml(Path.home() / ".tuicolors", allow_sequence=True)
+    except (OSError, ValueError):
+        previous = {}
     settings = base
     for app in APPS:
-        module = app_module(app)
-        restore = getattr(module, "restore_defaults", None)
-        if restore is not None:
-            settings = restore(settings)
+        settings = restore_app_defaults(settings, previous, app_module(app))
     return text if settings == base else yaml.safe_dump(settings, sort_keys=False, allow_unicode=True)
 
 
@@ -683,7 +700,7 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
                 # @implements s-tc0160
                 # @tested-by #ut-w6cj9g
                 # #im-ec4612b7
-                module.configure(executable, install=args.command == "install")
+                configure_app(module, executable, install=args.command == "install")
         return 0
     except (OSError, RuntimeError, ValueError, OverflowError) as exc:
         print(f"tuicolors: {exc}", file=sys.stderr)

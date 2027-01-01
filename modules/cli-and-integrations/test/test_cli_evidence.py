@@ -39,7 +39,7 @@ class CliEvidenceTests(unittest.TestCase):
         self.config = self.directory / ".tuicolors"
         self.registry = self.home / "config/tuicolors/themes"
         self.registry.mkdir(parents=True)
-        self.history = self.home / "state/tuicolors/theme-history.yml"
+        self.history = self.home / "state/tuicolors/theme-history"
         self.codex = self.home / ".codex/hooks.json"
         env = patch.dict(os.environ, {
             "HOME": str(self.home),
@@ -75,6 +75,7 @@ class CliEvidenceTests(unittest.TestCase):
         )
 
     # @proves s-c4tb8w
+    # @proves s-pd3k8n
     # {#ut-7g4k6m}
     def test_picker_previews_palette_layers_with_optional_visual_overlays(self):
         self.install_palette("shore")
@@ -95,11 +96,16 @@ class CliEvidenceTests(unittest.TestCase):
             "theme:\n"
             "  darker:\n"
             "    colors: $theme.darker.palette.black\n"
-            "    palette: {black: {bg: navy, font: null}}\n",
+            "    palette:\n"
+            "      black: {bg: navy, font: null}\n"
+            "      red: {bg: $theme.darker.palette.black.bg, font: [red, white]}\n",
             encoding="utf-8",
         )
         self.assertEqual(theme_preview("paired", self.directory), {
-            "lighter": {}, "darker": {"bg": "#000080"},
+            "lighter": {}, "darker": {"bg": "#000080", "palette": {
+                "black": {"bg": "#000080"},
+                "red": {"bg": "#000080", "font": "#ff0000"},
+            }},
         })
         (self.registry / "nested.yml").write_text(
             "theme:\n"
@@ -202,6 +208,51 @@ class CliEvidenceTests(unittest.TestCase):
              "app(codex).state-file": str(self.directory / "run-state.yml")})
         with self.assertRaisesRegex(ValueError, "unknown field"):
             inspection.describe(self.directory, ["app(codex).status(working).custom.name"], "zsh")
+
+    # @proves s-q9p3dw
+    # @proves s-tc0112
+    # @proves s-g8v5dm
+    # @proves s-tc0115
+    # {#it-m6a4xq}
+    def test_describe_inspects_activity_rules_and_recorded_status(self):
+        self.install_palette("shore")
+        self.config.write_text(
+            "include: shore\n"
+            "app(codex):\n"
+            "  status(blocked):\n"
+            "    colors: [$theme.lighter, $theme.darker]\n"
+            "    cursor: {colors: {bg: white, font: black}}\n"
+            "  status(blocked-interacted):\n"
+            "    colors: $theme.darker.colors\n"
+            "    cursor: {colors: {bg: red, font: white}}\n"
+            "  status(blocked-idle): $status(blocked)\n"
+            "  status(blocked-idle-1): {colors: {bg: red}}\n",
+            encoding="utf-8",
+        )
+        state = self.directory / ".tuicolors-state"
+        state.write_text("states:\n- codex:\n  - live: blocked\n")
+        before = state.read_bytes()
+        fields = [
+            "colors",
+            "app(codex).status(blocked-interacted).colors",
+            "app(codex).status(blocked-idle).colors",
+            "app(codex).status(blocked-idle).cursor.colors",
+            "app(codex).status(blocked-idle-1).colors.bg",
+        ]
+        with patch.dict(os.environ, {"CODEX_SESSION_ID": "live"}):
+            result = yaml.safe_load(
+                inspection.describe(self.directory, fields, "codex"),
+            )
+        self.assertEqual(result, dict(zip(fields, [
+            {"bg": ["#ffffff", 500, "#000080", 500],
+             "font": ["#000000", 500, "#ffffff", 500]},
+            {"bg": "#000080", "font": "#ffffff"},
+            {"bg": ["#ffffff", 500, "#000080", 500],
+             "font": ["#000000", 500, "#ffffff", 500]},
+            {"bg": "#ffffff", "font": "#000000"},
+            "#ff0000",
+        ])))
+        self.assertEqual(state.read_bytes(), before)
 
     # @proves s-q5a4x8
     # @proves s-k7b9x2
@@ -480,7 +531,7 @@ class CliEvidenceTests(unittest.TestCase):
             {"type": "command", "command": "tuicolors hook"},
         ]}]}}
         self.codex.write_text(json.dumps(hooks))
-        theme = self.registry / "example.yml"
+        theme = self.registry / "example"
         theme.write_text("theme: {lighter: {colors: {bg: white}}}\n")
         state = self.directory / ".tuicolors-state"
         state.write_text("states: []\n")
@@ -492,7 +543,8 @@ class CliEvidenceTests(unittest.TestCase):
         replacements = []
 
         def observe(temporary, destination):
-            replacements.append((destination, destination.read_bytes(), temporary.read_bytes()))
+            if destination in (home_config, self.config):
+                replacements.append((destination, destination.read_bytes(), temporary.read_bytes()))
             return replace(temporary, destination)
 
         with patch.object(Path, "replace", new=observe):
@@ -500,11 +552,8 @@ class CliEvidenceTests(unittest.TestCase):
             cli.reset_config(self.directory)
         restored = yaml.safe_load(home_config.read_text())
         self.assertIn({"include": "default"}, restored)
-        scopes = [entry["dir(*)"] for entry in restored if "dir(*)" in entry]
-        self.assertEqual(len(scopes), 1)
-        self.assertEqual(scopes[0]["app(codex)"], [
-            {"status(blocked)": ["$status(completed)", "$status(working)"]},
-        ])
+        self.assertEqual(restored[0], {"include": "app_codex"})
+        self.assertTrue((self.registry / "app_codex").is_file())
         self.assertEqual(self.config.read_bytes(), b"")
         self.assertEqual(replacements, [
             (home_config, b"description: local\n", home_config.read_bytes()),
@@ -625,6 +674,26 @@ class CliEvidenceTests(unittest.TestCase):
             self.assertEqual(cli.main(["uninstall", "zsh"], executable=executable), 0)
         codex.configure.assert_called_once_with(executable, install=True)
         zsh.configure.assert_called_once_with(executable, install=False)
+
+    # @proves s-f7z3wk
+    # {#it-t6p8cw}
+    def test_install_registers_a_non_codex_package_theme(self):
+        package = self.directory / "zsh"
+        package.mkdir()
+        config = self.home / ".tuicolors"
+        config.write_text("- include: default\n- description: mine\n")
+        theme = package / "theme.yml"
+        theme.write_text("theme: {description: My shell}\n")
+        module = SimpleNamespace(__file__=str(package / "__init__.py"), configure=Mock())
+        with patch.object(cli, "app_module", return_value=module):
+            for _ in range(2):
+                code, _, error = self.invoke("install", "zsh")
+                self.assertEqual(code, 0, error)
+        self.assertEqual(module.configure.call_count, 2)
+        self.assertEqual((self.registry / "app_zsh").read_bytes(), theme.read_bytes())
+        self.assertEqual(yaml.safe_load(config.read_text()), [
+            {"include": "app_zsh"}, {"include": "default"}, {"description": "mine"},
+        ])
 
     # @proves s-k3qy6f
     # @proves s-y5rc8m
@@ -817,19 +886,21 @@ class CliEvidenceTests(unittest.TestCase):
     # {#ut-b6r3mg}
     def test_find_themes_follows_readable_branches_of_a_composed_theme(self):
         themes = {
-            "a_composite.yml": "- description: Mixed visual settings\n"
+            "a_composite": "- description: Mixed visual settings\n"
                                "- include: missing\n"
                                "- include: broken\n"
                                "- include: a_composite\n"
                                "- cursor: {shape: bar}\n"
                                "- app(editor):\n"
-                               "  - include: ./component.yaml\n",
-            "component.yaml": "include: nested_wallpaper\n",
-            "nested_wallpaper.yml": "status(night): {wallpaper: image.png}\n",
-            "broken.yml": "invalid YAML: [",
+                               "  - include: ./parts/component\n",
+            "parts/component": "include: nested_wallpaper\n",
+            "nested_wallpaper": "status(night): {wallpaper: image.png}\n",
+            "broken": "invalid YAML: [",
         }
         for name, definition in themes.items():
-            (self.registry / name).write_text(definition)
+            destination = self.registry / name
+            destination.parent.mkdir(exist_ok=True)
+            destination.write_text(definition)
 
         for pattern, expected in (
             ("image.png", {"a_composite": "Mixed visual settings",
@@ -980,12 +1051,82 @@ class CliEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "order"):
             inspection.describe(self.directory, ["status(working).app(codex).colors"], "codex")
 
+    # @proves s-d8z7qh
+    # {#ut-d2r4j8}
+    def test_set_idle_timeouts_in_specific_and_wildcard_status_scopes(self):
+        self.config.write_text("app(codex): {timeouts: {idle: [120000]}}\n")
+        target = ("in", str(self.directory))
+        self.assertEqual(self.invoke(
+            "set", "app(codex).status(*).timeouts.idle", "[60000]", *target,
+        ), (0, "", ""))
+        self.assertEqual(self.invoke(
+            "set", "app(codex).status(blocked).timeouts.idle", "[30000]",
+            *target,
+        ), (0, "", ""))
+        settings = Config(self.directory).for_app("codex")
+        self.assertEqual(settings.idle_timeouts, (120.0,))
+        self.assertEqual(settings.idle_timeouts_for("working"), (60.0,))
+        self.assertEqual(settings.idle_timeouts_for("blocked"), (30.0,))
+
+    # @proves s-u7p3xa
+    # {#ut-r5g3x6}
+    def test_clear_status_idle_timeouts_restores_inherited_thresholds(self):
+        self.config.write_text(
+            "app(codex):\n"
+            "  timeouts: {idle: [120000]}\n"
+            "  status(*): {timeouts: {idle: [60000]}}\n"
+            "  status(blocked): {timeouts: {idle: []}, colors: {bg: blue}}\n"
+        )
+        target = ("in", str(self.directory))
+        self.assertEqual(self.invoke(
+            "clear", "app(codex).status(blocked).timeouts.idle", *target,
+        ), (0, "", ""))
+        settings = Config(self.directory).for_app("codex")
+        self.assertEqual(settings.idle_timeouts_for("blocked"), (60.0,))
+        self.assertEqual(settings.color("blocked"), [("blue", None)])
+        self.assertEqual(self.invoke(
+            "clear", "app(codex).status(*).timeouts.idle", *target,
+        ), (0, "", ""))
+        settings = Config(self.directory).for_app("codex")
+        self.assertEqual(settings.idle_timeouts, (120.0,))
+        self.assertEqual(settings.idle_timeouts_for("blocked"), (120.0,))
+
+    # @proves s-f5n8yk
+    # {#ut-z6m9p2}
+    def test_describe_status_idle_timeouts_uses_effective_milliseconds(self):
+        (self.home / ".tuicolors").write_text(
+            "timeouts: {idle: [120000, 600000]}\n"
+        )
+        self.config.write_text(
+            "app(codex):\n"
+            "  status(blocked): {timeouts: {idle: [30000, 60000.5]}}\n"
+            "  status(completed): {timeouts: {idle: []}}\n"
+        )
+        for status, expected in (
+            ("blocked", [30000, 60000.5]), ("completed", []),
+            ("working", [120000, 600000]),
+        ):
+            with self.subTest(status=status):
+                field = (f"dir({self.directory}).app(codex)"
+                         f".status({status}).timeouts.idle")
+                code, output, error = self.invoke("describe", field)
+                self.assertEqual((code, error), (0, ""))
+                self.assertEqual(yaml.safe_load(output), expected)
+
+        with self.config.open("a", encoding="utf-8") as settings:
+            settings.write("timeouts: {idle: [90000]}\n")
+        field = (f"dir({self.directory}).app(codex)"
+                 ".status(blocked).timeouts.idle")
+        code, output, error = self.invoke("describe", field)
+        self.assertEqual((code, error), (0, ""))
+        self.assertEqual(yaml.safe_load(output), [90000])
+
     # @proves s-tc0162
     # @proves s-tc0163
     # @proves s-tc0164
     # {#ut-d6v9kp}
     def test_bundled_home_config_sets_status_roles_and_state_file(self):
-        template = Path(cli.__file__).with_name("tuicolors_default.yml")
+        template = Path(cli.__file__).with_name("tuicolors_default")
         (self.home / ".tuicolors").write_bytes(template.read_bytes())
         app = Config(self.directory).for_app("custom")
         self.assertEqual(app.path, self.directory / ".tuicolors-state")
@@ -1001,6 +1142,8 @@ class CliEvidenceTests(unittest.TestCase):
     def test_command_manual_specifies_invocations_defaults_and_examples(self):
         manual = (ROOT / "man/man1/tuicolors.1").read_text()
         self.assertIn(".Dt TUICOLORS 1", manual)
+        self.assertIn("Terminal input and inactivity select the activity statuses described in\n"
+                      ".Xr tuicolors 5 .", manual)
         for command in (
             "run", "restart", "set", "clear", "pick", "color", "statefile",
             "state", "setup", "install", "uninstall", "theme install",
@@ -1027,6 +1170,20 @@ class CliEvidenceTests(unittest.TestCase):
     # @proves s-u6c4x2
     # @proves s-k2j8vr
     # @proves s-j7m4qh
+    # @proves s-c8m3va
+    # @proves s-q7m4vf
+    # @proves s-n6j8rx
+    # @proves s-b6v9fk
+    # @proves s-r5k3bw
+    # @proves s-c4m9kx
+    # @proves s-v7r2nj
+    # @proves s-h3p8wz
+    # @proves s-f6t2nr
+    # @proves s-q6k2nm
+    # @proves s-r4v8bc
+    # @proves s-h6v3qf
+    # @proves s-y9d2sr
+    # @proves s-k3r8mz
     # {#ut-j4rm8c}
     def test_configuration_manual_documents_behavior_and_formats(self):
         manual = (ROOT / "man/man5/tuicolors.5").read_text()
@@ -1052,6 +1209,54 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertIn("preserves the pattern's internal frame timing", manual)
         self.assertIn("[[red, lime, stop], 2000, blue, stop]", manual)
         self.assertIn("red for 500 ms, green for 1500 ms, then blue indefinitely", manual)
+        self.assertIn(".Sh ACTIVITY STATUSES", manual)
+        activity = manual.split(".Sh ACTIVITY STATUSES\n", 1)[1]
+        self.assertIn("Input in the monitored terminal selects", activity)
+        self.assertIn("Display rules match the displayed status name.",
+                      activity)
+        self.assertIn(".Ql status(blocked)\ndoes not match\n"
+                      ".Ic blocked-interacted .", activity)
+        self.assertIn(
+            "- status(blocked*): {colors: {bg: red, font: white}}\n"
+            "- status(blocked-interacted): {colors: {bg: blue}}\n",
+            activity,
+        )
+        self.assertIn(".Ic -idle-1", activity)
+        self.assertIn(".Ic -idle-2", activity)
+        self.assertIn(".Ic -interacted-idle", activity)
+        self.assertIn(".Ic -interacted-idle-1", activity)
+        self.assertIn(".Ic -interacted-idle-2", activity)
+        self.assertIn("Before the first keypress, timeout rules match the "
+                      "reported status.", activity)
+        self.assertIn("After a keypress, timeout rules match the reported "
+                      "status with", activity)
+        self.assertIn("Each schedule applies throughout its own idle levels.",
+                      activity)
+        self.assertIn(".Pa ~/.tuicolors", activity)
+        self.assertIn("in a directory, app, or status scope", activity)
+        self.assertIn("An explicit empty list disables inherited idle thresholds",
+                      activity)
+        self.assertIn("milliseconds from entry into the base status", activity)
+        self.assertIn("most recent observed terminal input", activity)
+        example = activity.split(".Bd -literal -offset indent\n", 1)[1]
+        settings = yaml.safe_load(example.split(".Ed\n", 1)[0])
+        self.assertEqual(settings[0]["timeouts"]["idle"], [120000, 600000, 900000])
+        app = settings[1]["app(codex)"]
+        self.assertEqual(app["status(blocked)"]["colors"], [
+            "$theme.lighter", "$theme.darker",
+        ])
+        self.assertEqual(app["status(blocked)"]["timeouts"]["idle"],
+                         [30000, 120000])
+        self.assertEqual(app["status(blocked-interacted)"]["colors"],
+                         "$theme.darker.colors")
+        self.assertEqual(app["status(blocked-interacted)"]["timeouts"]["idle"],
+                         [15000, 60000])
+        self.assertEqual(app["status(blocked-idle)"], "$status(blocked)")
+        self.assertIn("status(blocked-idle-1)", app)
+        self.assertIn(
+            "- status(blocked*): {timeouts: {idle: [1, 2, 3, 4]}}\n",
+            activity,
+        )
 
     # @proves s-a9dp4w
     # {#it-t6qp3x}

@@ -33,6 +33,12 @@ Statement ids: complete
 * {#s-pr7x2g <m-v7q9jm,m-p7k2za} The checkout installer registers the bundled Visual Styles Theme Pack.
 * {#s-x9m3p2 <m-v7q9jm,m-p7k2za} The npm distribution includes the Visual Styles Theme Pack for registration by the launcher.
 * {#s-a9z6t4 <m-v7q9jm,m-p7k2za} The Homebrew formula installs the Visual Styles Theme Pack as bundled package data.
+* {#s-m9j4pz <m-c4p8vy,arch} The checkout installer makes the bundled `app_codex` theme available to the installed Codex integration.
+* {#s-t5w7nk <m-c4p8vy,arch} The npm distribution includes the bundled `app_codex` theme as Codex integration data.
+* {#s-b4q8ht <m-c4p8vy,arch} The Homebrew formula makes the bundled `app_codex` theme available to the installed Codex integration.
+* {#s-w4j2xp <m-r9w7kx} The npm distribution ships the Codex installer and its default theme together in the importable Codex integration package.
+* {#s-p4q8mv <m-e5c7az} Distributions ship each built-in integration in its own importable application package.
+* {#s-t3n7yx <m-j8r4ky} Distributions bundle the stock, visual, and Coolors theme files under their extensionless theme names.
 
 ## Visual Styles Theme Pack
 

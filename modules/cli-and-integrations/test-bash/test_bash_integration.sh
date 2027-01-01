@@ -29,7 +29,7 @@ if [[ ${1-} == --callbacks ]]; then
     exit
 fi
 
-export TUICOLORS_BASH_SCRIPT="$(pwd)/../src/tuicolors_apps/bash.bash"
+export TUICOLORS_BASH_SCRIPT="$(pwd)/../src/tuicolors_apps/bash/setup.bash"
 system_bash=/bin/bash
 available_bash=$(command -v bash)
 bash_executables=("$available_bash")

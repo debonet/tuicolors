@@ -6,6 +6,7 @@ import select
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -37,7 +38,7 @@ class ShellIntegrationTests(unittest.TestCase):
             "#!/bin/sh\n"
             "case \"$1\" in\n"
             f"  _shell-path) printf '%s\\n' "
-            f"{shlex.quote(str(script_path('bash').parent))}/\"$2.$2\" ;;\n"
+            f"{shlex.quote(str(script_path('bash').parents[1]))}/\"$2/setup.$2\" ;;\n"
             "  _supports_terminal) printf 'supports-terminal\\n' >> \"$HOME/events\"; "
             "exit \"${TUICOLORS_TEST_SUPPORT_EXIT-0}\" ;;\n"
             "  *) printf '%s\\n' \"$*\" >> \"$HOME/events\" ;;\n"
@@ -45,6 +46,20 @@ class ShellIntegrationTests(unittest.TestCase):
             "if [ \"$1\" = _shell-event ] && [ \"${4-}\" = after ]; then exit \"$5\"; fi\n"
         )
         self.binary.chmod(0o755)
+
+    # @proves s-z8m6yk
+    # {#ut-q8c3mf}
+    def test_cli_returns_setup_script_in_each_shell_package(self):
+        packages = ROOT / "modules/cli-and-integrations/src/tuicolors_apps"
+        for shell in ("bash", "fish", "tcsh", "zsh"):
+            with self.subTest(shell=shell):
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "bin/tuicolors"), "_shell-path", shell],
+                    cwd=self.home, check=True, capture_output=True, text=True,
+                )
+                script = Path(result.stdout.strip())
+                self.assertEqual(script, packages / shell / f"setup.{shell}")
+                self.assertTrue(script.is_file())
 
     # @proves s-tc0165
     # @proves s-a6gn8x

@@ -12,6 +12,7 @@ from tuicolors_bootstrap import ROOT, add_module_paths
 add_module_paths()
 
 from tuicolors_colors import relative_luminance
+from tuicolors_themes import theme_pack_files
 
 
 PACK = ROOT / "theme-packs" / "coolors-trending"
@@ -23,7 +24,7 @@ class CoolorsThemePackTests(unittest.TestCase):
     def test_bundled_palette_roles_are_separate_from_stock_and_coolors_themes(self):
         roots = (ROOT / "modules/default-theme-pack", PACK)
         for root in roots:
-            sources = sorted(root.glob("*.yml"))
+            sources = sorted(theme_pack_files(root).values())
             self.assertTrue(sources)
             for source in sources:
                 with self.subTest(theme=source.stem):
@@ -42,10 +43,10 @@ class CoolorsThemePackTests(unittest.TestCase):
     # @proves s-mx9t6c
     # {#it-8mv3qk}
     def test_coolors_pack_uses_distinct_source_palettes_with_legible_colors(self):
-        themes = sorted(PACK.glob("*.yml"))
+        themes = sorted(theme_pack_files(PACK).values())
         self.assertIn(len(themes), range(180, 221))
         stock = ROOT / "modules" / "default-theme-pack"
-        stock_names = {theme.stem for theme in stock.glob("*.yml")}
+        stock_names = {theme.stem for theme in theme_pack_files(stock).values()}
         self.assertTrue(stock_names.isdisjoint(theme.stem for theme in themes))
         palettes = set()
         layouts = set()

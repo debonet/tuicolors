@@ -10,14 +10,30 @@ Statement ids: complete
 * {#s-tc0009 <arch} When the active configuration stops supplying a foreground color, the monitor restores the terminal default foreground.
 * {#s-v5hc8q <m-m7nj2b} The monitor uses the same terminal adapter interface for each supported terminal type.
 
-## Animation and working transitions
+## Activity and working transitions
 
-* {#s-b9s6gf <m-f7r2hp} User input in the monitored terminal stops color animation and displays each channel's first value.
-* {#s-n3z8wd <arch,m-f7r2hp} The current colors stay at their first values until the monitor applies a different directory, application, or state.
+{#d-f4x7zm} **Base context** means the current directory, effective application, and reported application status. The reported status is the base status.
+
+* {#s-j8c7w2 <m-w4c8qp} Verified key input in the monitored terminal selects `<base-status>-interacted` as the effective display status.
+* {#s-h4g9vf <m-w4c8qp,arch} The monitor observes key input through the terminal adapter independently of whether any applied color is animated.
+* {#s-q9f6z2 <m-w4c8qp,arch} Activity changes select display rules without writing a status to the application's state file.
+* {#s-g7k2vn <m-w4c8qp} The monitor measures elapsed idle time from the last verified key input in the current base context, or from entry into that context if no input has been verified.
+* {#s-y6m4jc <m-v6w4np,m-h4z8pk} Before verified key input in the current base context, the monitor uses the idle timeout schedule for the reported base status.
+* {#s-q4r7vk <m-h4z8pk,m-n5w8fz} After verified key input in the current base context, the monitor resolves idle thresholds using only selectors that match `<base-status>-interacted`.
+* {#s-p8b6dw <m-h4z8pk,arch} A transition between idle levels retains the status name used to resolve the idle timeout schedule.
+* {#s-r9d6bc <m-w4c8qp} Idle time selects the highest elapsed configured idle threshold for the effective application, including when no key input has occurred in the current base context.
+* {#s-n4w9kt <m-w4c8qp,m-y8r5jw} Before verified key input in the current base context, the selected idle threshold yields `<base-status>-idle` at index zero and `<base-status>-idle-<index>` at later zero-based indices.
+* {#s-t3d8hy <m-w4c8qp,m-y8r5jw} After verified key input in the current base context, the selected idle threshold yields `<base-status>-interacted-idle` at index zero and `<base-status>-interacted-idle-<index>` at later zero-based indices.
+* {#s-v7m4kq <m-w4c8qp,arch} A base context change returns the effective display status to the base status before applying activity from the new context.
+* {#s-e3w9tx <m-w4c8qp,arch} Reloading configuration within the same base context retains the elapsed idle time.
+* {#s-v4m8qy <m-n5w8fz} The monitor resolves terminal colors for an activity display status using only selectors that match the display status name.
+* {#s-k5p2hd <m-n5w8fz} The monitor resolves status visuals for an activity display status using only selectors that match the display status name.
+* {#s-b9c6rw <m-n5w8fz,arch} When a transition to an activity display status removes the background color the monitor was applying, the monitor restores the terminal default background.
+* {#s-z5n7gf <m-w4c8qp,arch} An activity change within the same base context preserves the running animation schedule when the resolved color plan is unchanged.
 * {#s-m8f5qj <arch,m-f7r2hp} Terminal output leaves color animations running.
-* {#s-g5v7rn <arch,m-t8q3kz} A transition to `working` or `working-*` applies after the same directory, application, and working state have been continuously selected for 200 ms.
+* {#s-p8m4zw <m-w4c8qp,m-t8q3kz} A transition to a base `working` or `working-*` status applies after its base context has been continuously selected for 200 ms.
 * {#s-k7tc9x <arch,m-t8q3kz} While a working transition is pending, the monitor continues displaying the previously applied colors.
-* {#s-h2q6wp <arch,m-t8q3kz} A new selection cancels any pending working transition for the superseded selection.
+* {#s-t3q8rk <m-w4c8qp,m-t8q3kz} A base context change cancels any pending working transition for the superseded context.
 * {#s-v4z8dt <arch,m-t8q3kz} When a completed or error state supersedes a pending working transition, the monitor applies that state's normal color rules without the working delay.
 
 ## Repaint timing
@@ -41,7 +57,7 @@ Statement ids: complete
 * {#s-v6p2da <m-p7k2za,arch} The monitor applies the effective status palette through the adapter's optional `set_palette_color(fd, index, color)` operation.
 * {#s-w8r3cf <m-p7k2za,arch} The monitor maps black, red, green, yellow, blue, purple, cyan, and white to indices 0 through 7 in that order.
 * {#s-n2j8tx <m-p7k2za,arch} Each index uses the resolved `palette.<name>.font` pattern when supplied and otherwise uses `palette.<name>.bg`.
-* {#s-f6k2vg <m-p7k2za,arch} Palette sequences play with the applied status' other color sequences and hold their first values on user input.
+* {#s-j6h4gd <m-w4c8qp,m-p7k2za} Palette sequences play with the other color sequences of the effective display status.
 * {#s-y3z7mc <m-p7k2za,arch} When an applied palette slot ceases to apply, including when a monitor exits for restart, the monitor passes `None` for that slot to restore the adapter's default.
 * {#s-q5r8ny <arch,m-p7k2za} The monitor leaves palette slots that it has never changed untouched.
 
@@ -49,8 +65,8 @@ Statement ids: complete
 
 * {#s-tm2m8e <m-h6m4vs,arch} Cursor shape, cursor color, title, wallpaper, and shader follow the effective settings of the monitor's applied status, including the existing working delay.
 * {#s-tm2m8f <m-h6m4vs,arch} A configuration reload updates the visual settings of the active status.
-* {#s-tm2m8g <m-h6m4vs,arch} Cursor color follows the same frame timing and first-frame hold on user input as the other animated colors.
-* {#s-tm2m8h <m-h6m4vs,arch} Changing or pausing the cursor color sequence leaves native cursor blinking under the control of the cursor shape setting.
+* {#s-b6p9kc <m-w4c8qp,m-h6m4vs} Cursor color follows the frame timing of its effective color sequence through activity status changes.
+* {#s-y2h8kd <m-w4c8qp,m-h6m4vs} Changing the cursor color sequence leaves native cursor blinking under the control of the cursor shape setting.
 * {#s-rq73cv <m-n8c4yp,arch} The monitor sends `cursor.colors.bg` frames to the adapter's optional `set_cursor_color(fd, color)` operation.
 * {#s-mb82nf <m-n8c4yp,arch} The monitor sends `cursor.colors.font` frames to the adapter's optional `set_cursor_font(fd, color)` operation.
 * {#s-ff63zd <m-n8c4yp,arch} Each cursor color channel animates on its own timeline when the adapter provides its operation.

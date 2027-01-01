@@ -16,6 +16,7 @@ from tuicolors_bootstrap import ROOT, add_module_paths
 add_module_paths()
 
 from tuicolors_colors import relative_luminance
+from tuicolors_themes import theme_pack_files
 
 
 class CoolorsPaletteDataTests(unittest.TestCase):
@@ -25,7 +26,7 @@ class CoolorsPaletteDataTests(unittest.TestCase):
     def test_each_variant_has_eight_paired_roles_with_legible_ansi_colors(self):
         directory = ROOT / "theme-packs" / "coolors-trending"
         roles = {"black", "red", "green", "yellow", "blue", "purple", "cyan", "white"}
-        for path in sorted(directory.glob("*.yml")):
+        for path in sorted(theme_pack_files(directory).values()):
             theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
             for name in ("lighter", "darker"):
                 with self.subTest(theme=path.stem, variant=name):
@@ -50,8 +51,8 @@ class CoolorsPaletteDataTests(unittest.TestCase):
     # {#ut-j6p4ke}
     def test_cobalt_denim_is_a_palette_variant_pair_in_the_coolors_pack(self):
         directory = ROOT / "theme-packs" / "coolors-trending"
-        names = sorted(directory.glob("*.yml"))
-        source = directory / "cobalt_denim.yml"
+        names = sorted(theme_pack_files(directory).values())
+        source = directory / "cobalt_denim"
         self.assertIn(source, names)
         self.assertIn(len(names), range(180, 221))
         sources = set()
@@ -84,7 +85,7 @@ class CoolorsPaletteDataTests(unittest.TestCase):
     # {#ut-a4f9k2}
     def test_cursor_colors_are_legible_and_coordinate_across_the_pack(self):
         directory = ROOT / "theme-packs" / "coolors-trending"
-        for path in sorted(directory.glob("*.yml")):
+        for path in sorted(theme_pack_files(directory).values()):
             content = path.read_text(encoding="utf-8")
             swatches = set(content.splitlines()[0].rsplit("/", 1)[1].split("-"))
             theme = yaml.safe_load(content)["theme"]

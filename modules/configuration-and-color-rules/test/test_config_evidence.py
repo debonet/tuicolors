@@ -63,6 +63,258 @@ class ConfigurationEvidenceTests(unittest.TestCase):
     def app(self, name="editor", directory=None):
         return Config(directory or self.project).for_app(name)
 
+    # @proves s-v8m4qa
+    # @proves s-f4d2nk
+    # @proves s-y9w5pq
+    # {#ut-s4y7bc}
+    def test_idle_timeouts_follow_directory_and_app_scopes(self):
+        self.assertEqual(self.app().idle_timeouts, ())
+        self.write(self.home_config, {"timeouts": {"idle": [120000, 600000]}})
+        self.write(self.local, {
+            "app(editor)": {"timeouts": {"idle": [125, 700]}},
+            "dir(child)": {"app(editor)": {"timeouts": {"idle": []}}},
+            "app(viewer)": {"timeouts": {"other": 100}},
+        })
+        self.assertEqual(self.app().idle_timeouts, (.125, .7))
+        self.assertEqual(self.app(directory=self.child).idle_timeouts, ())
+        self.assertEqual(self.app("viewer", self.child).idle_timeouts,
+                         (120.0, 600.0))
+        configuration.set_scoped_variable(
+            self.project, "*", "editor", "*", "timeouts.idle", [950],
+        )
+        configuration.set_scoped_variable(
+            self.project, "*", "editor", "working", "colors.bg", "blue",
+        )
+        self.assertEqual(self.app().idle_timeouts, (.95,))
+        configuration.clear_scoped_variable(
+            self.project, "*", "editor", "*", "timeouts.idle",
+        )
+        self.assertEqual(self.app().idle_timeouts, (120.0, 600.0))
+
+    # @proves s-v6h4q8
+    # {#ut-j2k7vm}
+    def test_status_accepts_idle_thresholds_and_checks_their_location(self):
+        source = "status(blocked):\n  timeouts:\n    idle: "
+        self.local.write_text(source + "[900, 1800]\n", encoding="utf-8")
+        self.assertEqual(self.app().idle_timeouts_for("blocked"), (.9, 1.8))
+        self.local.write_text(source + "[900, 900]\n", encoding="utf-8")
+        with self.assertRaisesRegex(
+            ValueError, r"\.tuicolors:3:.*timeouts\.idle.*increasing",
+        ):
+            self.app()
+
+    # @proves s-b9r5kw
+    # @proves s-j6a4hx
+    # @proves s-z8f4kp
+    # @proves s-t8n3jy
+    # {#ut-f8h3nq}
+    def test_status_timeout_resolution_follows_scopes_order_and_family(self):
+        self.assertEqual(self.app().idle_timeouts_for("blocked"), ())
+        self.write(self.home_config, {"status(working)": {
+            "timeouts": {"idle": [250]},
+        }})
+        self.assertEqual(self.app("zsh").idle_timeouts_for("working-build"),
+                         (.25,))
+        self.assertEqual(self.app("zsh").idle_timeouts_for(
+            "working-build-interacted", fallback=False,
+        ), ())
+        self.assertEqual(self.app().idle_timeouts_for("working-build"), ())
+
+        self.write(self.local, {"app(zsh)": [
+            {"timeouts": {"idle": [1000]}},
+            {"status(working-*)": {"timeouts": {"idle": [500]}}},
+            {"status(working-build)": {"timeouts": {"idle": []}}},
+            {"status(working-build-interacted)": {
+                "timeouts": {"idle": [600, 1200]},
+            }},
+            {"status(blocked)": {"timeouts": {"idle": [700]}}},
+            {"dir(child)": {"timeouts": {"idle": [800]}}},
+        ]})
+        app = self.app("zsh")
+        self.assertEqual(app.idle_timeouts, (1.0,))
+        self.assertEqual(app.idle_timeouts_for("working-build"), ())
+        self.assertEqual(app.idle_timeouts_for("working-test"), (.5,))
+        self.assertEqual(app.idle_timeouts_for(
+            "working-test-interacted", fallback=False,
+        ), (.5,))
+        self.assertEqual(app.idle_timeouts_for(
+            "working-build-interacted", fallback=False,
+        ), (.6, 1.2))
+        self.assertEqual(app.idle_timeouts_for("blocked"), (.7,))
+        self.assertEqual(app.idle_timeouts_for("completed"), (1.0,))
+        self.assertEqual(app.idle_timeouts_for(
+            "completed-interacted", fallback=False,
+        ), (1.0,))
+        self.assertEqual(
+            self.app("zsh", self.child).idle_timeouts_for("blocked"), (.8,),
+        )
+
+    # @proves s-r4x8mk
+    # {#ut-k9x4hn}
+    def test_setting_status_timeouts_preserves_app_wide_values(self):
+        self.write(self.local, {"app(editor)": {"timeouts": {"idle": [1000]}}})
+        configuration.set_scoped_variable(
+            self.project, "*", "editor", "*", "timeouts.idle", [1500],
+            status_explicit=True,
+        )
+        configuration.set_scoped_variable(
+            self.project, "*", "editor", "blocked", "timeouts.idle", [2000],
+        )
+        app = self.app()
+        self.assertEqual(app.idle_timeouts, (1.0,))
+        self.assertEqual(app.idle_timeouts_for("completed"), (1.5,))
+        self.assertEqual(app.idle_timeouts_for("blocked"), (2.0,))
+
+    # @proves s-c3q7xm
+    # {#ut-j5r8hv}
+    def test_clearing_status_timeouts_restores_inherited_values(self):
+        self.write(self.local, {"dir(*)": {"app(editor)": {
+            "timeouts": {"idle": [1000]},
+            "status(*)": {"timeouts": {"idle": [1500]}},
+            "status(blocked)": {"timeouts": {"idle": [2000]}},
+        }}})
+        configuration.clear_scoped_variable(
+            self.project, "*", "editor", "blocked", "timeouts.idle",
+        )
+        self.assertEqual(self.app().idle_timeouts_for("blocked"), (1.5,))
+        configuration.clear_scoped_variable(
+            self.project, "*", "editor", "*", "timeouts.idle",
+            status_explicit=True,
+        )
+        self.assertEqual(self.app().idle_timeouts_for("blocked"), (1.0,))
+        self.assertEqual(self.app().idle_timeouts, (1.0,))
+
+    # @proves s-b6r7wp
+    # {#ut-j6n3tf}
+    def test_invalid_idle_timeouts_report_the_field_location(self):
+        for value in ("20", "[5, 5]", "[10, 5]", "[0]", "[-1]", "[true]",
+                      "[.inf]", "[.nan]", "['20']"):
+            with self.subTest(value=value):
+                self.local.write_text(
+                    "app(editor):\n  timeouts:\n    idle: " + value + "\n",
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(
+                    ValueError, r"\.tuicolors:3:.*timeouts\.idle.*increasing",
+                ):
+                    self.app()
+
+    # @proves s-v5r7hn
+    # {#ut-w6n2gm}
+    def test_strict_status_colors_only_apply_matching_globs(self):
+        self.write(self.home_config, {
+            "status(blocked*)": {"colors": {"bg": "red", "font": "white"}},
+            "status(working)": {"colors": {"font": "green"}},
+        })
+        self.write(self.local, {
+            "status(blocked-interacted)": {"colors": {"bg": "blue"}},
+            "status(blocked)": {"colors": {"bg": "gold"}},
+        })
+        app = self.app("zsh")
+        self.assertEqual(app.color("blocked-interacted", fallback=False),
+                         [("blue", None)])
+        self.assertEqual(app.color("blocked-interacted", channel="font",
+                                   fallback=False), [("white", None)])
+        self.assertEqual(app.color("blocked-idle", fallback=False),
+                         [("red", None)])
+        self.assertIsNone(app.color("working-build-idle", channel="font",
+                                    fallback=False))
+        self.assertEqual(app.color("working-build", channel="font"),
+                         [("green", None)])
+
+    # @proves s-n4c8xf
+    # {#ut-g7x5dn}
+    def test_strict_status_visuals_only_apply_matching_globs(self):
+        self.write(self.home_config, {
+            "status(blocked*)": {"cursor": {"colors": {"bg": "pink"}}},
+        })
+        self.write(self.local, {
+            "status(blocked-interacted)": {"cursor": {"shape": "block"}},
+            "status(blocked)": {"cursor": {"shape": "bar"}},
+            "status(working)": {"cursor": {"colors": {"font": "green"}}},
+            "status(completed)": {"selection": {"colors": {"bg": "white"}}},
+        })
+        app = self.app("zsh")
+        self.assertEqual(app.visuals("blocked-interacted", fallback=False), {
+            "cursor.shape": "block", "cursor.colors.bg": [("pink", None)],
+        })
+        self.assertEqual(app.visuals("working-build-idle", fallback=False), {})
+        self.assertEqual(app.visuals("working-build"), {
+            "cursor.colors.font": [("green", None)],
+            "selection.colors.bg": [("white", None)],
+        })
+        self.assertEqual(app.visuals("blocked-interacted",
+                                     exact_pattern=True), {
+            "cursor.shape": "block",
+        })
+
+    # @proves s-q6v2zc
+    # @proves s-x3m7vh
+    # @proves s-w5q8fn
+    # {#ut-c8h5td}
+    def test_variant_color_sequences_leave_status_visuals_independent(self):
+        self.write(self.local, {
+            "theme": {
+                "lighter": {"colors": {"bg": ["red", "gold"], "font": "navy"},
+                            "cursor": {"shape": "block"}},
+                "darker": {"colors": {"bg": "blue", "font": "pink"},
+                           "cursor": {"shape": "underline"}},
+            },
+            "status(blocked)": {
+                "colors": ["$theme.lighter", 900, "$theme.darker"],
+                "cursor": {"shape": "bar"},
+            },
+            "status(blocked-interacted)": {"colors": "$theme.darker.colors"},
+        })
+        app = self.app()
+        frames = app.color("blocked")
+        self.assertEqual(frames[0][0].frames, (("red", .5), ("gold", .5)))
+        self.assertEqual(frames[0][1], .9)
+        self.assertEqual(frames[1], ("blue", .5))
+        self.assertEqual(app.color("blocked", channel="font"),
+                         [("navy", .9), ("pink", .5)])
+        self.assertEqual(app.visuals("blocked"), {"cursor.shape": "bar"})
+        self.assertEqual(app.color("blocked-interacted"), [("blue", None)])
+        self.assertEqual(app.color("blocked-interacted", channel="font"),
+                         [("pink", None)])
+        self.assertEqual(app.visuals("blocked-interacted"), {})
+
+    # @proves s-c6p4ra
+    # @proves s-u9j7md
+    # @proves s-z5x3yk
+    # {#ut-p9j2fk}
+    def test_scalar_status_alias_copies_resolved_fields_and_reports_cycles(self):
+        self.write(self.home_config, {
+            "status(blocked-idle)": "$status(blocked)",
+            "status(blocked-idle-1)": "$status(blocked-idle)",
+            "status(visual-only-alias)": "$status(visual-only)",
+        })
+        self.write(self.local, {
+            "status(blocked)": {
+                "colors": {"bg": ["navy", 350, "blue"]},
+                "cursor": {"shape": "bar", "colors": {"bg": "white"}},
+                "palette": {"red": {"font": "red"}},
+            },
+            "status(visual-only)": {"cursor": {"shape": "underline"}},
+            "status(cycle-a)": "$status(cycle-b)",
+            "status(cycle-b)": "$status(cycle-a)",
+        })
+        app = self.app()
+        for status in ("blocked-idle", "blocked-idle-1"):
+            self.assertEqual(app.color(status), [("navy", .35), ("blue", .5)])
+            self.assertIsNone(app.color(status, channel="font"))
+            self.assertEqual(app.visuals(status), {
+                "cursor.shape": "bar", "cursor.colors.bg": [("white", None)],
+                "palette.red.font": [("red", None)],
+            })
+        self.assertIsNone(app.color("visual-only-alias"))
+        self.assertEqual(app.visuals("visual-only-alias"),
+                         {"cursor.shape": "underline"})
+        for inspect in (app.color, app.visuals):
+            with self.assertRaisesRegex(ValueError,
+                                        r"\.tuicolors:\d+:.*circular.*reference"):
+                inspect("cycle-a")
+
     # @proves s-k4p7c2
     # @proves s-v6b2n5
     # @proves s-a9q5f2

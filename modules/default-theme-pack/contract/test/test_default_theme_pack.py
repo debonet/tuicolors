@@ -8,19 +8,26 @@ FALLBACK_BACKGROUNDS = {"black": "#000000", "0.64 * gray": "#525252"}
 ANSI_ROLES = {"black", "red", "green", "yellow", "blue", "purple", "cyan", "white"}
 
 
+def stock_themes():
+    return sorted(path for path in PACK.iterdir()
+                  if path.is_file() and not path.suffix and path.name[0].islower())
+
+
 # @proves s-j4mt7k
 # @proves s-tc0083
+# @proves s-b4w9kp
 # {#ut-q5w9hr}
 def test_stock_theme_pack_and_fallback():
-    themes = sorted(PACK.glob("*.yml"))
+    themes = stock_themes()
     assert len(themes) == 21
-    assert PACK / "default.yml" in themes
+    assert not list(PACK.glob("*.yml"))
+    assert PACK / "default" in themes
     for path in themes:
         theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
         assert theme["description"].strip(), path.name
         for variant in ("lighter", "darker"):
             assert all(theme[variant]["colors"][channel] for channel in ("bg", "font")), path.name
-    theme = yaml.safe_load((PACK / "default.yml").read_text(encoding="utf-8"))["theme"]
+    theme = yaml.safe_load((PACK / "default").read_text(encoding="utf-8"))["theme"]
     for variant in ("lighter", "darker"):
         colors = theme[variant]["colors"]
         assert colors["bg"]
@@ -49,7 +56,7 @@ def contrast(first_color, second_color):
 # @proves s-k3t6d9
 # {#ut-h5q2g8}
 def test_stock_cursor_colors_stand_out_from_their_paired_palette():
-    for path in sorted(PACK.glob("*.yml")):
+    for path in stock_themes():
         theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
         for variant in ("lighter", "darker"):
             terminal_bg = theme[variant]["colors"]["bg"]
@@ -64,7 +71,7 @@ def test_stock_cursor_colors_stand_out_from_their_paired_palette():
 # @proves s-h4d9cv
 # {#ut-a7m5n2}
 def test_stock_variants_have_legible_paired_ansi_palettes():
-    for path in sorted(PACK.glob("*.yml")):
+    for path in stock_themes():
         theme = yaml.safe_load(path.read_text(encoding="utf-8"))["theme"]
         for variant in ("lighter", "darker"):
             terminal_bg = theme[variant]["colors"]["bg"]

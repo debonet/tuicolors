@@ -3,8 +3,11 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "bin"))
@@ -14,6 +17,9 @@ from tuicolors_bootstrap import add_module_paths
 add_module_paths()
 
 from tuicolors_apps import codex, zsh
+from tuicolors_apps.codex import install as codex_install
+from tuicolors_config import Config
+import tuicolors_setup as app_setup
 from tuicolors_shell import configure_startup
 
 
@@ -59,10 +65,9 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
                         "$status(working).colors.font"],
         })
 
-    # @proves s-tc0184
-    # @proves s-zp8fx3
+    # @proves s-q5p4zk
     # {#ut-c7q3eu}
-    def test_codex_migration_replaces_generated_pairs_in_place(self):
+    def test_codex_migration_removes_generated_inline_defaults(self):
         old = {
             channel: [f"$status({state}).colors.{channel}"
                       for state in ("working", "completed")]
@@ -76,29 +81,131 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
         for generated in (separate, separate[::-1],
                           [{"status(blocked)": {"colors": old}}],
                           [{"status(blocked)": ["$status(working)",
-                                               "$status(completed)"]}]):
+                                               "$status(completed)"]}], [default]):
             with self.subTest(generated=generated):
                 rows = [earlier, *generated, later]
-                self.assertEqual(codex.migrate_blocked_defaults(rows, default),
-                                 [earlier, default, later])
+                document = [
+                    {"app(codex)": rows},
+                    {"dir(*)": {"app(codex)": rows}},
+                    {"dir(project)": {"app(codex)": generated}},
+                ]
+                self.assertEqual(codex.migrate_defaults(document), [
+                    {"app(codex)": [earlier, later]},
+                    {"dir(*)": {"app(codex)": [earlier, later]}},
+                    document[-1],
+                ])
 
-    # @proves s-n7wq4m
+    # @proves s-t6z3pc
+    # @proves s-w8g5my
+    # @proves s-j2n7vd
     # @proves s-tc0185
+    # @proves s-r9c7ms
     # {#ut-c3q8ah}
     def test_codex_default_preserves_custom_channel_rules(self):
         custom = {"status(blocked)": {"colors": {"bg": "teal"}}}
-        default = {"status(blocked)": ["$status(completed)", "$status(working)"]}
-        document = [{"app(codex)": [custom]}, {"app(zsh)": []}]
-        after = [{"app(codex)": [default, custom]}, {"app(zsh)": []}]
-        self.assertEqual(codex.add_defaults(document), after)
-        self.assertEqual(codex.add_defaults(after), after)
-        fresh = {"dir(*)": {"app(codex)": [default]}}
-        self.assertEqual(codex.add_defaults({}), fresh)
-        self.assertEqual(codex.add_defaults(fresh), fresh)
-        canonical = {"dir(*)": {"app(codex)": [custom]}}
-        self.assertEqual(codex.add_defaults(canonical), {
-            "dir(*)": {"app(codex)": [default, custom]},
-        })
+        include = {"include": "app_codex"}
+        document = [{"include": "default"}, {"app(codex)": [custom]}, {"app(zsh)": []}]
+        manually_positioned = [*document[:1], include, *document[1:]]
+        for current, expected in (
+            ({}, include), (document, [include, *document]),
+            (manually_positioned, manually_positioned),
+            ([include, *manually_positioned], manually_positioned),
+        ):
+            self.assertEqual(app_setup.app_theme_defaults(current, codex, "app_codex"), expected)
+
+    # @proves s-v5j7nq
+    # @proves s-b4r9kh
+    # @proves s-f7z3wk
+    # @proves s-j6t8ra
+    # {#ut-a3c6yk}
+    def test_codex_registers_theme_before_updating_home(self):
+        registry = self.home / "tuicolors" / "themes" / "app_codex"
+        config = self.home / ".tuicolors"
+        executable = self.home / "tuicolors"
+        plain = SimpleNamespace(configure=Mock())
+
+        def check_registered(directory, edit):
+            self.assertTrue(registry.is_file())
+            self.assertEqual(directory, self.home.resolve())
+            self.assertEqual(edit({}), {"include": "app_codex"})
+
+        with patch.dict("os.environ", {
+            "HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home), "CODEX_HOME": str(self.home),
+        }), patch(
+            "tuicolors_config.config_sources", return_value=[config],
+        ):
+            app_setup.configure_app(plain, executable, install=True)
+            plain.configure.assert_called_once_with(executable, install=True)
+            self.assertFalse(config.exists())
+            with patch.object(app_setup, "update_config", side_effect=check_registered):
+                app_setup.configure_app(codex, executable, install=True)
+            custom = "theme:\n  description: Personal Codex rules\n"
+            registry.write_text(custom, encoding="utf-8")
+            app_setup.configure_app(codex, executable, install=True)
+        self.assertEqual(registry.read_text(encoding="utf-8"), custom)
+        document = yaml.safe_load(config.read_text(encoding="utf-8"))
+        self.assertEqual(document[:2], [{"include": "app_codex"}, {"include": "default"}])
+
+    # @proves s-c4w8ge
+    # @proves s-p3n8kr
+    # {#ut-b9f3sz}
+    def test_codex_reset_restores_include_and_missing_theme_with_owned_hooks(self):
+        registry = self.home / "tuicolors" / "themes" / "app_codex"
+        package = self.home / "builder"
+        package.mkdir()
+        (package / "theme").write_text("theme: {description: Builder}\n")
+        builder = SimpleNamespace(__file__=str(package / "__init__.py"))
+        hooks = self.home / "hooks.json"
+        hooks.write_text(json.dumps({"hooks": {"Stop": [
+            {"hooks": [{"command": "tuicolors hook"}]},
+        ]}}), encoding="utf-8")
+        environ = {"HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home),
+                   "CODEX_HOME": str(self.home)}
+        with patch.dict("os.environ", environ):
+            self.assertFalse(registry.exists())
+            self.assertEqual(app_setup.restore_app_defaults({}, {}, codex), {"include": "app_codex"})
+            self.assertTrue(registry.is_file())
+            self.assertEqual(app_setup.restore_app_defaults({}, {}, builder), {})
+            active = {"include": "app_builder"}
+            self.assertEqual(app_setup.restore_app_defaults({}, active, builder), active)
+            self.assertTrue(registry.with_name("app_builder").is_file())
+
+    # @proves s-q6w4mt
+    # @proves s-n6p2fx
+    # @proves s-k3t9dr
+    # @proves s-x8m4jq
+    # @proves s-g5h3nv
+    # @proves s-y7v2pm
+    # @proves s-m4c8rw
+    # @proves s-f4w7jt
+    # {#ut-c7h5mv}
+    def test_bundled_codex_theme_applies_active_variants_and_activity_cues(self):
+        config = self.home / ".tuicolors"
+        config.write_text(yaml.safe_dump([
+            {"include": "app_codex"},
+            {"theme": {"lighter": {"colors": {"bg": "#778899", "font": "#000011"},
+                                   "cursor": {"shape": "bar"}},
+                       "darker": {"colors": {"bg": "#112233", "font": "#ffffff"}}}},
+        ]), encoding="utf-8")
+        with patch.dict("os.environ", {"HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home)}), patch(
+            "tuicolors_config.config_sources", return_value=[config],
+        ):
+            app_setup.register_app_theme(*app_setup.bundled_app_theme(codex))
+            app = Config(self.home, home=self.home).for_app("codex")
+            config.write_text("include: app_codex\n", encoding="utf-8")
+            default_app = Config(self.home, home=self.home).for_app("codex")
+        self.assertEqual(default_app.color("completed", fallback=False), [("black", None)])
+        self.assertEqual(app.color("completed-test", fallback=False), [("#112233", None)])
+        self.assertEqual(app.color("working-test", fallback=False), [("#778899", None)])
+        alternating = [("#778899", 0.5), ("#112233", 0.5)]
+        self.assertEqual(app.color("blocked-test", fallback=False), alternating)
+        self.assertEqual(app.color("blocked-interacted", fallback=False), [("#778899", None)])
+        self.assertEqual(app.color("blocked-interacted", channel="font", fallback=False), [("#000011", None)])
+        visuals = app.visuals("blocked-interacted", fallback=False)
+        self.assertEqual(visuals["cursor.shape"], "bar")
+        self.assertEqual(visuals["cursor.colors.bg"], [("red", 0.5), ("white", 0.5)])
+        self.assertEqual(app.idle_timeouts_for("blocked-interacted", fallback=False), (60.0,))
+        self.assertEqual(app.color("blocked-interacted-idle", fallback=False), alternating)
 
     # @proves s-h3f6wb
     # {#ut-c6r5fa}
@@ -108,9 +215,7 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
         original = {"hooks": {"SessionStart": [user_hook]}, "user_setting": True}
         path.write_text(json.dumps(original), encoding="utf-8")
         executable = self.home / "stable path" / "tuicolors"
-        with patch.dict("os.environ", {}, clear=True), patch.object(
-            codex, "install_defaults",
-        ), patch("sys.stdout", new_callable=io.StringIO):
+        with patch.dict("os.environ", {}, clear=True), patch("sys.stdout", new_callable=io.StringIO):
             codex.configure(executable, install=True, home=self.home)
             first = json.loads(path.read_text(encoding="utf-8"))
             hooks = first["hooks"]
@@ -139,7 +244,7 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
             with self.subTest(event=event), patch(
                 "sys.stdin", io.StringIO(json.dumps(payload)),
             ), patch("sys.stdout", new_callable=io.StringIO) as output, patch.object(
-                codex, "set_state",
+                codex_install, "set_state",
             ) as report:
                 codex.hook()
                 if event == "SessionStart":

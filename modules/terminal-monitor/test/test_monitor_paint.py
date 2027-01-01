@@ -1,8 +1,10 @@
 from contextlib import ExitStack
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 import math
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -49,15 +51,17 @@ class TitlePrefix:
 class TerminalPaintTests(unittest.TestCase):
     def timeline(self, steps, palettes, *, application=None,
                  separate_repaint=True, visuals=None, supports=(),
-                 supports_cursor_shape=None, restart_at=None):
+                 supports_cursor_shape=None, restart_at=None, timeouts=None,
+                 state_path=None):
         directory = ROOT / "tmp"
         context = directory / "terminal.context"
         source = directory / ".tuicolors"
-        state = directory / ".tuicolors-state"
+        state = state_path or directory / ".tuicolors-state"
         nested = directory / "nested-theme.yml"
         writes, observed_apps, errors = [], [], []
         current = None
         clock = iter(steps)
+        timeouts = timeouts or {}
 
         def poll(timeout):
             nonlocal current
@@ -70,12 +74,35 @@ class TerminalPaintTests(unittest.TestCase):
                 raise palette
             status_visuals = (visuals or {}).get(current.revision, {})
 
+            def matches(entries, status):
+                return {
+                    field: value
+                    for pattern, fields in entries.items()
+                    if fnmatchcase(status, pattern)
+                    for field, value in fields.items()
+                }
+
             def for_app(app):
                 if application is not None:
                     self.assertEqual(app, application)
+
+                def color(status, *, channel, fallback=True):
+                    return matches(palette, status).get(channel)
+
+                def idle_timeouts_for(status, *, fallback=True):
+                    revision = current.revision
+                    return timeouts.get(
+                        (revision, status, fallback),
+                        timeouts.get((revision, status), timeouts.get(revision, ())),
+                    )
+
                 return SimpleNamespace(
-                    color=lambda status, *, channel: palette.get(status, {}).get(channel),
-                    visuals=lambda status: status_visuals.get(status, {}),
+                    path=state,
+                    idle_timeouts_for=idle_timeouts_for,
+                    color=color,
+                    visuals=lambda status, *, fallback=True: matches(
+                        status_visuals, status,
+                    ),
                 )
 
             return SimpleNamespace(
@@ -147,8 +174,19 @@ class TerminalPaintTests(unittest.TestCase):
             terminal.get_title = lambda fd: current.raw_title
         if separate_repaint:
             terminal.start_repaint = lambda fd, lock: writes.append((current.time, "repaint", None))
+        watching = False
+
+        def start_watching():
+            nonlocal watching
+            watching = True
+
+        def close_watching():
+            nonlocal watching
+            watching = False
+
         watch = SimpleNamespace(
-            observed=lambda: current.input, start=Mock(), close=Mock(),
+            observed=lambda: watching and current.input,
+            start=start_watching, close=close_watching,
         )
         with ExitStack() as stack:
             stack.enter_context(patch.object(monitor, "Config", side_effect=load))
@@ -204,33 +242,139 @@ class TerminalPaintTests(unittest.TestCase):
             (0.7, "bg", "#ff0000"), (0.7, "font", None),
         ])
 
-    # @proves s-b9s6gf
-    # @proves s-n3z8wd
+    # @proves s-z5n7gf
     # @proves s-m8f5qj
     # @proves s-tc0053
     # {#ut-m7j9rb}
-    def test_tracks_advance_independently_and_freeze_only_on_input(self):
+    def test_tracks_keep_independent_frame_timing_with_shared_activity_rules(self):
         palette = {
             state: {
                 "bg": [("red", 0.1), ("green", 0.1)],
                 "font": [("white", 0.2), ("blue", 0.2)],
-            } for state in ("blocked", "custom")
+            } for state in ("blocked*", "custom")
         }
         writes, _, _ = self.timeline(
             [
                 Step(0.0, "blocked"), Step(0.11, "blocked", output=1),
                 Step(0.22, "blocked", output=2), Step(0.3, "blocked", input=True),
-                Step(0.42, "blocked"), Step(0.53, "custom"), Step(0.64, "custom"),
+                Step(0.41, "blocked"), Step(0.53, "custom"), Step(0.64, "custom"),
             ],
             {0: palette},
         )
         self.assertEqual(writes, [
             (0.0, "bg", "#ff0000"), (0.0, "font", "#ffffff"),
             (0.11, "bg", "#008000"), (0.22, "bg", "#ff0000"),
-            (0.22, "font", "#0000ff"), (0.3, "bg", "#ff0000"),
-            (0.3, "font", "#ffffff"), (0.53, "bg", "#ff0000"),
+            (0.22, "font", "#0000ff"), (0.41, "bg", "#008000"),
+            (0.53, "bg", "#ff0000"),
             (0.53, "font", "#ffffff"), (0.64, "bg", "#008000"),
         ])
+
+    # @proves s-v4m8qy
+    # @proves s-k5p2hd
+    # {#ut-v9c4kp}
+    def test_activity_display_matches_exact_name_and_shared_globs(self):
+        colors = {0: {
+            "blocked*": {"bg": [("red", None)], "font": [("white", None)]},
+            "blocked-interacted": {"bg": [("blue", None)]},
+            "blocked": {"bg": [("red", None)]},
+        }}
+        visuals = {0: {
+            "blocked*": {"cursor.shape": "blinking block"},
+            "blocked": {"cursor.shape": "bar"},
+        }}
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked"), Step(0.1, "blocked", input=True)],
+            colors, visuals=visuals, supports=("cursor.shape",),
+        )
+        self.assertCountEqual(writes, [
+            (0, "bg", "#ff0000"), (0, "font", "#ffffff"),
+            (0, "cursor.shape", "bar"), (0.1, "bg", "#0000ff"),
+            (0.1, "cursor.shape", "blinking block"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-b9c6rw
+    # {#ut-g3s7kx}
+    def test_activity_restores_background_without_a_matching_rule(self):
+        colors = {0: {
+            "blocked": {"bg": [("red", None)]},
+            "completed": {"bg": [("green", None)]},
+        }}
+        writes, _, errors = self.timeline(
+            [Step(0, "blocked"), Step(0.1, "blocked", input=True)], colors,
+        )
+        self.assertEqual(writes, [(0, "bg", "#ff0000"), (0.1, "bg", None)])
+        self.assertEqual(errors, [])
+
+    # @proves s-j8c7w2
+    # @proves s-h4g9vf
+    # @proves s-q9f6z2
+    # @proves s-g7k2vn
+    # @proves s-r9d6bc
+    # @proves s-n4w9kt
+    # @proves s-t3d8hy
+    # @proves s-v7m4kq
+    # @proves s-y6m4jc
+    # @proves s-q4r7vk
+    # @proves s-p8b6dw
+    # {#ut-j6b9fz}
+    def test_highest_idle_level_tracks_elapsed_time_since_input_or_base_change(self):
+        palette = {
+            state: {"bg": [(color, None)]}
+            for state, color in (
+                ("blocked", "black"), ("blocked-interacted", "white"),
+                ("blocked-idle", "red"), ("blocked-idle-1", "blue"),
+                ("blocked-interacted-idle", "yellow"),
+                ("blocked-interacted-idle-1", "purple"),
+                ("blocked-interacted-idle-2", "cyan"),
+            )
+        }
+        with TemporaryDirectory(dir=ROOT / "tmp") as directory:
+            path = Path(directory) / ".tuicolors-state"
+            state_data = b'states:\n  shell:\n    "123": blocked\n'
+            path.write_bytes(state_data)
+            stamp = path.stat().st_mtime_ns
+            writes, _, errors = self.timeline(
+                [Step(0, "blocked"), Step(0.25, "blocked"),
+                 Step(0.5, "blocked"), Step(0.75, "blocked", input=True),
+                 Step(0.875, "blocked"), Step(1, "blocked", input=True),
+                 Step(1.1, "blocked"), Step(1.125, "blocked"),
+                 Step(1.25, "blocked"), Step(1.375, "blocked"),
+                 Step(1.625, "blocked"),
+                 Step(2, "blocked", "editor"), Step(2.25, "blocked", "editor")],
+                {0: palette}, timeouts={
+                    0: (2,), (0, "blocked"): (0.25, 0.5),
+                    (0, "blocked-interacted", False): (0.125, 0.375, 0.625),
+                    (0, "blocked-interacted"): (10,),
+                    (0, "blocked-idle"): (10,),
+                    (0, "blocked-interacted-idle"): (10,),
+                }, state_path=path,
+            )
+            self.assertEqual(path.read_bytes(), state_data)
+            self.assertEqual(path.stat().st_mtime_ns, stamp)
+        self.assertEqual(writes, [
+            (0, "bg", "#000000"), (0.25, "bg", "#ff0000"),
+            (0.5, "bg", "#0000ff"), (0.75, "bg", "#ffffff"),
+            (0.875, "bg", "#ffff00"), (1, "bg", "#ffffff"),
+            (1.125, "bg", "#ffff00"), (1.375, "bg", "#800080"),
+            (1.625, "bg", "#00ffff"),
+            (2, "bg", "#000000"), (2.25, "bg", "#ff0000"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-e3w9tx
+    # {#ut-h4d8xj}
+    def test_reloaded_threshold_uses_time_already_elapsed(self):
+        palette = {
+            "completed": {"bg": [("black", None)]},
+            "completed-idle": {"bg": [("red", None)]},
+        }
+        writes, _, errors = self.timeline(
+            [Step(0), Step(0.2), Step(0.3, revision=1)],
+            {0: palette, 1: palette}, timeouts={0: (1,), 1: (0.25,)},
+        )
+        self.assertEqual(writes, [(0, "bg", "#000000"), (0.3, "bg", "#ff0000")])
+        self.assertEqual(errors, [])
 
     # @proves s-k8p4vb
     # {#ut-c2w7bx}
@@ -262,7 +406,7 @@ class TerminalPaintTests(unittest.TestCase):
     def test_stop_holds_a_color_until_its_enclosing_window_ends(self):
         held_green = ColorWindow((("red", 0.5), ("lime", math.inf)))
         colors = {0: {
-            "completed": {"bg": [(held_green, 2), ("blue", math.inf)]},
+            "completed*": {"bg": [(held_green, 2), ("blue", math.inf)]},
             "error": {"bg": [("yellow", None)]},
         }}
         writes, _, errors = self.timeline(
@@ -282,7 +426,7 @@ class TerminalPaintTests(unittest.TestCase):
         )
         self.assertEqual(writes, [
             (0, "bg", "#ff0000"), (0.5, "bg", "#00ff00"),
-            (1, "bg", "#ff0000"), (2.2, "bg", "#ff0000"),
+            (1.5, "bg", "#00ff00"), (2.2, "bg", "#0000ff"),
         ])
         self.assertEqual(errors, [])
 
@@ -319,9 +463,9 @@ class TerminalPaintTests(unittest.TestCase):
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-g5v7rn
+    # @proves s-p8m4zw
     # @proves s-k7tc9x
-    # @proves s-h2q6wp
+    # @proves s-t3q8rk
     # @proves s-v4z8dt
     # {#ut-g3r8vc}
     def test_working_choices_delay_only_until_a_different_choice_is_selected(self):
@@ -424,13 +568,15 @@ class TerminalPaintTests(unittest.TestCase):
             (0.40, "wallpaper", None),
         ])
 
-    # @proves s-tm2m8g
-    # @proves s-tm2m8h
+    # @proves s-b6p9kc
+    # @proves s-y2h8kd
     # {#ut-r8x6yz}
-    def test_cursor_color_pauses_on_input_without_changing_the_native_shape(self):
-        visuals = {0: {"blocked": {
+    def test_interacted_cursor_color_animates_with_a_shared_native_shape(self):
+        visuals = {0: {"blocked*": {
             "cursor.shape": "blinking block",
             "cursor.colors.bg": [("red", 0.10), ("blue", 0.10)],
+        }, "blocked-interacted": {
+            "cursor.colors.bg": [("white", 0.10), ("lime", 0.10)],
         }}}
         writes, _, _ = self.timeline(
             [Step(0, "blocked"), Step(0.11, "blocked", output=1),
@@ -446,7 +592,8 @@ class TerminalPaintTests(unittest.TestCase):
         self.assertEqual([w for w in writes if w[1] == "cursor.colors.bg"], [
             (0, "cursor.colors.bg", "#ff0000"),
             (0.11, "cursor.colors.bg", "#0000ff"),
-            (0.15, "cursor.colors.bg", "#ff0000"),
+            (0.15, "cursor.colors.bg", "#ffffff"),
+            (0.26, "cursor.colors.bg", "#00ff00"),
             (0.32, "cursor.colors.bg", None),
         ])
 
@@ -547,13 +694,13 @@ class TerminalPaintTests(unittest.TestCase):
         writes, _, errors = self.timeline(steps, {0: {}}, visuals=visuals)
         self.assertEqual((writes, errors), ([], []))
 
-    # @proves s-f6k2vg
+    # @proves s-j6h4gd
     # {#ut-u8z5df}
-    def test_palette_animates_with_other_colors_and_freezes_on_input(self):
-        visuals = {0: {"blocked": {
+    def test_palette_animates_with_other_colors_through_interaction(self):
+        visuals = {0: {"blocked*": {
             "palette.blue.font": [("blue", 0.125), ("cyan", 0.125)],
         }, "working": {"palette.blue.font": [("white", None)]}}}
-        colors = {0: {"blocked": {"bg": [("black", 0.125), ("red", 0.125)]}}}
+        colors = {0: {"blocked*": {"bg": [("black", 0.125), ("red", 0.125)]}}}
         writes, _, errors = self.timeline(
             [Step(0, "blocked"), Step(0.125, "blocked"),
              Step(0.1875, "blocked", input=True), Step(0.25, "blocked"),
@@ -564,12 +711,13 @@ class TerminalPaintTests(unittest.TestCase):
         self.assertEqual(writes, [
             (0, "bg", "#000000"), (0, "palette.4", "#0000ff"),
             (0.125, "bg", "#ff0000"), (0.125, "palette.4", "#00ffff"),
-            (0.1875, "bg", "#000000"), (0.1875, "palette.4", "#0000ff"),
+            (0.25, "bg", "#000000"), (0.25, "palette.4", "#0000ff"),
+            (0.5, "bg", "#ff0000"), (0.5, "palette.4", "#00ffff"),
             (0.5625, "bg", None), (0.5625, "palette.4", "#ffffff"),
         ])
         self.assertEqual(errors, [])
 
-    # @proves s-f6k2vg
+    # @proves s-j6h4gd
     # {#ut-r7p6zc}
     def test_palette_reload_keeps_the_new_animation_in_phase(self):
         colors = {"blocked": {"bg": [("black", 0.125), ("red", 0.125)]}}

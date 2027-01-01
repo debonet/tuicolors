@@ -110,12 +110,12 @@ class ThemePackTests(unittest.TestCase):
         ).stderr
         self.assertIn(str(invalid), error)
         self.assertEqual(self.listed(), ["reef"])
-        self.assertEqual((self.installed / "reef.yml").read_text(), palette("teal"))
+        self.assertEqual((self.installed / "reef").read_text(), palette("teal"))
 
     # @proves s-h5xy9z
     # {#it-d9w3c5}
     def test_empty_pack_reports_no_yaml_files(self):
         self.put_theme("README.md", "Add a YAML theme here.")
         error = self.cli("theme", "install", str(self.pack), ok=False).stderr
-        self.assertIn("no .yml or .yaml theme files", error)
+        self.assertIn("no named theme files", error)
         self.assertEqual(self.listed(), [])

@@ -74,7 +74,7 @@ class InstallCapabilityTests(unittest.TestCase):
                          r"warning:.*wallpaper.*ghostty")
         self.assertRegex(errors, r"(?i)warning:.*ghostty.*shader|"
                          r"warning:.*shader.*ghostty")
-        self.assertTrue((self.registry / "themes/mixed.yml").is_file())
+        self.assertTrue((self.registry / "themes/mixed").is_file())
         self.assertTrue(any((self.home / "state/tuicolors").iterdir()))
         self.assertEqual(self.invoke("theme", "install", "--replace", self.pack),
                          (0, ""))

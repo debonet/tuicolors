@@ -30,7 +30,7 @@ from tuicolors_state import read_states, selected_state
 
 CLI = ROOT / "bin" / "tuicolors"
 CLI_SOURCE = ROOT / "modules" / "cli-and-integrations" / "src"
-HOME_TEMPLATE = CLI_SOURCE / "tuicolors_default.yml"
+HOME_TEMPLATE = CLI_SOURCE / "tuicolors_default"
 STOCK_THEMES = ROOT / "modules" / "default-theme-pack"
 
 
@@ -355,6 +355,7 @@ class TuicolorsTests(unittest.TestCase):
 
     # @proves s-tc0147
     # @proves s-tc0148
+    # @proves s-c4w8ge
     # {#it-ybtg9z}
     def test_reset_home_rebuilds_template_and_installed_plugin_defaults(self):
         config = self.home / ".tuicolors"
@@ -369,16 +370,18 @@ class TuicolorsTests(unittest.TestCase):
         hooks = codex_dir / "hooks.json"
         hooks_before = hooks.read_bytes()
         installed_defaults = config.read_bytes()
+        theme = Path(self.env["XDG_CONFIG_HOME"]) / "tuicolors" / "themes" / "app_codex"
+        theme.unlink()
         config.write_text("app(codex):\n  colors: {bg: orange}\n")
         self.cli("reset", "in", "~/")
         self.assertEqual(config.read_bytes(), installed_defaults)
+        self.assertTrue(theme.is_file())
         config.write_text("invalid YAML: [")
         self.cli("reset", cwd=self.home)
         self.assertEqual(config.read_bytes(), installed_defaults)
         self.assertEqual(hooks.read_bytes(), hooks_before)
-        self.assertEqual(self.config_sections(
-            yaml.safe_load(installed_defaults), "dir(*)", "app(codex)", "status(blocked)",
-        ), [["$status(completed)", "$status(working)"]])
+        self.assertEqual(self.config_sections(yaml.safe_load(installed_defaults), "include"),
+                         ["app_codex", "default"])
 
     # @proves s-tc0098
     # @proves s-tc0129
@@ -978,9 +981,11 @@ class TuicolorsTests(unittest.TestCase):
         other = {"type": "command", "command": "other-hook"}
         hooks = self.directory / "hooks.json"
         hooks.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [other]}]}}))
-        for _ in range(2):
-            codex.configure(CLI, install=True, home=self.directory)
-            zsh.configure(CLI, install=True, home=self.directory)
+        with patch.dict(os.environ, {"HOME": str(self.home),
+                                     "XDG_CONFIG_HOME": self.env["XDG_CONFIG_HOME"]}):
+            for _ in range(2):
+                codex.configure(CLI, install=True, home=self.directory)
+                zsh.configure(CLI, install=True, home=self.directory)
         self.assertEqual(self.directory.joinpath(".zshrc").read_text().count(zsh.MARKER), 1)
         installed = json.loads(hooks.read_text())["hooks"]
         self.assertEqual(set(installed), set(codex.EVENTS))
@@ -995,7 +1000,7 @@ class TuicolorsTests(unittest.TestCase):
         source = self.root / f"{name}.yml"
         source.write_text(content)
         self.cli("theme", "install", *(["--replace"] if replace else []), str(source))
-        return Path(self.env["XDG_CONFIG_HOME"]) / "tuicolors" / "themes" / source.name
+        return Path(self.env["XDG_CONFIG_HOME"]) / "tuicolors" / "themes" / name
 
     def theme_config(self, directory=None):
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": self.env["XDG_CONFIG_HOME"]}):
@@ -1282,7 +1287,9 @@ class TuicolorsTests(unittest.TestCase):
         })
         self.assertEqual(self.theme_config().for_app("codex").color("working"), [(installed[name], None)])
 
-    # @proves s-n7wq4m
+    # @proves s-t6z3pc
+    # @proves s-w8g5my
+    # @proves s-x8m4jq
     # {#it-31wk0u}
     def test_codex_theme_replaces_local_rules_and_inherits_installed_blocked_default(self):
         home_config = self.home / ".tuicolors"
@@ -1292,34 +1299,34 @@ class TuicolorsTests(unittest.TestCase):
         for _ in range(2):
             self.cli("install", "codex")
         document = yaml.safe_load(home_config.read_text())
-        self.assertEqual(self.config_sections(document, "include"), ["default"])
+        self.assertEqual(self.config_sections(document, "include"), ["app_codex", "default"])
         self.assertEqual(self.config_sections(document, "dir(*)", "app(*)"),
                          self.config_sections(initial, "dir(*)", "app(*)"))
         self.assertEqual(self.config_sections(document, "app(zsh)", "colors", "font"), ["white"])
         self.assertEqual(self.config_sections(document, "dir(*)", "app(codex)", "status(blocked)"),
-                         [["$status(completed)", "$status(working)"]])
+                         [])
 
         self.write_config(self.config, {"directory(*)": [
             {"app(codex)": [{"status(working)": {"colors": {"bg": "green"}}}, {"status(blocked)": {"colors": {"bg": "orange"}}}]},
             {"app(codex)": [{"theme": "old_theme"}]},
         ]})
-        self.cli("theme", "install", str(STOCK_THEMES / "one_half_dark.yml"))
+        self.cli("theme", "install", str(STOCK_THEMES / "one_half_dark"))
         self.cli("set", "app(codex).theme", "one_half_dark")
         self.assertEqual(yaml.safe_load(self.config.read_text()), {
             "dir(*)": [{"app(codex)": [{"include": "one_half_dark"}]}],
         })
         codex_config = self.theme_config().for_app("codex")
-        self.assertEqual(codex_config.color("blocked"), [("#282c34", 0.5), ("#364b61", 0.5)])
+        self.assertEqual(codex_config.color("blocked"), [("#364b61", 0.5), ("#282c34", 0.5)])
         self.assertEqual(codex_config.color("blocked", channel="font"), [("#dcdfe4", 0.5), ("#dcdfe4", 0.5)])
         report = yaml.safe_load(self.cli("describe", "app(codex).status(blocked).colors").stdout)
         self.assertEqual(report, {
-            "bg": ["#282c34", 500, "#364b61", 500],
+            "bg": ["#364b61", 500, "#282c34", 500],
             "font": ["#dcdfe4", 500, "#dcdfe4", 500],
         })
 
-    # @proves s-tc0184
-    # @proves s-zp8fx3
+    # @proves s-q5p4zk
     # @proves s-tc0185
+    # @proves s-r9c7ms
     # {#it-no9fgj}
     def test_codex_installer_migrates_generated_blocked_sequence(self):
         home_config = self.home / ".tuicolors"
@@ -1337,6 +1344,7 @@ class TuicolorsTests(unittest.TestCase):
             separate[::-1],
             [{"status(blocked)": {"colors": old}}],
             [{"status(blocked)": ["$status(working)", "$status(completed)"]}],
+            [{"status(blocked)": ["$status(completed)", "$status(working)"]}],
         ):
             with self.subTest(generated=generated):
                 self.write_config(home_config, {
@@ -1344,11 +1352,8 @@ class TuicolorsTests(unittest.TestCase):
                 })
                 self.cli("install", "codex")
                 self.assertEqual(yaml.safe_load(home_config.read_text()), {
-                    "app(codex)": [
-                        before,
-                        {"status(blocked)": ["$status(completed)", "$status(working)"]},
-                        *after,
-                    ],
+                    "include": "app_codex",
+                    "app(codex)": [before, *after],
                 })
                 migrated = home_config.read_bytes()
                 self.cli("install", "codex")
@@ -1374,24 +1379,38 @@ class TuicolorsTests(unittest.TestCase):
             self.theme_config().for_app("editor").color("waiting")
 
     # @proves s-tc0185
+    # @proves s-q6w4mt
     # {#it-nhjtul}
     def test_codex_installer_adds_missing_foreground_default_and_keeps_custom_background(self):
         home_config = self.home / ".tuicolors"
-        self.write_config(home_config, {"app(codex)": {"status(blocked)": {"colors": {"bg": "teal"}}}})
-        codex.configure(CLI, install=True, home=self.directory)
+        self.env["CODEX_HOME"] = str(self.home / ".codex")
+        custom = {"app(codex)": {"status(blocked)": {"colors": {"bg": "teal"}}}}
+        self.write_config(home_config, custom)
+        self.cli("install", "codex")
+        self.assertEqual(yaml.safe_load(home_config.read_text()), {"include": "app_codex", **custom})
         config = self.theme_config().for_app("codex")
         self.assertEqual(config.color("blocked"), [("teal", None)])
         self.assertIsNone(config.color("blocked", channel="font"))
-        self.cli("set", "app(codex).status(working).colors.font", "cyan")
+        self.assertIsNotNone(config.color("working"))
+        palette = {"theme": {
+            "lighter": {"colors": {"bg": "blue", "font": "cyan"}},
+            "darker": {"colors": {"bg": "navy", "font": "yellow"}},
+        }}
+        self.write_config(home_config, {**palette, "app(codex)": {
+            "status(blocked)": {"colors": {"bg": "teal"}},
+        }})
+        self.cli("install", "codex")
         config = self.theme_config().for_app("codex")
-        self.assertEqual(config.color("blocked", channel="font"), [(None, 0.5), ("cyan", 0.5)])
-        self.cli("set", "app(codex).status(completed).colors.font", "yellow")
-        config = self.theme_config().for_app("codex")
-        self.assertEqual(config.color("blocked", channel="font"), [("yellow", 0.5), ("cyan", 0.5)])
+        self.assertEqual(config.color("blocked"), [("teal", None)])
+        self.assertEqual(config.color("blocked", channel="font"), [("cyan", 0.5), ("yellow", 0.5)])
 
-        self.write_config(home_config, {"app(codex)": {"status(blocked)": {"colors": {"font": "white"}}}})
-        codex.configure(CLI, install=True, home=self.directory)
-        self.assertEqual(self.theme_config().for_app("codex").color("blocked", channel="font"), [("white", None)])
+        self.write_config(home_config, {**palette, "app(codex)": {
+            "status(blocked)": {"colors": {"font": "white"}},
+        }})
+        self.cli("install", "codex")
+        config = self.theme_config().for_app("codex")
+        self.assertEqual(config.color("blocked", channel="font"), [("white", None)])
+        self.assertEqual(config.color("blocked"), [("blue", 0.5), ("navy", 0.5)])
 
     # @proves s-tc0059
     # {#it-j4ma8k}
@@ -1649,7 +1668,7 @@ class TuicolorsTests(unittest.TestCase):
         self.install_theme("apps", "- app-codex:\n  - status(working): {colors: {bg: teal}}\n")
         self.install_theme("wrapper", "- theme: apps\n")
         result = self.cli("set", "app(zsh).theme", "wrapper", ok=False)
-        self.assertIn("apps.yml:1: app scopes cannot directly contain other app scopes", result.stderr)
+        self.assertIn("apps:1: app scopes cannot directly contain other app scopes", result.stderr)
         self.assertIn("wrapper -> apps", result.stderr)
         self.assertEqual(self.config.read_bytes(), before)
 
@@ -1687,7 +1706,8 @@ class TuicolorsTests(unittest.TestCase):
     # @proves s-tc0089
     # {#it-xwybgk}
     def test_theme_uninstall_keeps_references_other_themes_and_app_integrations(self):
-        codex.configure(CLI, install=True, home=self.directory)
+        self.env["CODEX_HOME"] = str(self.directory)
+        self.cli("install", "codex")
         zsh.configure(CLI, install=True, home=self.directory)
         hooks = [self.directory / "hooks.json", self.directory / ".zshrc"]
         original_hooks = [path.read_bytes() for path in hooks]
@@ -1701,14 +1721,14 @@ class TuicolorsTests(unittest.TestCase):
         result = self.cli("theme", "install", "--replace", str(source), ok=False)
         self.assertIn(f"{source}:1: Write theme: second", result.stderr)
         self.assertIn("teal", first.read_text())
-        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["first", "second"])
+        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["app_codex", "first", "second"])
         self.cli("set", "theme", "first")
         before = self.config.read_bytes()
 
         self.cli("theme", "uninstall", "first")
         self.assertFalse(first.exists())
         self.assertTrue(second.exists())
-        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["second"])
+        self.assertEqual(self.cli("theme", "list").stdout.splitlines(), ["app_codex", "second"])
         self.assertEqual(self.config.read_bytes(), before)
         self.assertEqual([path.read_bytes() for path in hooks], original_hooks)
 
@@ -1889,7 +1909,6 @@ class TuicolorsTests(unittest.TestCase):
 
     # @proves s-tm2m8e
     # @proves s-tm2m8f
-    # @proves s-tm2m8g
     # @proves s-tm2m8j
     # {#it-x7r3hf}
     @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
@@ -1949,21 +1968,22 @@ class TuicolorsTests(unittest.TestCase):
     # {#it-ufmiuh}
     @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
     def test_monitor_refreshes_referenced_colors_while_codex_stays_blocked(self):
-        codex.configure(CLI, install=True, home=self.directory)
-        self.install_theme("palette", "- status(working): {colors: {bg: blue}}\n- status(completed): {colors: {bg: green}}\n")
+        self.env["CODEX_HOME"] = str(self.home / ".codex")
+        self.cli("install", "codex")
+        self.install_theme("palette", "theme:\n  lighter: {colors: {bg: blue}}\n  darker: {colors: {bg: green}}\n")
         self.cli("set", "app(codex).theme", "palette")
         self.cli("state", "--app", "codex", "--session", "paused", "blocked")
         command = '"$1" -B "$2"; exec /bin/sleep 30'
         _, fd = self.start_terminal("/bin/sh", "-c", command, "sh", sys.executable, str(CLI))
         self.assertNotIn(
-            self.background("#0000ff"), self.terminal_output(fd, self.background("#008000")),
+            self.background("#008000"), self.terminal_output(fd, self.background("#0000ff")),
         )
-        self.terminal_output(fd, self.background("#0000ff"))
+        self.terminal_output(fd, self.background("#008000"))
 
-        self.install_theme("palette", "- status(working): {colors: {bg: red}}\n- status(completed): {colors: {bg: teal}}\n"
-                           "- status(working): {colors: {font: white}}\n- status(completed): {colors: {font: yellow}}\n", replace=True)
-        self.assertIn(self.background("#008080"), self.terminal_output(fd, b"\x1b]10;#ffff00\x1b\\"))
+        self.install_theme("palette", "theme:\n  lighter: {colors: {bg: red, font: white}}\n"
+                           "  darker: {colors: {bg: teal, font: yellow}}\n", replace=True)
         self.assertIn(self.background("#ff0000"), self.terminal_output(fd, b"\x1b]10;#ffffff\x1b\\"))
+        self.assertIn(self.background("#008080"), self.terminal_output(fd, b"\x1b]10;#ffff00\x1b\\"))
         self.assertEqual(self.state()["codex"]["paused"], "blocked")
 
     # @proves s-tc0165

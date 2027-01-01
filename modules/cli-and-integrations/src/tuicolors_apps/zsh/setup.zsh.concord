@@ -1,5 +1,5 @@
---- a/modules/cli-and-integrations/src/tuicolors_apps/zsh.zsh
-+++ b/modules/cli-and-integrations/src/tuicolors_apps/zsh.zsh
+--- a/modules/cli-and-integrations/src/tuicolors_apps/zsh/setup.zsh
++++ b/modules/cli-and-integrations/src/tuicolors_apps/zsh/setup.zsh
 @@ -1,0 +2,9 @@
 +@------
 +@implements s-tc0165

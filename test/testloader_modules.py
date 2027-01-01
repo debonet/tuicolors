@@ -1,5 +1,4 @@
-# @spec modules/cli-and-integrations/specs/build.md
-"""Discover the module-owned unittest suites from the root test command."""
+"""Load module suites through unittest's test*.py discovery."""
 
 from pathlib import Path
 import unittest

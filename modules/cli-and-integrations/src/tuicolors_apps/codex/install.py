@@ -8,7 +8,7 @@ from shutil import which
 import sys
 
 from tuicolors_colors import add_color_modifiers
-from tuicolors_config import document_entry, ordered_rows, set_document_entry, status_sequence, update_config
+from tuicolors_config import compact_scope_rows, edit_document_sections, ordered_rows
 from tuicolors_files import update_file
 from tuicolors_state import set_state
 
@@ -45,81 +45,44 @@ def color_preset(color, *, channel="bg"):
     return {"working": working, "completed": completed, "blocked": blocked}
 
 
-def migrate_blocked_defaults(rows, default):
-    # @implements s-tc0184
-    # @implements s-zp8fx3
+def remove_blocked_defaults(scope):
+    # @implements s-q5p4zk
     # @tested-by #ut-c7q3eu
     # #im-e2cb79af
     old = {
         channel: [f"{status}.colors.{channel}" for status in PREVIOUS_BLOCKED]
         for channel in ("bg", "font")
     }
-    previous = {"status(blocked)": list(PREVIOUS_BLOCKED)}
-    combined = {"status(blocked)": {"colors": old}}
+    generated = ({"status(blocked)": list(BLOCKED)},
+                 {"status(blocked)": list(PREVIOUS_BLOCKED)},
+                 {"status(blocked)": {"colors": old}})
     separate = [{"status(blocked)": {"colors": {channel: frames}}} for channel, frames in old.items()]
+    rows = ordered_rows(scope)
     migrated = []
     index = 0
     while index < len(rows):
         pair = rows[index:index + 2]
-        if rows[index] in (previous, combined):
-            migrated.append(default)
-        elif pair == separate or pair == separate[::-1]:
-            migrated.append(default)
+        if pair == separate or pair == separate[::-1]:
             index += 1
-        else:
+        elif rows[index] not in generated:
             migrated.append(rows[index])
         index += 1
-    return migrated
+    if migrated == rows:
+        return scope
+    if not migrated:
+        return None
+    return compact_scope_rows(migrated) if isinstance(scope, dict) else migrated
 
 
-def add_defaults(document):
-    # @implements s-n7wq4m
-    # @implements s-tc0185
-    # @tested-by #ut-c3q8ah
-    # #im-ce2144ac
-    app_key = "app(codex)"
-    directory_key = "dir(*)"
+def migrate_defaults(document):
+    def migrate(scope):
+        return edit_document_sections(scope, "app(codex)", remove_blocked_defaults)
 
-    def update_scope(scope, rows):
-        original = ordered_rows(rows)
-        default = {"status(blocked)": list(BLOCKED)}
-        defaults = migrate_blocked_defaults(original, default)
-        if not any(status_sequence(row.get("status(blocked)")) for row in defaults):
-            defaults.insert(0, default)
-        return scope if defaults == original else set_document_entry(scope, app_key, defaults)
+    def migrate_directory(scope):
+        updated = migrate(scope)
+        return updated if updated or updated == scope else None
 
-    if (previous := document_entry(document, app_key, None)) is not None:
-        return update_scope(document, previous)
-
-    rows = ordered_rows(document)
-    directory_index = None
-    for index in reversed(range(len(rows))):
-        scope = rows[index].get(directory_key)
-        if scope is None:
-            continue
-        directory_index = index
-        if (previous := document_entry(scope, app_key, None)) is None:
-            continue
-        updated = update_scope(scope, previous)
-        return document if updated is scope else (
-            {**document, directory_key: updated} if isinstance(document, dict)
-            else [*rows[:index], {directory_key: updated}, *rows[index + 1:]]
-        )
-
-    default_app = update_scope({}, [])
-    if directory_index is None:
-        defaults = {directory_key: default_app}
-        return {**defaults, **document} if isinstance(document, dict) else [defaults, *rows]
-    existing = rows[directory_index][directory_key]
-    updated = {**default_app, **existing} if isinstance(existing, dict) else [default_app, *existing]
-    if isinstance(document, dict):
-        return {**document, directory_key: updated}
-    rows[directory_index] = {directory_key: updated}
-    return rows
-
-
-def install_defaults():
-    update_config(Path.home().resolve(), add_defaults)
+    return edit_document_sections(migrate(document), "dir(*)", migrate_directory)
 
 
 def hooks_path(home=None):
@@ -148,12 +111,10 @@ def owned(entry):
     )
 
 
-def restore_defaults(document):
+def is_installed():
     hooks = read_hooks(hooks_path()).get("hooks", {})
-    if any(owned(entry) for event in EVENTS for group in hooks.get(event, ())
-           for entry in group.get("hooks", ())):
-        return add_defaults(document)
-    return document
+    return any(owned(entry) for event in EVENTS for group in hooks.get(event, ())
+               for entry in group.get("hooks", ()))
 
 
 def configure(executable, *, install, home=None):
@@ -182,8 +143,6 @@ def configure(executable, *, install, home=None):
                 hooks.setdefault(event, []).append({"hooks": [action]})
         return {**document, "hooks": hooks}
 
-    if install:
-        install_defaults()
     update_file(path, read_hooks, edit, lambda doc: json.dumps(doc, indent=2) + "\n")
     print(f"{'Installed' if install else 'Removed'} tuicolors Codex hooks")
 

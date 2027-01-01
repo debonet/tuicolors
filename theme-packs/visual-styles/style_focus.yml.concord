@@ -1,6 +1,0 @@
---- a/theme-packs/visual-styles/style_focus.yml
-+++ b/theme-packs/visual-styles/style_focus.yml
-@@ -1,0 +2,3 @@
-+@implements s-c6p9r2
-+@tested-by #ut-k6q8x4
-+#im-8ab2fa70

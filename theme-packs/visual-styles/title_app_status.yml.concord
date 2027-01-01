@@ -1,6 +1,0 @@
---- a/theme-packs/visual-styles/title_app_status.yml
-+++ b/theme-packs/visual-styles/title_app_status.yml
-@@ -2,0 +3,3 @@
-+@implements s-n4q8m2
-+@tested-by #ut-t5m2g7
-+#im-53ab08f6

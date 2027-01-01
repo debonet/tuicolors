@@ -24,6 +24,7 @@ add_module_paths()
 import tuicolors_cli
 import tuicolors_setup
 from tuicolors_apps import claude
+from tuicolors_apps.claude import install as claude_install
 
 
 class SetupUnitTests(unittest.TestCase):
@@ -75,17 +76,24 @@ class SetupUnitTests(unittest.TestCase):
     # {#ut-p6s9xd}
     def test_initialization_creates_defaults_and_preserves_custom_settings(self):
         registry = self.home / "config"
-        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(registry)}):
+        state = self.home / "state"
+        history = state / "tuicolors/theme-history.yml"
+        history.parent.mkdir(parents=True)
+        history.write_text("one_half_dark: 100\n")
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(registry),
+                                     "XDG_STATE_HOME": str(state)}):
             tuicolors_setup.initialize_profile(self.home)
+            self.assertFalse(history.exists())
+            self.assertEqual(history.with_suffix("").read_text(), "one_half_dark: 100\n")
             config = self.home / ".tuicolors"
             self.assertIn("include: default", config.read_text())
             themes = registry / "tuicolors" / "themes"
-            installed = themes / "one_half_dark.yml"
+            installed = themes / "one_half_dark"
             self.assertTrue(installed.is_file())
-            self.assertTrue((themes / "style_focus.yml").is_file())
-            visual = themes / "user_visual.yml"
+            self.assertTrue((themes / "style_focus").is_file())
+            visual = themes / "user_visual"
             wallpaper = themes / "wallpapers/user_visual/attention.png"
-            self.assertFalse((themes / "wallpaper_blocked.yml").exists())
+            self.assertFalse((themes / "wallpaper_blocked").exists())
             installed.write_text("# customized\n")
             config.write_text("# customized\n")
             visual.write_text("# custom visual theme\n")
@@ -109,26 +117,27 @@ class SetupUnitTests(unittest.TestCase):
         after = before + "    palette: {red: {bg: white, font: red}}\n"
         adjusted = before.replace("bg: white", "bg: beige")
         custom_palette = after.replace("font: red", "font: brown")
-        (registry / "unbundled.yml").write_text(before)
+        (registry / "unbundled").write_text(before)
         (self.home / "external.yml").write_text(before)
-        (registry / "linked.yml").symlink_to(self.home / "external.yml")
+        (registry / "linked").symlink_to(self.home / "external.yml")
         for name, installed in (("unchanged", "# previous release\n" + before),
                                 ("adjusted", adjusted),
                                 ("custom_palette", custom_palette),
                                 ("invalid", "theme: [\n")):
-            (registry / f"{name}.yml").write_text(installed)
+            (registry / f"{name}").write_text(installed)
         for name in ("unchanged", "adjusted", "custom_palette", "invalid", "linked"):
-            (bundle / f"{name}.yml").write_text(after)
-        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "config")}), patch.object(
+            (bundle / f"{name}").write_text(after)
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "config"),
+                                     "XDG_STATE_HOME": str(self.home / "state")}), patch.object(
                 tuicolors_setup, "THEME_PACKS", (bundle,)):
             tuicolors_setup.initialize_profile(self.home)
-        self.assertEqual(yaml.safe_load((registry / "unchanged.yml").read_text()),
+        self.assertEqual(yaml.safe_load((registry / "unchanged").read_text()),
                          yaml.safe_load(after))
-        self.assertEqual((registry / "adjusted.yml").read_text(), adjusted)
-        self.assertEqual((registry / "custom_palette.yml").read_text(), custom_palette)
-        self.assertEqual((registry / "invalid.yml").read_text(), "theme: [\n")
-        self.assertTrue((registry / "linked.yml").is_symlink())
-        self.assertEqual((registry / "unbundled.yml").read_text(), before)
+        self.assertEqual((registry / "adjusted").read_text(), adjusted)
+        self.assertEqual((registry / "custom_palette").read_text(), custom_palette)
+        self.assertEqual((registry / "invalid").read_text(), "theme: [\n")
+        self.assertTrue((registry / "linked").is_symlink())
+        self.assertEqual((registry / "unbundled").read_text(), before)
         self.assertEqual((self.home / "external.yml").read_text(), before)
 
     # @proves s-e8r4nk
@@ -189,8 +198,8 @@ class SetupUnitTests(unittest.TestCase):
         )
         for event, expected in expectations:
             payload = {"hook_event_name": event, "session_id": "id", "cwd": str(self.home)}
-            with self.subTest(event=event), patch.object(claude.json, "load", return_value=payload), patch.object(
-                claude, "set_state"
+            with self.subTest(event=event), patch.object(claude_install.json, "load", return_value=payload), patch.object(
+                claude_install, "set_state"
             ) as report, patch("builtins.print") as output:
                 claude.hook()
                 report.assert_called_once_with(self.home.resolve(), "claude", "id", expected)
@@ -298,6 +307,7 @@ class SetupTests(unittest.TestCase):
 
     # @proves s-a9f3dp
     # @proves s-o6j8wr
+    # @proves s-f7z3wk
     # {#it-z9m4xb}
     def test_all_installs_app_settings_and_detected_shell(self):
         self.agent_configs()
@@ -310,6 +320,9 @@ class SetupTests(unittest.TestCase):
         self.assertNotIn("[Y]es / [n]o", prompts)
         self.assertTrue((self.claude_home / "settings.json").exists())
         self.assertTrue((self.codex_home / "hooks.json").exists())
+        self.assertTrue((self.home / "config/tuicolors/themes/app_codex").is_file())
+        settings = yaml.safe_load((self.home / ".tuicolors").read_text())
+        self.assertIn({"include": "app_codex"}, settings)
         self.assertIn("tuicolors zsh integration", dotfile.read_text())
         self.assertIn("alias sample=ls", dotfile.read_text())
 
@@ -339,14 +352,14 @@ class SetupTests(unittest.TestCase):
         config = self.home / ".tuicolors"
         self.assertIn("include: default", config.read_text())
         themes = self.home / "config" / "tuicolors" / "themes"
-        self.assertTrue((themes / "one_half_dark.yml").is_file())
+        self.assertTrue((themes / "one_half_dark").is_file())
         custom_config = "# local settings\n"
         custom_theme = "theme:\n  description: Custom\n"
         config.write_text(custom_config)
-        (themes / "one_half_dark.yml").write_text(custom_theme)
+        (themes / "one_half_dark").write_text(custom_theme)
         self.wizard(b"n\n")
         self.assertEqual(config.read_text(), custom_config)
-        self.assertEqual((themes / "one_half_dark.yml").read_text(), custom_theme)
+        self.assertEqual((themes / "one_half_dark").read_text(), custom_theme)
         self.assertFalse((self.claude_home / "settings.json").exists())
         self.assertFalse((self.codex_home / "hooks.json").exists())
 

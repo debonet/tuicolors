@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from tuicolors_apps.zsh import color_preset as color_preset
 from tuicolors_shell import configure_startup, shell_detected
 
 

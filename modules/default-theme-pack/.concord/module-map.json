@@ -6,7 +6,7 @@
       "name": "Default Theme Pack",
       "purpose": "Supply the default palette and stock preset themes as an independently versioned pack.",
       "directory": "contract",
-      "source_files": ["default.yml"],
+      "source_files": ["default"],
       "dependencies": []
     }
   ],

@@ -6,6 +6,7 @@ import re
 import shlex
 import shutil
 
+from tuicolors_colors import add_color_modifiers
 from tuicolors_config import Config
 from tuicolors_files import read_yaml, update_file, write_text
 from tuicolors_monitor import runtime_dir
@@ -13,7 +14,28 @@ from tuicolors_state import read_states, set_state
 
 
 def script_path(app):
-    return Path(__file__).resolve().parent / "tuicolors_apps" / f"{app}.{app}"
+    # @implements s-z8m6yk
+    # @tested-by #ut-q8c3mf
+    # #im-a4f9c627
+    return Path(__file__).resolve().parent / "tuicolors_apps" / app / f"setup.{app}"
+
+
+def color_preset(color, *, channel="bg"):
+    # @implements s-tc0171
+    # @implements s-tc0172
+    # @implements s-tc0173
+    # @implements s-tc0174
+    # @implements s-tc0175
+    # @implements s-tc0176
+    # @implements s-tc0177
+    # @tested-by #ut-z8c2xv
+    # #im-078eb52a
+    if channel == "font":
+        error = "#ff6b6b"
+        return {"working": color, "completed": add_color_modifiers("dark", color),
+                "error": error, "blocked": [color, error]}
+    completed = f".5*{color}"
+    return {"completed": completed, "working": f".25*{color}", "blocked": [completed, ".5*red"]}
 
 
 def shell_detected(app, paths, environ):

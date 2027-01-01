@@ -19,7 +19,7 @@ class ColorEvidenceTests(unittest.TestCase):
     # @proves s-tc0039
     # {#ut-f9qx3a}
     def test_catalog_is_loaded_from_a_separate_data_file(self):
-        catalog_name = "tuicolors_named_colors.yml"
+        catalog_name = "tuicolors_named_colors"
         catalog = Path(colors.__file__).with_name(catalog_name)
         self.assertTrue(catalog.is_file())
         with TemporaryDirectory(dir=ROOT / "tmp") as workspace:

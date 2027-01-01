@@ -1,5 +1,6 @@
 """Watch the current shell directory and paint the monitor's retained terminal."""
 
+from bisect import bisect_right
 import fcntl
 from itertools import accumulate, cycle
 import math
@@ -95,10 +96,8 @@ class ColorTrack:
             duration != math.inf and (len(frames) > 1 or duration is not None)
         )
 
-    def __init__(self, frames, paint, *, paused=False):
+    def __init__(self, frames, paint):
         frames = frames or [(None, None)]
-        self.first = next(color_expressions(frames))
-        self.animated = self.is_animated(frames)
         self.window = frames if any(
             isinstance(expression, ColorWindow) for expression, _ in frames
         ) else None
@@ -107,15 +106,6 @@ class ColorTrack:
         self.expression = NO_COLOR_WRITE
         self.paint = paint
         self.next_frame = self.next_paint = 0.0
-        if paused:
-            self.freeze()
-
-    def freeze(self):
-        if self.animated:
-            self.frames = cycle([(self.first, None)])
-            self.window = None
-            self.next_frame = 0.0
-            self.animated = False
 
     def update(self, fd, now, directory, title, *, write_default=True):
         written = NO_COLOR_WRITE
@@ -135,8 +125,6 @@ class ColorTrack:
             self.next_frame = max(
                 now + (duration or math.inf), math.nextafter(now, math.inf),
             )
-            if self.next_frame == math.inf:
-                self.animated = False
         if now >= self.next_paint:
             color = resolve(self.expression, directory.name, title) if self.expression else None
             if color is None and not write_default:
@@ -322,17 +310,45 @@ def monitor(fd, lock, original_directory, context, terminal, *,
         input_watch.close()
 
 
+def activity_status(idle_anchor, idle_timeouts, last_activity, now):
+    deadlines = tuple(last_activity + seconds for seconds in idle_timeouts)
+    levels_elapsed = bisect_right(deadlines, now)
+    if levels_elapsed:
+        index = levels_elapsed - 1
+        suffix = f"idle-{index}" if index else "idle"
+        status = f"{idle_anchor}-{suffix}"
+    else:
+        status = idle_anchor
+    deadline = (deadlines[levels_elapsed]
+                if levels_elapsed < len(deadlines) else math.inf)
+    return status, deadline
+
+
 def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                    input_watch, *, stop_requested=lambda: False):
     # @implements s-tc0002
     # @implements s-tc0009
     # @implements s-v5hc8q
-    # @implements s-b9s6gf
-    # @implements s-n3z8wd
+    # @implements s-j8c7w2
+    # @implements s-h4g9vf
+    # @implements s-q9f6z2
+    # @implements s-g7k2vn
+    # @implements s-y6m4jc
+    # @implements s-q4r7vk
+    # @implements s-p8b6dw
+    # @implements s-r9d6bc
+    # @implements s-n4w9kt
+    # @implements s-t3d8hy
+    # @implements s-v7m4kq
+    # @implements s-e3w9tx
+    # @implements s-v4m8qy
+    # @implements s-k5p2hd
+    # @implements s-b9c6rw
+    # @implements s-z5n7gf
     # @implements s-m8f5qj
-    # @implements s-g5v7rn
+    # @implements s-p8m4zw
     # @implements s-k7tc9x
-    # @implements s-h2q6wp
+    # @implements s-t3q8rk
     # @implements s-v4z8dt
     # @implements s-v3n8kp
     # @implements s-tc0012
@@ -343,8 +359,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tc0170
     # @implements s-tm2m8e
     # @implements s-tm2m8f
-    # @implements s-tm2m8g
-    # @implements s-tm2m8h
+    # @implements s-b6p9kc
+    # @implements s-y2h8kd
     # @implements s-rq73cv
     # @implements s-mb82nf
     # @implements s-ff63zd
@@ -356,7 +372,7 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-v6p2da
     # @implements s-w8r3cf
     # @implements s-n2j8tx
-    # @implements s-f6k2vg
+    # @implements s-j6h4gd
     # @implements s-y3z7mc
     # @implements s-q5r8ny
     # @implements s-tm2m8j
@@ -381,6 +397,10 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @tested-by #ut-u8z5df
     # @tested-by #ut-r7p6zc
     # @tested-by #ut-b4q8kt
+    # @tested-by #ut-j6b9fz
+    # @tested-by #ut-h4d8xj
+    # @tested-by #ut-v9c4kp
+    # @tested-by #ut-g3s7kx
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
     optional_painters = {
         channel: paint
@@ -414,13 +434,17 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     tracks = {}
     config = config_stamp = previous_inputs = plan = previous_error = None
     selection = None
+    base_context = None
     working_deadline = 0.0
-    paused = False
+    last_activity = 0.0
+    interacted = False
     previous_command = observed_app = None
     next_title = 0.0
     title = None
     title_rule = None
     while not stop_requested() and not hangup.poll(0):
+        now = time.monotonic()
+        idle_deadline = math.inf
         try:
             directory, shell, foreground, *extra = shell_context(context, original_directory)
             shell_app = extra[0] if extra else "zsh"
@@ -436,7 +460,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
             command = (directory, shell, foreground, stamp([context])) if shell and foreground else None
             current_inputs = (command, shell, shell_app, foreground,
                               stamp(sorted(config.state_paths())))
-            if current_inputs != previous_inputs:
+            refresh = current_inputs != previous_inputs
+            if refresh:
                 if command != previous_command:
                     observed_app = None
                 app, state = selected_state(
@@ -448,47 +473,68 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                     observed_app = app if app not in SHELL_APPS and state != "completed" else None
                 previous_command = command
                 definitions = config.for_app(app)
-                frames = {channel: definitions.color(state, channel=channel) or
-                          definitions.color("completed", channel=channel) for channel in COLOR_CHANNELS}
+                current_base = (directory, app, state)
+                if current_base != base_context:
+                    if base_context is not None:
+                        input_watch.close()
+                    input_watch.start()
+                    base_context = current_base
+                    last_activity = now
+                    interacted = False
+                    working = state == "working" or state.startswith("working-")
+                    working_deadline = now + WORKING_DELAY if working else 0.0
+
+            observed = input_watch.observed()
+            first_input = observed and not interacted
+            if observed:
+                last_activity = now
+                interacted = True
+            idle_anchor = f"{state}-interacted" if interacted else state
+            if refresh or first_input:
+                idle_timeouts = definitions.idle_timeouts_for(
+                    idle_anchor, fallback=not interacted,
+                )
+            effective, idle_deadline = activity_status(
+                idle_anchor, idle_timeouts, last_activity, now,
+            )
+            if refresh or selection is None or effective != selection[5]:
+                fallback = effective == state
+                frames = {
+                    channel: definitions.color(
+                        effective, channel=channel, fallback=fallback,
+                    ) or (definitions.color("completed", channel=channel)
+                          if fallback else None)
+                    for channel in COLOR_CHANNELS
+                }
                 read_visuals = getattr(definitions, "visuals", None)
-                settings = read_visuals(state) if read_visuals is not None else {}
+                settings = (
+                    read_visuals(effective, fallback=fallback)
+                    if read_visuals else {}
+                )
                 for channel in optional_painters:
                     if channel in palette_painters:
                         frames[channel] = (settings.get(f"{channel}.font")
                                            or settings.get(f"{channel}.bg"))
                     else:
                         frames[channel] = settings.get(channel)
-                current = (directory, app, state, frames, settings)
-                if selection is None or selection[:3] != current[:3]:
-                    working = state == "working" or state.startswith("working-")
-                    working_deadline = time.monotonic() + WORKING_DELAY if working else 0.0
-                selection = current
+                selection = (*base_context, frames, settings, effective)
                 previous_inputs = current_inputs
             previous_error = None
         except (OSError, ValueError, OverflowError) as exc:
-            if selection != plan:
-                selection = plan
-                previous_inputs = None
+            selection = plan
+            previous_inputs = None
+            idle_deadline = math.inf
             if str(exc) != previous_error:
                 log_error(str(exc))
                 previous_error = str(exc)
 
-        now = time.monotonic()
-        if input_watch.observed():
-            input_watch.close()
-            paused = True
-            for track in tracks.values():
-                track.freeze()
-
         if selection is not None and selection != plan:
             same_context = plan is not None and selection[:3] == plan[:3]
             if same_context or now >= working_deadline:
-                if not same_context:
-                    input_watch.close()
-                    paused = False
                 previous_frames = plan[3] if plan is not None else {}
                 frames = selection[3]
-                reset_animations = same_context and not paused and any(
+                same_status = same_context and selection[5] == plan[5]
+                reset_animations = same_status and any(
                     sequence != previous_frames[channel]
                     and (ColorTrack.is_animated(sequence) or
                          ColorTrack.is_animated(previous_frames[channel]))
@@ -506,27 +552,25 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                         continue
                     if (sequence is not None or managed
                             or previous_frames.get(channel) is not None):
-                        tracks[channel] = ColorTrack(
-                            sequence, painters[channel], paused=paused,
-                        )
-                if any(track.animated for track in tracks.values()):
-                    input_watch.start()
-                else:
-                    input_watch.close()
+                        tracks[channel] = ColorTrack(sequence, painters[channel])
+                update_visuals = not same_context or selection[3:5] != plan[3:5]
                 plan = selection
-                visuals.select(plan[4])
-                title_rule = (plan[4].get("title")
-                              if visuals.paint_title is not None else None)
-                if title_rule is None:
-                    visuals.update_title(None)
-                uses_title = title_rule is not None or any(
-                    TITLE.search(expression) for sequence in frames.values()
-                    for expression in color_expressions(sequence or ())
-                    if expression is not None
-                )
-                next_title = 0.0
+                if update_visuals:
+                    visuals.select(plan[4])
+                    title_rule = (plan[4].get("title")
+                                  if visuals.paint_title is not None else None)
+                    if title_rule is None:
+                        visuals.update_title(None)
+                    uses_title = title_rule is not None or any(
+                        TITLE.search(expression) for sequence in frames.values()
+                        for expression in color_expressions(sequence or ())
+                        if expression is not None
+                    )
+                    next_title = 0.0
 
-        pending_deadline = working_deadline if selection != plan else math.inf
+        pending_deadline = min(
+            idle_deadline, working_deadline if selection != plan else math.inf,
+        )
         if plan is not None:
             repaint.observe_output()
             wrote = visuals.update()

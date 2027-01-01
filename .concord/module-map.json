@@ -6,7 +6,7 @@
       "name": "Configuration and Color Rules",
       "purpose": "Resolve and edit configuration and colors. Register theme packs and track theme use.",
       "directory": "modules/configuration-and-color-rules",
-      "source_files": ["theme-packs/coolors-trending/cobalt_denim.yml"],
+      "source_files": ["theme-packs/coolors-trending/cobalt_denim"],
       "dependencies": [
         "module-de4590b3b2364b22"
       ]
@@ -57,9 +57,9 @@
         "man/man1/tuicolors.1",
         "man/man5/tuicolors.5",
         "package.json",
-        "theme-packs/visual-styles/cursor_box.yml",
-        "theme-packs/visual-styles/style_focus.yml",
-        "theme-packs/visual-styles/title_app_status.yml"
+        "theme-packs/visual-styles/cursor_box",
+        "theme-packs/visual-styles/style_focus",
+        "theme-packs/visual-styles/title_app_status"
       ],
       "dependencies": [
         "module-1e293bb0f15d4053",
@@ -110,9 +110,9 @@
       "rationale": "The section 5 manual is rendered as documentation. Its references describe YAML configuration and load no implementation code."
     },
     {
-      "path": "modules/cli-and-integrations/src/tuicolors_apps/zsh.zsh",
+      "path": "modules/cli-and-integrations/src/tuicolors_apps/zsh/setup.zsh",
       "line": 1,
-      "reason": "unsupported source language for modules/cli-and-integrations/src/tuicolors_apps/zsh.zsh",
+      "reason": "unsupported source language for modules/cli-and-integrations/src/tuicolors_apps/zsh/setup.zsh",
       "rationale": "The startup script uses zsh builtins and the standard add-zsh-hook helper. It reports state through the public executable supplied by this same module and loads no other project script."
     }
   ],

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
+import math
 import os
 from pathlib import Path
 from random import choice
@@ -27,7 +28,9 @@ SCOPE = re.compile(r"(app|dir|directory|status)\((.*)\)")
 FIELD_SCOPE = re.compile(r"(dir|directory|app|status)\(([^)]*)\)(?=\.|$)")
 SCOPE_ORDER = ("dir", "app", "status")
 THEME_FIELDS = frozenset({"theme", "include", "colorset"})
+DIRECTORY_APP_FIELDS = THEME_FIELDS | {"timeouts"}
 ANSI_ENTRY = re.compile(rf"({VARIANT.pattern})\.palette\.([^.]+)")
+VARIANT_COLORS = re.compile(rf"{VARIANT.pattern}\.colors")
 SHELL_APPS = frozenset({"bash", "fish", "tcsh", "zsh"})
 REMOVED_FIELD = object()
 
@@ -61,6 +64,10 @@ def state_family(app, state):
     if app in SHELL_APPS and prefix in {"working", "completed", "error"}:
         return prefix
     return state
+
+
+def status_family(app, state):
+    return "working" if state == "active" else state_family(app, state)
 
 
 def scope_selector(key):
@@ -189,12 +196,43 @@ def color_pair(value):
         palette_entry = ANSI_ENTRY.fullmatch(value)
         if VARIANT.fullmatch(value):
             prefix = f"{value}.colors"
-        elif palette_entry and palette_entry[2] in ANSI_PALETTE_NAMES:
+        elif (VARIANT_COLORS.fullmatch(value)
+              or palette_entry and palette_entry[2] in ANSI_PALETTE_NAMES):
             prefix = value
         else:
             return value
         return {channel: f"{prefix}.{channel}" for channel in COLOR_CHANNELS}
     return value
+
+
+# @implements s-b6r7wp
+# @tested-by #ut-j6n3tf
+# #im-7ab83d4c
+def idle_thresholds(rule):
+    message = "timeouts.idle requires strictly increasing positive finite milliseconds"
+    idle = rule.value["idle"]
+    _, _, node, _ = next(
+        entry for entry in rule_entries(
+            rule.value, rule.source, rule.value_node, rule.chain,
+        ) if entry[0] == "idle"
+    )
+    origin = replace(rule, node=node or rule.node)
+    if not isinstance(idle, list) or any(type(value) not in (int, float) for value in idle):
+        raise origin.error(message)
+    try:
+        seconds = tuple(value / 1000 for value in idle)
+    except OverflowError as exc:
+        raise origin.error(message) from exc
+    if any(not math.isfinite(value) or value <= previous
+           for previous, value in zip((0, *seconds), seconds)):
+        raise origin.error(message)
+    return seconds
+
+
+@dataclass(frozen=True)
+class StatusAlias:
+    status: str
+    origin: Rule
 
 
 @dataclass(frozen=True)
@@ -260,6 +298,13 @@ class AppRules:
     values: dict = field(default_factory=dict)
     visual_rules: list = field(default_factory=list)
     visual_variants: dict = field(default_factory=dict)
+    idle_timeout_rules: list = field(default_factory=list)
+
+    def add_timeouts(self, rule, pattern=None):
+        if isinstance(rule.value, dict) and "idle" in rule.value:
+            self.idle_timeout_rules.append((pattern, idle_thresholds(rule)))
+            return True
+        return False
 
     def add(self, rule):
         # @implements s-tc0037
@@ -278,14 +323,26 @@ class AppRules:
             if fields := visual_fields(rule, "scope"):
                 self.visual_rules.append(("*", fields))
             return
+        if rule.key == "timeouts":
+            self.add_timeouts(rule)
         self.values[rule.key] = rule
 
     def add_colors(self, rule, pattern):
         # @implements s-tc0036
         # @implements s-h8g4t5
         # @implements s-vm2g9x
+        # @implements s-q6v2zc
+        # @implements s-x3m7vh
+        # @implements s-w5q8fn
         # @tested-by #ut-k9c5bf
+        # @tested-by #ut-c8h5td
         # #im-450ef627
+        if status_sequence(rule.value):
+            sequence = ScopedColorSequence.parse(rule)
+            if not sequence.theme:
+                raise rule.error(f"{rule.key}: expected a list of theme variants")
+            self.add_color_sequence(pattern, sequence)
+            return
         colors = color_pair(rule.value)
         if not isinstance(colors, dict):
             raise rule.error("colors must use bg and font, a theme variant, or a palette entry")
@@ -295,19 +352,34 @@ class AppRules:
             entry = replace(rule, key=f"{rule.key}.{channel}", value=value)
             self.colors[channel].append((pattern, rule_color(entry), entry))
 
+    def add_color_sequence(self, pattern, sequence):
+        for channel in COLOR_CHANNELS:
+            self.colors[channel].append((pattern, sequence, sequence.origin))
+
     def add_status(self, rule, pattern, directory):
         # @implements s-tc0063
         # @implements s-tc0079
         # @implements s-t4b6w8
         # @implements s-b5j6q2
+        # @implements s-c6p4ra
+        # @implements s-u9j7md
+        # @implements s-z5x3yk
+        # @implements s-v6h4q8
         # @tested-by #ut-c3v9dx
+        # @tested-by #ut-p9j2fk
+        # @tested-by #ut-j2k7vm
         # #im-34d2a7e1
         variant = isinstance(rule.value, str) and VARIANT.fullmatch(rule.value)
+        if isinstance(rule.value, str) and (target := STATUS_REFERENCE.fullmatch(rule.value)):
+            alias = StatusAlias(target[1], rule)
+            for channel in COLOR_CHANNELS:
+                self.colors[channel].append((pattern, alias, rule))
+            self.visual_rules.append((pattern, alias))
+            return
         if variant or status_sequence(rule.value):
             sequence = ScopedColorSequence.parse(rule)
             if sequence.theme:
-                for channel in COLOR_CHANNELS:
-                    self.colors[channel].append((pattern, sequence, rule))
+                self.add_color_sequence(pattern, sequence)
             else:
                 colors = {
                     channel: [
@@ -331,6 +403,8 @@ class AppRules:
                     self.path = state_path(directory, option.value)
                 except ValueError as exc:
                     raise option.error(str(exc)) from exc
+            elif option.key == "timeouts" and self.add_timeouts(option, pattern):
+                continue
             elif visuals := visual_fields(option, rule.key):
                 self.visual_rules.append((pattern, visuals))
             elif pattern == "*":
@@ -407,12 +481,30 @@ class AppConfig:
     values: dict
     visual_rules: list = field(default_factory=list)
     visual_variants: dict = field(default_factory=dict)
+    idle_timeouts: tuple = ()
+    idle_timeout_rules: list = field(default_factory=list)
 
-    def color(self, state, *, channel="bg"):
+    def idle_timeouts_for(self, state, *, fallback=True):
+        # @implements s-b9r5kw
+        # @implements s-j6a4hx
+        # @implements s-z8f4kp
+        # @implements s-t8n3jy
+        # @tested-by #ut-f8h3nq
+        # #im-61d8af3e
+        candidates = (state,)
+        if fallback:
+            candidates = dict.fromkeys((state, status_family(self.app, state)))
+        for candidate in candidates:
+            for pattern, thresholds in reversed(self.idle_timeout_rules):
+                if pattern is None or fnmatchcase(candidate, pattern):
+                    return thresholds
+        return self.idle_timeouts
+
+    def color(self, state, *, channel="bg", fallback=True):
         # @implements s-tc0066
         # @tested-by #ut-m8b2qf
         # #im-12fbca90
-        definition = self.find_color(channel, state)
+        definition = self.find_color(channel, state, fallback=fallback)
         if definition is None:
             return None
         frames = self.expand_color(*definition, ())
@@ -420,15 +512,18 @@ class AppConfig:
             expression is not None for expression in color_expressions(frames)
         ) else None
 
-    def find_color(self, channel, state, *, exact_pattern=False):
+    def find_color(self, channel, state, *, exact_pattern=False, fallback=True):
         # @implements s-tc0014
         # @implements s-tc0024
         # @implements s-tc0127
         # @implements s-r4m8wq
+        # @implements s-v5r7hn
         # @tested-by #ut-p9g5bc
+        # @tested-by #ut-w6n2gm
         # #im-b8572fde
         for pattern, value, origin in reversed(self.colors[channel]):
-            matches = state == pattern if exact_pattern else fnmatchcase(state, pattern)
+            matches = (state == pattern if exact_pattern else
+                       fnmatchcase(state, pattern))
             if not matches:
                 continue
             if isinstance(value, ScopedColorSequence) and all(
@@ -438,11 +533,10 @@ class AppConfig:
             ):
                 continue
             return status_color_key(state, channel), value, origin
-        if exact_pattern:
-            return None
-        fallback = "working" if state == "active" else state_family(self.app, state)
-        if fallback != state:
-            return self.find_color(channel, fallback)
+        if fallback and not exact_pattern:
+            family = status_family(self.app, state)
+            if family != state:
+                return self.find_color(channel, family, fallback=False)
         return None
 
     def expand_color(self, key, value, origin, chain):
@@ -460,7 +554,13 @@ class AppConfig:
         # #im-71a52df9
         if key in chain:
             path = " -> ".join(f"${name}" for name in (*chain, key))
-            raise origin.error(f"circular color reference for {self.app}: {path}")
+            kind = "status" if isinstance(value, StatusAlias) else "color"
+            raise origin.error(f"circular {kind} reference for {self.app}: {path}")
+
+        if isinstance(value, StatusAlias):
+            channel = key.rsplit(".", 1)[-1]
+            definition = self.find_color(channel, value.status)
+            return self.expand_color(*definition, (*chain, key)) if definition else []
 
         def lookup(reference):
             reference = theme_palette_reference(reference)
@@ -506,7 +606,7 @@ class AppConfig:
             return value.combine(sequences) or []
         return value.expand(lookup)
 
-    def visuals(self, state, *, exact_pattern=False):
+    def visuals(self, state, *, exact_pattern=False, fallback=True):
         # @implements s-gb3d4v
         # @implements s-hj7w4d
         # @implements s-k5uf2c
@@ -522,33 +622,51 @@ class AppConfig:
         # @implements s-un4f58
         # @implements s-hqp5x6
         # @implements s-y4aj86
+        # @implements s-n4c8xf
         # @tested-by #ut-w8p3h9
         # @tested-by #ut-r4c9kh
         # @tested-by #ut-m5g8q2
+        # @tested-by #ut-g7x5dn
         # #im-ae7a97c5
-        return self.select_visuals(state, exact_pattern=exact_pattern)
+        return self.select_visuals(state, exact_pattern=exact_pattern,
+                                   fallback=fallback)
 
-    def select_visuals(self, state, *, exact_pattern=False, fields=None, chain=()):
-        if exact_pattern:
-            states = (state,)
-        else:
-            family = "working" if state == "active" else state_family(self.app, state)
-            states = dict.fromkeys((state, family, "completed"))
+    def select_visuals(self, state, *, exact_pattern=False, fallback=True,
+                       fields=None, chain=()):
+        candidates = (state,)
+        if fallback and not exact_pattern:
+            family = status_family(self.app, state)
+            candidates = dict.fromkeys((state, family, "completed"))
         selected = {}
-        for candidate in states:
+        for candidate in candidates:
             for pattern, options in reversed(self.visual_rules):
-                matches = (candidate == pattern if exact_pattern
-                           else fnmatchcase(candidate, pattern))
+                matches = (state == pattern if exact_pattern else
+                           fnmatchcase(candidate, pattern))
                 if not matches:
                     continue
                 if isinstance(options, ScopedColorSequence):
                     options = self.sequence_visuals(
                         options, fields, selected.keys(), (*chain, state)
                     )
+                elif isinstance(options, StatusAlias):
+                    options = self.alias_visuals(
+                        options, fields, selected.keys(), (*chain, state)
+                    )
                 else:
                     options = self.resolve_visuals(options, fields, selected.keys())
                 selected.update(options)
         return selected
+
+    def alias_visuals(self, alias, fields, excluded, chain):
+        if fields is None:
+            fields = VISUAL_FIELDS | VISUAL_COLOR_FIELDS | {"cursor.shape"}
+        fields = fields - excluded
+        if not fields:
+            return {}
+        if alias.status in chain:
+            path = " -> ".join((*chain, alias.status))
+            raise alias.origin.error(f"circular status reference: {path}")
+        return self.select_visuals(alias.status, fields=fields, chain=chain)
 
     def visual_color_origin(self, origin):
         if isinstance(origin.value, str):
@@ -589,7 +707,9 @@ class AppConfig:
                 for target in sequence.targets
             ]
         else:
-            palette = (ANSI_COLOR_FIELDS if fields is None else fields) - excluded
+            palette = ANSI_COLOR_FIELDS - excluded
+            if fields is not None:
+                palette &= fields
             if not palette:
                 return {}
             variants = []
@@ -729,12 +849,17 @@ class Config:
         # @implements s-tc0055
         # @implements s-tc0082
         # @implements s-vr2n7m
+        # @implements s-v8m4qa
+        # @implements s-f4d2nk
+        # @implements s-y9w5pq
         # @tested-by #ut-b9r5ph
+        # @tested-by #ut-s4y7bc
         # #im-141ab5f9
         effective = AppRules(path=self.directory / DEFAULT_STATE_FILE)
         for definitions, _ in self.matching_rules(app):
             if definitions.path is not None:
                 effective.path = definitions.path
+            effective.idle_timeout_rules.extend(definitions.idle_timeout_rules)
             for channel, rules in definitions.colors.items():
                 effective.colors[channel].extend(rules)
             effective.values.update(definitions.values)
@@ -743,8 +868,13 @@ class Config:
                 effective.visual_variants.setdefault(variant, {}).update(visuals)
         if effective.path in self.protected:
             raise ValueError(f"state-file refers to a tuicolors config: {effective.path}")
+        idle_timeouts = next((
+            thresholds for pattern, thresholds in reversed(effective.idle_timeout_rules)
+            if pattern is None
+        ), ())
         return AppConfig(app, effective.path, effective.colors, effective.values,
-                         effective.visual_rules, effective.visual_variants)
+                         effective.visual_rules, effective.visual_variants,
+                         idle_timeouts, effective.idle_timeout_rules)
 
     def matching_rules(self, app):
         # @implements s-tc0019
@@ -919,7 +1049,8 @@ def edit_scoped_body(document, directory_glob, app_glob, edit):
                              edit_tail_section(body, f"app({app_glob})", edit))
 
 
-def set_scoped_variable(directory, directory_glob, app_glob, status_glob, field, value):
+def set_scoped_variable(directory, directory_glob, app_glob, status_glob,
+                        field, value, *, status_explicit=False):
     # @implements s-q5cc6n
     # @implements s-e4r7k2
     # @implements s-d3j8q5
@@ -927,7 +1058,9 @@ def set_scoped_variable(directory, directory_glob, app_glob, status_glob, field,
     # @implements s-r6mg2t
     # @implements s-j7n4d9
     # @implements s-jx3z6n
+    # @implements s-r4x8mk
     # @tested-by #ut-v6k9qb
+    # @tested-by #ut-k9x4hn
     # #im-52fe841b
     if Path(directory_glob).is_absolute() or not directory_glob or app_glob == "" or not status_glob:
         raise ValueError("provide a relative directory pattern and non-empty selectors")
@@ -941,7 +1074,8 @@ def set_scoped_variable(directory, directory_glob, app_glob, status_glob, field,
             raise ValueError("allow-in-git takes a boolean for the whole configuration")
         set_allow_in_git(directory, value)
         return
-    if key in THEME_FIELDS:
+    if (key in THEME_FIELDS or
+            key == "timeouts" and status_glob == "*" and not status_explicit):
         if status_glob != "*":
             raise ValueError("theme settings belong to a directory or application scope")
         update_config(directory, lambda document: edit_scoped_body(
@@ -1015,14 +1149,17 @@ def clear_matching_rules(body, selectors, implied, path):
     return rows
 
 
-def clear_scoped_variable(directory, directory_glob, app_glob, status_glob, field):
+def clear_scoped_variable(directory, directory_glob, app_glob, status_glob,
+                          field, *, status_explicit=False):
     # @implements s-j6m3c8
     # @implements s-x4f8w2
     # @implements s-k7d2m5
     # @implements s-h8p4r6
     # @implements s-n3q5b7
     # @implements s-w9t2c4
+    # @implements s-c3q7xm
     # @tested-by #ut-f6p8v3
+    # @tested-by #ut-j5r8hv
     # #im-f2d4a8c1
     if (not directory_glob or Path(directory_glob).is_absolute()
             or app_glob == "" or not status_glob):
@@ -1037,7 +1174,8 @@ def clear_scoped_variable(directory, directory_glob, app_glob, status_glob, fiel
         if len(path) != 1 or (directory_glob, app_glob, status_glob) != ("*", None, "*"):
             raise ValueError("allow-in-git belongs to the whole configuration")
         selectors = {}
-    elif key in THEME_FIELDS:
+    elif (key in THEME_FIELDS or
+          key == "timeouts" and status_glob == "*" and not status_explicit):
         if status_glob != "*":
             raise ValueError("theme settings belong to a directory or application scope")
         if app_glob is not None:
@@ -1046,7 +1184,9 @@ def clear_scoped_variable(directory, directory_glob, app_glob, status_glob, fiel
         if key == "state-file" and (len(path) != 1 or status_glob != "*"):
             raise ValueError("state-file requires status(*)")
         selectors.update(app=app_glob or "*", status=status_glob)
-        implied.update(app="*", status="*")
+        implied["app"] = "*"
+        if key != "timeouts":
+            implied["status"] = "*"
 
     update_config(directory, lambda document: clear_matching_rules(
         document, selectors, implied, path,
@@ -1058,7 +1198,8 @@ def set_variable(directory, directory_glob, app_glob, field, value):
     if selectors.keys() - {"status"}:
         raise ValueError("directory and app are already supplied")
     set_scoped_variable(directory, directory_glob, app_glob,
-                        selectors.get("status", "*"), field, value)
+                        selectors.get("status", "*"), field, value,
+                        status_explicit="status" in selectors)
 
 
 def validate_theme_target(directory_glob, app_glob, name):
@@ -1239,7 +1380,8 @@ def canonical_status_body(body):
             rows.append(row)
             continue
         key, value = next(iter(row.items()))
-        if not isinstance(key, str) or scope_selector(key) or key in THEME_FIELDS or key in VISUAL_FIELDS:
+        if (not isinstance(key, str) or scope_selector(key)
+                or key in DIRECTORY_APP_FIELDS or key in VISUAL_FIELDS):
             rows.append(row)
         elif (rows and entry_matches(rows[-1], "status(*)")
                 and isinstance(rows[-1]["status(*)"], dict)
@@ -1260,7 +1402,8 @@ def canonical_directory_body(body):
         scope = scope_selector(key) if isinstance(key, str) else None
         if scope is not None and scope[0] == "app":
             append_scope_row(rows, key, canonical_status_body(value))
-        elif not isinstance(key, str) or key in THEME_FIELDS or scope is not None and scope[0] != "status":
+        elif (not isinstance(key, str) or key in DIRECTORY_APP_FIELDS
+              or scope is not None and scope[0] != "status"):
             rows.append(row)
         else:
             append_scope_row(rows, "app(*)", canonical_status_body(row))
@@ -1306,7 +1449,8 @@ def canonical_edit_scopes(document, directory_glob):
         key, value = next(iter(row.items()))
         if key == directory_key:
             append_scope_row(rows, key, canonical_directory_body(value))
-        elif directory_glob == "*" and isinstance(key, str) and key not in THEME_FIELDS | {"allow-in-git"}:
+        elif (directory_glob == "*" and isinstance(key, str)
+              and key not in DIRECTORY_APP_FIELDS | {"allow-in-git"}):
             scope = scope_selector(key)
             if scope is not None and scope[0] == "directory":
                 rows.append(row)

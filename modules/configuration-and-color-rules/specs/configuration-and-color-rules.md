@@ -25,6 +25,20 @@ Statement ids: complete
 * {#s-tc0028 <arch} The reader accepts legacy `directory-<pattern>` and `app-<pattern>` selectors.
 * {#s-tc0029 <arch} Editing a config converts legacy directory and app selectors to the parenthesized form.
 
+## Activity settings
+
+* {#s-v8m4qa <m-w4c8qp} A configuration, directory scope, or app scope accepts `timeouts.idle` as a YAML sequence of elapsed inactivity thresholds in milliseconds.
+* {#s-v6h4q8 <m-v6w4np,s-v8m4qa} A status scope accepts `timeouts.idle` as a YAML sequence of elapsed inactivity thresholds in milliseconds.
+* {#s-f4d2nk <m-w4c8qp,s-tc0015} The last matching `timeouts.idle` definition wins in the configuration cascade.
+* {#s-b6r7wp <m-w4c8qp,arch} An invalid `timeouts.idle` reports the source location when available and requires thresholds to be strictly increasing positive finite numbers.
+* {#s-b9r5kw <m-v6w4np,s-f4d2nk,s-tc0024} `AppConfig.idle_timeouts_for(state)` exposes the effective inactivity thresholds for the supplied reported status as a tuple of seconds, empty when no definition applies.
+* {#s-j6a4hx <m-v6w4np,s-tc0127,s-r4m8wq,arch} A command-specific shell status with no matching idle-timeout definition uses its plain status's idle-timeout definition.
+* {#s-z8f4kp <m-h4z8pk,s-f4d2nk,s-tc0024} With `fallback=False`, `AppConfig.idle_timeouts_for(state)` uses the supplied status name as the sole candidate for matching status selector globs.
+* {#s-t8n3jy <m-v6w4np,s-f4d2nk,arch} A matching empty `timeouts.idle` sequence disables inherited inactivity thresholds for that status.
+* {#s-y9w5pq <m-w4c8qp,m-v6w4np,s-v8m4qa} `AppConfig.idle_timeouts` exposes the effective inactivity thresholds declared outside status scopes as a tuple of seconds, empty when the sequence is empty or absent.
+* {#s-v5r7hn <m-n5w8fz,s-tc0014,s-tc0024} With `fallback=False`, `AppConfig.color` resolves each channel using only status selectors whose glob matches the supplied status name.
+* {#s-n4c8xf <m-n5w8fz,s-7t3nkq,s-tc0024} With `fallback=False`, `AppConfig.visuals` resolves each visual field using only status selectors whose glob matches the supplied status name.
+
 ## Git ignore rules
 
 * {#s-tc0030 <arch} Saving configuration or writing state in a Git worktree adds `.tuicolors-state` and `.tuicolors-state.lock` to the nearest repository root's `.gitignore`.
@@ -39,6 +53,9 @@ Statement ids: complete
 * {#s-tc0036 <arch} The `colors.bg` and `colors.font` declarations set the background and foreground channels independently.
 * {#s-tc0037 <arch} A `colors` mapping outside a status scope applies to every status in its containing scope.
 * {#s-h8g4t5 <m-y3k9fd} A `colors` rule such as `colors: $theme.lighter` takes both channels from the named theme variant after the configuration cascade.
+* {#s-q6v2zc <m-w4c8qp,s-h8g4t5} A `colors` value such as `$theme.darker.colors` takes both channels from the named theme variant's color pair.
+* {#s-x3m7vh <m-w4c8qp,s-p3k7x5,s-w8f4n3} A `colors` list such as `[$theme.lighter, $theme.darker]` sequences the terminal color channels of the named variants in order using the existing color timing rules.
+* {#s-w5q8fn <m-w4c8qp,s-tc0036} A theme sequence assigned to `colors` leaves all status visual fields to their own rules.
 * {#s-tc0038 <arch} Both channels accept named colors, six-digit hex, decimal RGB tuples, and the terminal color `default`.
 * {#s-tc0039 <m-b6p3v9} The bundled named color catalog is a data file separate from the implementation.
 * {#s-tc0040 <m-g4k8f2} Named colors match case-insensitively and ignore non-alphanumeric separators.
@@ -125,6 +142,9 @@ Statement ids: complete
 * {#s-tc0065 <arch} In a status sequence, a missing working color falls back to the completed color for that channel.
 * {#s-tc0066 <arch} An unset channel uses the terminal default.
 * {#s-tc0067 <arch} An undefined status or a circular status reference in a sequence reports a configuration error.
+* {#s-c6p4ra <m-w4c8qp,s-tc0057,s-tc0059} A scalar status alias such as `status(blocked-idle): $status(blocked)` takes the named status's effective terminal colors.
+* {#s-u9j7md <m-w4c8qp,s-7t3nkq,s-tc0059} A scalar status alias takes the named status's effective visual fields, including cursor and ANSI palette settings.
+* {#s-z5x3yk <m-w4c8qp,s-tc0062} A cycle through scalar status aliases reports a status-reference error.
 * {#s-vm2g9x <m-p7k2za,s-tc0059} A `colors` value can reference a theme palette entry, as in `colors: $theme.lighter.palette.black`, taking `bg` and `font` from the corresponding leaves of that entry.
 * {#s-r3j7vf <m-p7k2za,s-tc0059} A theme's palette entries and other color channels can reference one another regardless of declaration order.
 * {#s-h5n7t9 <m-p7k2za,s-tc0059} `$theme.<variant>.<palette-name>.<channel>` is shorthand for `$theme.<variant>.palette.<palette-name>.<channel>`.
@@ -162,6 +182,8 @@ Statement ids: complete
 ## Theme installation and selection
 
 * {#s-tc0085 <arch} `tuicolors theme install [--replace] FILE` stores the theme in `$XDG_CONFIG_HOME/tuicolors/themes` or, by default, in `~/.config/tuicolors/themes`.
+* {#s-b7m5rx <m-j8r4ky} The registry uses the theme identifier as the installed filename without a filename extension.
+* {#s-h9r3kx <m-j8r4ky,arch} Registry migration moves previously installed YAML-suffixed theme files to their extensionless names without overwriting a different theme at the destination.
 * {#s-tc0086 <arch} The installed name is a lowercase identifier derived from the file's stem.
 * {#s-nm4r8p <m-v7q9jm,s-tc0086} Theme names can contain hyphens and underscores.
 * {#s-tc0087 <arch} Replacing an installed theme requires `--replace`.
@@ -187,6 +209,7 @@ Statement ids: complete
 ## Theme packs
 
 * {#s-h5xy9z <m-y6d4k2} `tuicolors theme install [--replace] PACK` installs the named YAML themes supplied by a theme pack.
+* {#s-c5k9tw <m-j8r4ky} Theme packs can supply themes in extensionless files named by theme identifier.
 * {#s-f8nd6q <m-y6d4k2} Theme packs can be installed and updated independently of the tuicolors application.
 * {#s-c9qy2h <arch,m-y6d4k2} A theme installed from a pack resolves by the same name as the matching YAML theme installed individually.
 * {#s-d3vp9w <m-y6d4k2} The Default Theme Pack uses the same installation operation as other theme packs.
@@ -228,7 +251,9 @@ Statement ids: complete
 * {#s-v6b2n5 <m-y3k9fd} `split_field_path(path)` rejects duplicate or out-of-order selector prefixes.
 * {#s-a9q5f2 <m-y3k9fd,arch} `split_field_path(path)` returns an empty field for a selector-only inspection path.
 * {#s-d3j8q5 <m-y3k9fd,arch} `set_scoped_variable(directory, directory_glob, app_glob, status_glob, field, value)` assigns the field using the supplied selectors, preserving unrelated fields.
+* {#s-r4x8mk <m-v6w4np,s-d3j8q5} Setting `timeouts.idle` with an explicit status selector writes the sequence inside that status scope.
 * {#s-j6m3c8 <m-s6j3cx} `clear_scoped_variable(directory, directory_glob, app_glob, status_glob, field)` removes every local definition of the field or its subtree at the exact supplied selectors.
+* {#s-c3q7xm <m-v6w4np,s-j6m3c8} Clearing `timeouts.idle` with an explicit status selector removes the local sequence at that selector.
 * {#s-x4f8w2 <m-s6j3cx,s-tc0015} Clearing a local definition leaves the field absent so an inherited definition can apply.
 * {#s-k7d2m5 <m-s6j3cx} Clearing a field preserves the other entries and their relative order.
 * {#s-h8p4r6 <m-s6j3cx} Clearing a local field leaves definitions from other configuration files and included themes intact.

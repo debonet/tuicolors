@@ -8,9 +8,10 @@ import yaml
 
 from tuicolors_apps import app_module
 from tuicolors_bootstrap import ROOT
-from tuicolors_config import normalize_rules
+from tuicolors_config import compact_scope_rows, normalize_rules, ordered_rows, update_config
 from tuicolors_files import file_lock, parse_yaml, write_text
-from tuicolors_themes import install_theme
+from tuicolors_theme_history import migrate_theme_state
+from tuicolors_themes import install_theme, install_theme_files, migrate_theme_registry
 
 
 THEME_PACKS = (
@@ -20,17 +21,23 @@ THEME_PACKS = (
 )
 
 
+def initialize_home_config(home):
+    config = home / ".tuicolors"
+    with file_lock(config):
+        if not config.exists() and not config.is_symlink():
+            template = Path(__file__).with_name("tuicolors_default")
+            write_text(config, template.read_text(encoding="utf-8"))
+
+
 def initialize_profile(home):
     # @implements s-k9r4dw
     # @implements s-z9x7c2
     # @implements s-y8z5g4
     # @tested-by #ut-p6s9xd
     # #im-d5b48e29
-    config = home / ".tuicolors"
-    with file_lock(config):
-        if not config.exists() and not config.is_symlink():
-            template = Path(__file__).with_name("tuicolors_default.yml")
-            write_text(config, template.read_text(encoding="utf-8"))
+    initialize_home_config(home)
+    migrate_theme_registry()
+    migrate_theme_state()
     for source in THEME_PACKS:
         if source.is_dir():
             register_bundled_theme_pack(source)
@@ -64,6 +71,94 @@ def matches_previous_palette(target, document):
     except (ValueError, OSError, yaml.YAMLError):
         return False
     return installed == previous
+
+
+def bundled_app_theme(module):
+    filename = getattr(module, "__file__", None)
+    if not filename or Path(filename).name != "__init__.py":
+        return None
+    package = Path(filename).parent
+    for filename in ("theme", "theme.yml"):
+        source = package / filename
+        if source.is_file():
+            return f"app_{package.name}", source
+    return None
+
+
+def register_app_theme(name, source):
+    # @implements s-q6w4mt
+    # @implements s-n6p2fx
+    # @implements s-k3t9dr
+    # @implements s-x8m4jq
+    # @implements s-g5h3nv
+    # @implements s-y7v2pm
+    # @implements s-m4c8rw
+    # @implements s-f4w7jt
+    # @tested-by #ut-c7h5mv
+    # #im-d1f4bc25
+    install_theme_files({name: source}, replace=False, normalize=normalize_rules,
+                        skip_existing=True)
+
+
+def app_theme_defaults(document, module, name):
+    # @implements s-t6z3pc
+    # @implements s-w8g5my
+    # @implements s-j2n7vd
+    # @implements s-tc0185
+    # @implements s-r9c7ms
+    # @tested-by #ut-c3q8ah
+    # #im-ce2144ac
+    migrate = getattr(module, "migrate_defaults", None)
+    if migrate is not None:
+        document = migrate(document)
+    include = {"include": name}
+    rows = ordered_rows(document)
+    positions = [index for index, row in enumerate(rows) if row == include]
+    if positions:
+        for index in reversed(positions[:-1]):
+            del rows[index]
+    else:
+        rows.insert(0, include)
+    return compact_scope_rows(rows) if isinstance(document, dict) else rows
+
+
+def configure_app(module, executable, *, install):
+    # @implements s-f7z3wk
+    # @implements s-j6t8ra
+    # @implements s-v5j7nq
+    # @implements s-b4r9kh
+    # @tested-by #ut-a3c6yk
+    # #im-a9f3c725
+    theme = bundled_app_theme(module) if install else None
+    if theme is not None:
+        register_app_theme(*theme)
+    module.configure(executable, install=install)
+    if theme is not None:
+        name, _ = theme
+        home = Path.home().resolve()
+        initialize_home_config(home)
+        update_config(home, lambda document: app_theme_defaults(document, module, name))
+
+
+def restore_app_defaults(document, previous, module):
+    # @implements s-c4w8ge
+    # @implements s-p3n8kr
+    # @tested-by #ut-b9f3sz
+    # #im-c6d9b31f
+    restore = getattr(module, "restore_defaults", None)
+    if restore is not None:
+        document = restore(document)
+    theme = bundled_app_theme(module)
+    if theme is None:
+        return document
+    name, _ = theme
+    installed = getattr(module, "is_installed", None)
+    enabled = (installed() if installed is not None
+               else {"include": name} in ordered_rows(previous))
+    if enabled:
+        register_app_theme(*theme)
+        return app_theme_defaults(document, module, name)
+    return document
 
 
 def detected_apps(apps, home, environ):
@@ -122,7 +217,7 @@ def setup(executable, apps):
     failed = []
     for name, module in select_integrations(detected_apps(apps, home, os.environ)):
         try:
-            module.configure(executable, install=True)
+            configure_app(module, executable, install=True)
         except (OSError, ValueError, RuntimeError) as exc:
             failed.append(f"{name}: {exc}")
     if failed:

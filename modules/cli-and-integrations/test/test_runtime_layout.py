@@ -62,3 +62,21 @@ assert app_module("trial_app").configure("tuicolors", install=True) == ("tuicolo
 """,
                 directory, ROOT / "bin", directory,
             )
+
+    # @proves s-q6k3rv
+    # {#ut-n6v3by}
+    def test_codex_package_exposes_its_installer(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / "tmp") as directory:
+            self.run_python(
+                """
+import sys
+sys.path.insert(0, sys.argv[1])
+from tuicolors_bootstrap import add_module_paths
+add_module_paths()
+from tuicolors_apps import codex
+from tuicolors_apps.codex import install
+assert codex.configure is install.configure
+assert codex.hook is install.hook
+""",
+                directory, ROOT / "bin",
+            )

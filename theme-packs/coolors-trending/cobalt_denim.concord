@@ -1,5 +1,5 @@
---- a/theme-packs/coolors-trending/cobalt_denim.yml
-+++ b/theme-packs/coolors-trending/cobalt_denim.yml
+--- a/theme-packs/coolors-trending/cobalt_denim
++++ b/theme-packs/coolors-trending/cobalt_denim
 @@ -1,0 +2,13 @@
 +@implements s-q9cx3m
 +@implements s-t6vq2b

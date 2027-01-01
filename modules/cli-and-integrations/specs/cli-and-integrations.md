@@ -19,6 +19,10 @@ Statement ids: complete
 * {#s-q8b2dx <arch,m-rw7g2h} A picker pattern with no matches leaves configuration and theme history unchanged.
 * {#s-p8kc5r <m-r4h8zk} The up and down arrow keys move the highlight to the adjacent theme when one exists.
 * {#s-c4tb8w <m-r4h8zk} The right column has separate lighter and darker previews showing the highlighted theme's foreground and background colors.
+* {#s-s7c5nk <m-y6w3kn} Each variant preview with a palette shows swatches for all eight ANSI roles using their foreground and background colors.
+* {#s-pd3k8n <m-y6w3kn,arch} Palette preview colors resolve theme references and use the first frame of any color pattern.
+* {#s-xp4f8r <m-y6w3kn,arch} Palette previews use abbreviated role labels when the available space cannot fit full labels for both variants.
+* {#s-k5r9vz <m-y6w3kn,arch} Palette previews use the terminal's ANSI colors for slots the selected theme leaves unset.
 * {#s-b6xq7m <arch,m-r4h8zk} When the terminal is too narrow for both columns, the picker places the previews below the list.
 * {#s-f3mn5p <m-r4h8zk} Enter applies the highlighted theme using the same configuration edit as `tuicolors set theme`.
 * {#s-v6h2nd <m-y3k9fd,m-r4h8zk} The picker accepts a theme field prefixed with `dir(...)`, `app(...)`, or both in canonical order to target the same scope as the corresponding `set` command.
@@ -57,6 +61,7 @@ Statement ids: complete
 * {#s-g8v5dm <m-h6m4vs,m-n8c4yp,m-p9q6jf,arch} A scoped describe query shows the effective visual settings with independent `colors.bg` and `colors.font` members under `cursor` and `selection`.
 * {#s-q5a4x8 <m-p7k2za} A scoped describe query for `palette` shows the effective ANSI palette as a mapping from color names to `bg` and `font` fields.
 * {#s-k7b9x2 <m-p7k2za} A scoped describe query for an individual palette color field such as `palette.red.font` shows that field's effective color expression and frame durations.
+* {#s-f5n8yk <m-v6w4np,s-q9p3dw} Describing `timeouts.idle` for an explicit base status, such as `status(blocked).timeouts.idle`, prints that status's effective idle thresholds as a YAML sequence in milliseconds.
 * {#s-r6v8hj <m-h6m4vs,arch} `tuicolors shader install FILE [--replace]` stores one nonempty UTF-8 `.glsl` extension under its filename's lowercase identifier in `$XDG_CONFIG_HOME/tuicolors/shaders`, with `~/.config` as the fallback for the config home.
 * {#s-f3w5pn <m-h6m4vs,arch} Installing a shader with an existing name requires `--replace`.
 * {#s-q9d5vf <m-h6m4vs,arch} `tuicolors shader list` prints the installed shader names in alphabetical order.
@@ -92,6 +97,8 @@ Statement ids: complete
 * {#s-f8z3bh <m-y3k9fd,m-s8zp4q} `tuicolors set colors` aliases color shorthand when given a plain color request and assigns the `colors` field when given a YAML mapping or theme-variant reference.
 * {#s-f84n2p <m-s6j3cx} `tuicolors clear FIELD` removes the addressed local configuration field using the same selector order and scope defaults as a `set` field assignment.
 * {#s-b29ax6 <m-s6j3cx,s-v9pr6b} `tuicolors clear FIELD in DIRECTORY` selects an existing directory in the same way as `set`.
+* {#s-d8z7qh <m-v6w4np,s-zt65cr} `tuicolors set` accepts a status-scoped `timeouts.idle` assignment such as `tuicolors set 'app(codex).status(blocked).timeouts.idle' '[30000]'`.
+* {#s-u7p3xa <m-v6w4np,s-f84n2p} `tuicolors clear` removes a status-scoped `timeouts.idle` assignment so inherited thresholds apply again.
 * {#s-tc0147 <arch} `tuicolors reset [DIRECTORY]` and `tuicolors reset in DIRECTORY` reset the selected configuration, defaulting to the current directory when omitted.
 * {#s-tc0148 <arch} A reset targeting the user's home restores the bundled home configuration and the defaults for installed app integrations.
 * {#s-tc0149 <arch} A reset targeting any other existing directory writes an empty `.tuicolors`.
@@ -116,6 +123,9 @@ Statement ids: complete
 
 * {#s-tc0160 <arch} `tuicolors install APP` and `tuicolors uninstall APP` manage only the selected app's integration.
 * {#s-q6k3rv <arch} The CLI discovers application integrations by module name in the installed application package, including independently supplied modules, and dispatches each app command to its matching module.
+* {#s-f7z3wk <m-y4c8nk} Direct app installation and interactive setup automatically register the app package's bundled `theme` or `theme.yml` under `app_<app>` and add one top-level include to the home configuration.
+* {#s-j6t8ra <m-y4c8nk,arch} App installation leaves the home theme configuration alone when the selected app ships no theme.
+* {#s-p3n8kr <m-y4c8nk,arch} Home reset restores a bundled theme for an app that reports its integration installed or, when the app has no installation check, has a top-level app theme include in the previous home configuration.
 * {#s-k9r4dw <arch,m-v4r7xz} The checkout installer and `tuicolors setup` create the bundled home configuration when `~/.tuicolors` is absent.
 * {#s-tc0162 <arch} The bundled home configuration includes the default palette and assigns its darker variant to completed and lighter variant to working.
 * {#s-tc0163 <arch} The bundled home configuration uses 80% red for the error background.
@@ -147,6 +157,7 @@ Statement ids: complete
 
 * {#s-d9v4ny <arch,m-v4r7xz} Bash, fish, and tcsh integrations start the monitor at interactive startup in a supported terminal and publish their working directory.
 * {#s-w7r2vn <arch,m-v4r7xz} Bash, fish, and tcsh integrations report working when a command starts and completed or error according to its exit status.
+* {#s-z8m6yk <m-e5c7az} The shell startup entry resolves the setup script from the corresponding shell integration package through the installed CLI.
 
 ## Claude Code integration
 
@@ -172,6 +183,20 @@ Statement ids: complete
 * {#s-zw6c8n <m-y3k9fd} The section 5 `tuicolors` manual page describes the recognized configuration variables, including terminal colors, cursor, selection, title, wallpaper, shader, state file, theme, include, and Git policy.
 * {#s-d7r9k3 <m-p7k2za} The section 5 `tuicolors` manual page documents named ANSI palette entries, their `bg` and `font` fields, and how they map to the terminal's shared indexed colors.
 * {#s-u6c4x2 <m-p7k2za} The section 5 `tuicolors` manual page documents whole-variant status animation and references to paired palette values.
+* {#s-c8m3va <m-w4c8qp,s-w3kt8n} The section 5 `tuicolors` manual page explains how to configure `status(blocked-interacted)` for terminal input during the blocked state.
+* {#s-q7m4vf <m-n5w8fz,s-w3kt8n} The section 5 `tuicolors` manual page explains that activity display rules match the displayed name, so `status(blocked)` does not match `blocked-interacted`.
+* {#s-n6j8rx <m-n5w8fz,s-w3kt8n} The section 5 `tuicolors` manual page illustrates sharing colors through `status(blocked*)` and overriding an individual field with a later rule for `status(blocked-interacted)`.
+* {#s-b6v9fk <m-w4c8qp,m-y8r5jw,s-w3kt8n} The section 5 `tuicolors` manual page documents the idle display status suffixes `-idle`, `-idle-1`, and subsequent numbered suffixes before the first observed keypress.
+* {#s-r5k3bw <m-y8r5jw,s-w3kt8n} The section 5 `tuicolors` manual page documents the idle display status suffixes `-interacted-idle`, `-interacted-idle-1`, and subsequent numbered suffixes after a keypress in the current reported status.
+* {#s-c4m9kx <m-h4z8pk,s-w3kt8n} The section 5 `tuicolors` manual page explains that before terminal input, the timeout schedule uses rules matching the reported status throughout its idle levels.
+* {#s-v7r2nj <m-h4z8pk,s-w3kt8n} The section 5 `tuicolors` manual page explains that after terminal input, the timeout schedule uses rules matching the reported status with `-interacted` appended throughout its idle levels.
+* {#s-q6k2nm <m-w4c8qp,m-v6w4np,s-w3kt8n} The section 5 `tuicolors` manual page shows how to configure the `timeouts.idle` list as a global or scoped setting, including a timeout for a specific base status.
+* {#s-h3p8wz <m-h4z8pk,s-w3kt8n} The section 5 `tuicolors` manual page illustrates setting `timeouts.idle` independently under `status(blocked)` and `status(blocked-interacted)`.
+* {#s-f6t2nr <m-w8j3hz,s-w3kt8n} The section 5 `tuicolors` manual page illustrates using `status(blocked*): {timeouts: {idle: [1, 2, 3, 4]}}` to share an idle schedule before and after input.
+* {#s-r4v8bc <m-v6w4np,s-w3kt8n} The section 5 `tuicolors` manual page explains that an explicit empty status timeout list disables inherited idle thresholds for the matching status.
+* {#s-h6v3qf <m-w4c8qp,s-w3kt8n} The section 5 `tuicolors` manual page explains that each idle timeout is measured in milliseconds from entry into the base state in the current directory and app, or from the most recent observed terminal input in that context.
+* {#s-y9d2sr <m-w4c8qp,s-w3kt8n} The section 5 `tuicolors` manual page illustrates reusing a status's settings with a rule such as `status(blocked-idle): $status(blocked)`.
+* {#s-k3r8mz <m-w4c8qp,s-w3kt8n} The section 5 `tuicolors` manual page illustrates sequencing both terminal color channels through a `colors` list of theme variant references.
 * {#s-j2n8v6 <m-p7k2za} The section 1 `tuicolors` manual page documents installation warnings for wallpaper and shaders on unsupported terminals.
 * {#s-a9dp4w <arch,m-h2r9kv} Each manual page cross-references the other by name and section.
 
@@ -198,10 +223,23 @@ Statement ids: complete
 * {#s-tc0180 <arch} The UserPromptSubmit hook writes working state.
 * {#s-tc0181 <arch} The Stop and Interrupt hooks write completed while preserving explicit blocked state.
 * {#s-tc0182 <arch} The SessionEnd hook removes the session entry.
-* {#s-n7wq4m <m-ks9hj2} Installing the Codex integration adds a default blocked sequence of completed followed by working to `~/.tuicolors`.
-* {#s-tc0184 <arch} Installing the Codex integration migrates a previous generated blocked rule pair in place.
-* {#s-zp8fx3 <arch,m-ks9hj2} Installing the Codex integration replaces the exact former generated blocked sequence `[$status(working), $status(completed)]` in place with completed followed by working.
+* {#s-v5j7nq <m-c4p8vy} Installing the Codex integration makes the bundled `app_codex` theme available in the user theme registry before referencing it in the home configuration.
+* {#s-b4r9kh <m-c4p8vy,arch} Codex integration installation preserves an existing installed `app_codex` theme.
+* {#s-t6z3pc <m-c4p8vy} Codex integration installation adds its default settings to `~/.tuicolors` through one top-level `include: app_codex` entry.
+* {#s-w8g5my <m-c4p8vy,arch} A newly added Codex theme include precedes existing home rules so personal overrides retain precedence.
+* {#s-j2n7vd <m-c4p8vy,arch} Reinstalling the Codex integration leaves an existing top-level `include: app_codex` at its configured position.
+* {#s-q5p4zk <m-c4p8vy,arch} On installation, the Codex integration removes inline blocked defaults in the home configuration that exactly match defaults generated by previous versions of the integration.
 * {#s-tc0185 <arch} Installing the Codex integration preserves custom blocked colors.
+* {#s-r9c7ms <m-c4p8vy,arch} Installing the Codex integration preserves the ordering of the existing personal rules in the home configuration.
+* {#s-c4w8ge <m-c4p8vy,s-tc0148} A home reset with Codex hooks installed restores the `app_codex` include and makes its theme available in the user theme registry.
+* {#s-q6w4mt <m-c4p8vy,arch} The bundled `app_codex` theme supplies the bundled default palette for Codex at its include position, allowing later palette rules to take precedence.
+* {#s-n6p2fx <m-c4p8vy} The bundled `app_codex` theme applies the active theme's darker variant to Codex statuses matching `completed*`.
+* {#s-k3t9dr <m-c4p8vy} The bundled `app_codex` theme applies the active theme's lighter variant to Codex statuses matching `working*`.
+* {#s-x8m4jq <m-c4p8vy} The bundled `app_codex` theme alternates the active theme's lighter and darker variants in that order for Codex statuses matching `blocked*` unless a later rule overrides the pattern.
+* {#s-g5h3nv <m-c4p8vy} The bundled `app_codex` theme applies the active theme's lighter variant to Codex's `blocked-interacted` status before its cursor color override.
+* {#s-y7v2pm <m-c4p8vy} The bundled `app_codex` theme sets the first idle threshold for Codex's `blocked-interacted` status to 60000 milliseconds.
+* {#s-m4c8rw <m-c4p8vy} The bundled `app_codex` theme alternates the cursor fill between red and white in that order for Codex's `blocked-interacted` status.
+* {#s-f4w7jt <m-c4p8vy} The bundled `app_codex` theme alternates the active theme's lighter and darker variants in that order for Codex's `blocked-interacted-idle` status.
 * {#s-tc0186 <arch} The Codex background preset uses 10% of the supplied color while working.
 * {#s-tc0187 <arch} The Codex background preset uses 20% of the supplied color when completed.
 * {#s-g6m4xz <m-ks9hj2} The Codex background preset alternates completed followed by working when blocked.

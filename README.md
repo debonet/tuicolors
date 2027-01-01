@@ -90,8 +90,8 @@ integration, run `tuicolors` or `tuicolors run` from the directory you want
 the monitor to watch. The command starts one monitor per terminal and returns.
 
 The Codex integration adds lifecycle hooks to `$CODEX_HOME/hooks.json` or
-`~/.codex/hooks.json` and sets default blocked color rules in
-`~/.tuicolors`. Review and enable the `tuicolor` entries in Codex's
+`~/.codex/hooks.json` and adds `include: app_codex` to `~/.tuicolors`.
+Review and enable the `tuicolor` entries in Codex's
 `/hooks` menu. A prompt sets that conversation to `working`. Stop and
 Interrupt set it to `completed` and preserve an explicit `blocked` state.
 The next prompt clears the block. SessionEnd removes the state entry.
@@ -198,10 +198,9 @@ directory glob matches a path relative to that configuration file. Use `.` for
 that directory or `*` for it and its descendants. State files are relative to
 the working directory of the app.
 
-Typing in the monitored Ghostty terminal holds each animated color at its first
-value until the active directory, app, or state changes. Working colors appear
-only after `working` or `working-<command>` stays active for 200 ms. Faster
-commands can still show their completed or error colors.
+Working colors appear only after `working` or `working-<command>` stays
+active for 200 ms. Faster commands can still show their completed or error
+colors.
 
 Ghostty redraws existing text as tuicolors updates its default foreground,
 including when two foreground colors alternate. Font size stays steady.
@@ -211,6 +210,65 @@ Use `dir(pattern)` at the outer level, then `app(pattern)`, then
 `status(pattern)`. Use `*` at any level for a catchall. Theme definitions and
 includes can sit above a status so the whole scope can use them. Existing
 files with legacy nesting are still readable.
+
+### Interaction and idle statuses
+
+A keypress in the monitored terminal selects `<status>-interacted`.
+Before any keypress, the reported status selects the timeout schedule, and
+the idle levels use `<status>-idle`, `<status>-idle-1`, and so on. After a
+keypress, `<status>-interacted` selects a separate schedule, and the idle
+levels use `<status>-interacted-idle`, `<status>-interacted-idle-1`, and so on.
+Thresholds are measured in milliseconds from entry into the current directory,
+app, and reported status, or from the most recent keypress. A keypress while
+idle returns to `-interacted` and restarts its timer.
+Display rules match the display name. Use a glob to share settings across
+activity statuses, then add exact rules for individual overrides.
+
+```yaml
+- status(blocked*): {colors: {bg: red, font: white}}
+- status(blocked-interacted): {colors: {bg: blue}}
+```
+
+This displays a blue background with white text after a keypress. An exact
+`status(blocked)` rule applies while the display name is `blocked`.
+The same matching rule applies to timeout schedules. Use a wildcard to
+share a list between the two phases.
+
+```yaml
+status(blocked*): {timeouts: {idle: [30000, 120000]}}
+```
+
+```yaml
+- timeouts:
+    idle: [120000, 600000, 900000]
+- app(codex):
+    status(blocked):
+      timeouts:
+        idle: [30000, 120000]
+      colors: [$theme.lighter, $theme.darker]
+    status(blocked-interacted):
+      timeouts:
+        idle: [60000, 180000]
+      colors: $theme.darker.colors
+      cursor:
+        colors:
+          bg: [red, white]
+    status(blocked-idle): $status(blocked)
+    status(blocked-idle-1):
+      colors:
+        bg: [$theme.darker.colors.bg, red]
+        font: [$theme.darker.colors.font, white]
+    status(blocked-interacted-idle): $status(blocked-idle)
+```
+
+The top-level list supplies idle thresholds of 2, 10, and 15 minutes. The
+Codex rules replace those with 30 seconds and 2 minutes before input, and
+1 and 3 minutes after input. Each schedule keeps running through its idle
+levels. Put an override inside a directory, app, or status scope. Use an
+empty list to disable inherited idle thresholds. The `colors` list changes
+the terminal background and font.
+A whole-status alias such as `$status(blocked)` also takes that status's
+visual settings.
 
 ### Status visuals
 
@@ -232,7 +290,7 @@ before the shape for native on-and-off blinking. A `box` is a hollow block.
 Ghostty can select a hollow block as its configured default, and changing to
 that shape live requires a terminal adapter that supports it. `cursor.colors` and
 `selection.colors` each take independent `bg` and `font` patterns. Supported
-channels follow their own frame timing and hold the first frame on input.
+channels follow their own frame timing in the effective display status.
 
 Use `cursor: $theme.lighter` or `selection: $theme.lighter` to take both
 colors from a theme variant. Place these rules under `status(*)` to set
@@ -351,7 +409,7 @@ For fonts, both apps use the base color while working and 80% of it after
 completion. Codex alternates its working and completed colors when blocked. zsh uses
 soft red for errors and alternates the base color with soft red when blocked.
 
-You can use [color names](modules/configuration-and-color-rules/src/tuicolors_named_colors.yml), hex, and decimal
+You can use [color names](modules/configuration-and-color-rules/src/tuicolors_named_colors), hex, and decimal
 RGB tuples. Names ignore case and separators. For example, `Long Distance`,
 `long-distance`, `long_distance`, `long.distance`, and `longdistance` all
 resolve to `#6f456e`. Exact names take priority over modifiers, so
@@ -444,8 +502,9 @@ tuicolors find themes '*denim'
 ```
 
 Open the picker to compare the lighter and darker colors side by side with
-the list. Recent choices from `pick theme`, `set theme`, and `add theme`
-appear first, and the rest are alphabetical. Use the up and down arrows to move, Enter to apply
+the list. Each preview shows the base colors and all eight ANSI color pairs,
+using terminal colors for any palette slots the theme leaves unset. Recent choices from `pick theme`, `set theme`,
+and `add theme` appear first, and the rest are alphabetical. Use the up and down arrows to move, Enter to apply
 the highlighted theme, and Escape to leave the current settings in place.
 Pass a quoted shell glob to filter the list by theme name. The pattern is
 case-sensitive.
@@ -458,8 +517,8 @@ tuicolors pick 'dir(projects/*).app(zsh).theme' in ~/
 ```
 
 Theme history is shared across directories. It lives in
-`$XDG_STATE_HOME/tuicolors/theme-history.yml` or
-`~/.local/state/tuicolors/theme-history.yml`.
+`$XDG_STATE_HOME/tuicolors/theme-history` or
+`~/.local/state/tuicolors/theme-history`.
 
 To apply a theme directly, specify its name or use `random`.
 
@@ -496,17 +555,19 @@ tuicolors add theme cursor_block
 Use `tuicolors add 'dir(.).app(codex).theme' cursor_block` to apply the
 overlay to Codex in the current directory only.
 
-`tuicolors install codex` adds this default to `~/.tuicolors`. The blocked
-animation uses the effective completed colors first, then the working colors.
-Typing holds the completed view. Each frame defaults to 500 ms. Custom blocked
-colors can override either channel, and an unset foreground uses the terminal's
-default text color.
+`tuicolors install codex` registers the [Codex app theme](modules/cli-and-integrations/src/tuicolors_apps/codex/theme),
+adds this include to `~/.tuicolors`, and installs the Codex hooks. The include
+goes before existing rules so personal settings can override it.
 
 ```yaml
-dir(*):
-  app(codex):
-    status(blocked): [$status(completed), $status(working)]
+- include: app_codex
 ```
+
+The app theme uses the selected palette's darker variant for completed and
+lighter variant for working. Blocked alternates the two variants. A keypress
+while blocked selects the lighter variant and alternates the cursor fill
+between red and white. After one minute of inactivity, the blocked color
+animation resumes.
 
 ### Choose which state is brighter
 
@@ -530,7 +591,8 @@ rule order.
 
 ### Write a theme
 
-A theme is a reusable YAML mapping or list. Save this palette as `sea_foam.yml`.
+A theme is a reusable YAML mapping or list. Save this palette as `sea_foam`,
+using the theme name as the filename.
 Use a filename stem that starts with a lowercase letter and contains lowercase
 letters, digits, and underscores.
 
@@ -553,7 +615,7 @@ channel in a color expression, reference a field such as
 foreground fallback.
 
 ```sh
-tuicolors theme install sea_foam.yml
+tuicolors theme install sea_foam
 tuicolors theme list
 tuicolors set 'dir(.).app(codex).theme' sea_foam
 tuicolors set theme random
@@ -565,7 +627,7 @@ saves it in `.tuicolors`.
 With no directory selector, the theme also applies to descendants. With no
 app selector in the theme field, it expands at directory scope.
 Use `include: sea_foam` for an installed theme or
-`include: ./sea_foam.yml` for a file relative to the including file.
+`include: ./sea_foam` for a file relative to the including file.
 An include inserts the file's rules at that position. An installed theme
 also sets `theme.name` in the same scope. If a named theme includes other
 themes, its own name is the final name for that include. Inspect the name
@@ -620,7 +682,7 @@ colors with shared frame durations. Each non-color field uses its first
 defined value. Inspect the resulting palette or one leaf with
 `tuicolors describe 'app(codex).status(blocked).palette.red.font'`.
 
-Save the following as `sea_foam_alert.yml` to extend the installed
+Save the following as `sea_foam_alert` to extend the installed
 `sea_foam` theme.
 
 ```yaml
@@ -647,7 +709,7 @@ Installed themes live in `$XDG_CONFIG_HOME/tuicolors/themes`, which defaults
 to `~/.config/tuicolors/themes` when `XDG_CONFIG_HOME` is unset.
 Setup adds ANSI palette data to installed bundled themes that still match
 their original definitions. It preserves customized settings and custom themes.
-Use `tuicolors theme install --replace sea_foam.yml` to replace a theme and
+Use `tuicolors theme install --replace sea_foam` to replace a theme and
 `tuicolors theme uninstall sea_foam` to remove it. Remove or replace any
 references to a theme you uninstall.
 
@@ -775,8 +837,10 @@ command-specific states. Add rules such as `status(working-telnet)` under
 
 ### Add an installable integration
 
-1. Add an importable Python module such as `modules/cli-and-integrations/src/tuicolors_apps/builder.py`.
-   The CLI discovers modules in that package by filename.
+1. Add a package such as `modules/cli-and-integrations/src/tuicolors_apps/builder/`.
+   Put the implementation in `install.py` and export its integration functions from
+   `__init__.py`. The CLI discovers it by package name. Built-in shell integrations
+   keep their startup scripts alongside the installer, such as `bash/setup.bash`.
 2. Implement `configure(executable, *, install)`. When `install` is true,
    register the lifecycle actions the app needs. Otherwise remove the entries
    your module owns. Preserve the app's other config and make repeated
@@ -794,12 +858,13 @@ command-specific states. Add rules such as `status(working-telnet)` under
    from state patterns to color expressions for the requested channel.
    Define `in_session()` if the CLI should select your integration for
    `tuicolors set` when no app selector is present.
-6. Define `restore_defaults(document)` if the integration adds home config
-   rules. Return the document with the plugin defaults when its hooks are
-   installed. This function only reads hook settings and returns a document.
+6. To supply theme defaults, put a YAML file named `theme` beside
+   `install.py`. Installation registers it as `app_builder` and adds
+   `include: app_builder` to `~/.tuicolors`. Define `is_installed()` if a home
+   reset should restore the include based on the app's installed hooks.
 
-Use the [zsh module](modules/cli-and-integrations/src/tuicolors_apps/zsh.py) as an example of managing
-a startup entry and the [Codex module](modules/cli-and-integrations/src/tuicolors_apps/codex.py) as an
+Use the [zsh installer](modules/cli-and-integrations/src/tuicolors_apps/zsh/install.py) as an example of managing
+a startup entry and the [Codex installer](modules/cli-and-integrations/src/tuicolors_apps/codex/install.py) as an
 example of installing app hooks, reading their input, and defining a preset.
 Run the installer again to copy the new module. Then use `tuicolors install
 builder` to enable it and `tuicolors uninstall builder` to remove its hooks.

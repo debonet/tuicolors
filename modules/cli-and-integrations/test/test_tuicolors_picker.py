@@ -11,6 +11,8 @@ import termios
 import time
 import unittest
 
+import yaml
+
 
 bootstrap_dir = next(
     parent / "bin" for parent in Path(__file__).resolve().parents
@@ -106,6 +108,7 @@ class ThemePickerTests(unittest.TestCase):
 
     # @proves s-p8kc5r
     # @proves s-c4tb8w
+    # @proves s-k5r9vz
     # @proves s-x8tw4k
     # {#ut-v8y7j4}
     def test_arrow_keys_update_selection_and_draw_real_variant_colors(self):
@@ -115,6 +118,8 @@ class ThemePickerTests(unittest.TestCase):
         output = self.read_until(peer, b"Darker")
         self.assertIn(b"\x1b[?1049h", output)
         self.assertLess(output.index(b"> zeta"), output.index(b"alpha"))
+        for index in range(8):
+            self.assertIn(f"\x1b[{40 + index}m ".encode(), output)
         for sgr in (
             b"\x1b[38;2;221;238;255m", b"\x1b[48;2;17;34;51m",
             b"\x1b[38;2;192;255;238m", b"\x1b[48;2;1;2;3m",
@@ -148,6 +153,33 @@ class ThemePickerTests(unittest.TestCase):
         self.assertEqual(job.wait(timeout=5), 0)
         self.assertFalse(self.history.exists())
         self.assertFalse((self.workspace / ".tuicolors").exists())
+
+    # @proves s-s7c5nk
+    # @proves s-xp4f8r
+    # {#ut-b6h3kv}
+    def test_picker_draws_all_foreground_and_background_palette_pairs(self):
+        roles = ("black", "red", "green", "yellow", "blue", "purple", "cyan", "white")
+        variants = {}
+        pairs = []
+        for variant, green in (("lighter", 40), ("darker", 80)):
+            palette = {}
+            for red, role in enumerate(roles, start=1):
+                palette[role] = {"bg": f"#{red:02x}{green:02x}20",
+                                 "font": f"#{red:02x}{green:02x}f0"}
+                pairs.append(f"\x1b[48;2;{red};{green};32m\x1b[38;2;{red};{green};240m".encode())
+            variants[variant] = {"colors": {"bg": "black", "font": "white"},
+                                 "palette": palette}
+        (self.themes / "full_palette").write_text(yaml.safe_dump({"theme": variants}))
+        for columns, rows, label in ((80, 18, b"purple"), (28, 8, b"Pu")):
+            with self.subTest(columns=columns, rows=rows):
+                job, peer, _, _ = self.start(("full_palette",), columns=columns, rows=rows)
+                output = self.read_until(peer, pairs[-1])
+                for pair in pairs:
+                    self.assertIn(pair, output)
+                self.assertEqual(output.count(label), 2)
+                os.write(peer, b"\x1b")
+                self.read_until(peer, b"PICK:None")
+                self.assertEqual(job.wait(timeout=5), 0)
 
     # @proves s-x8tw4k
     # {#ut-c7h4b5}

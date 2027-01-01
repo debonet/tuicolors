@@ -6,6 +6,11 @@
       "status": "active",
       "algorithmVersion": 2
     },
+    "s-b4w9kp": {
+      "hash": "f5de5d4fe1b4c97505e592257d2f42f122fc4401d816e62dcd244f8d4c0b0f72",
+      "status": "active",
+      "algorithmVersion": 2
+    },
     "s-h4d9cv": {
       "hash": "494e5296ef3b5411da89e59ab6c9265d01405a8a4491c5c0ef34cb324f208c68",
       "status": "active",
@@ -19,6 +24,11 @@
     "s-k3t6d9": {
       "hash": "c38adb8b48446cae67f65b8af6d76b239feb5efe4fb2e57e835baf6436c02740",
       "status": "active",
+      "algorithmVersion": 2
+    },
+    "s-t7p4mx": {
+      "hash": "cbae3d9e23826ec7a38728a8632acaabc6322a82e466d549bfb1bde0d93efa63",
+      "status": "retired",
       "algorithmVersion": 2
     },
     "s-tc0083": {

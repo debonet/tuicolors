@@ -7,7 +7,7 @@ import yaml
 
 from tuicolors_config import scope_selector
 from tuicolors_files import file_lock, read_yaml, write_text
-from tuicolors_theme_history import theme_history_path
+from tuicolors_theme_history import terminal_warnings_path
 from tuicolors_themes import Rule, ThemeResolver, rules
 
 
@@ -20,7 +20,7 @@ EFFECTS = {"wallpaper": "set_wallpaper", "shader": "set_shader"}
 def installed_theme_effects(names):
     resolver = ThemeResolver()
     for name in names:
-        source = resolver.directory / f"{name}.yml"
+        source = resolver.directory / name
         yield from rule_effects(resolver, Rule(
             "include", name, source, None, (), None,
         ))
@@ -75,7 +75,7 @@ def warn_install_effects(selected, effects):
     if not warnings:
         return
 
-    path = theme_history_path().with_name("terminal-install-warnings.yml")
+    path = terminal_warnings_path()
     try:
         with file_lock(path):
             emitted = read_yaml(path)

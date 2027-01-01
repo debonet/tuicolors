@@ -41,7 +41,7 @@ class ThemeRenameTests(unittest.TestCase):
         theme_directory().mkdir(parents=True)
 
     def put_theme(self, name, content):
-        path = theme_directory() / f"{name}.yml"
+        path = theme_directory() / f"{name}"
         path.write_text(content, encoding="utf-8")
         return path
 
@@ -68,7 +68,7 @@ class ThemeRenameTests(unittest.TestCase):
         self.assertEqual(installed_themes(), ["cobalt_denim", "coolors_my_palette"])
         self.assertEqual(untouched.read_text(), "accent: teal\n")
         self.assertFalse(legacy.exists())
-        canonical = theme_directory() / "cobalt_denim.yml"
+        canonical = theme_directory() / "cobalt_denim"
         self.assertEqual(canonical.read_bytes(), custom.encode())
         self.assertEqual(migrate_coolors_themes(), aliases)
 
@@ -98,8 +98,8 @@ class ThemeRenameTests(unittest.TestCase):
         self.assertEqual(installed_themes(), [
             "cocoa_denim", "cocoa_denim_legacy", "cocoa_denim_legacy_2",
         ])
-        self.assertEqual((theme_directory() / "cocoa_denim.yml").read_text(), "accent: green\n")
-        self.assertEqual((theme_directory() / "cocoa_denim_legacy_2.yml").read_text(),
+        self.assertEqual((theme_directory() / "cocoa_denim").read_text(), "accent: green\n")
+        self.assertEqual((theme_directory() / "cocoa_denim_legacy_2").read_text(),
                          "accent: purple\n")
 
     # @proves s-x7dp2x
@@ -114,9 +114,9 @@ class ThemeRenameTests(unittest.TestCase):
         resolver = ThemeResolver()
         self.assertEqual(self.resolve(resolver, "cocoa_denim"), "green")
         self.assertEqual(self.resolve(resolver, "coolors_cocoa_denim"), "purple")
-        self.assertIn(theme_directory() / "coolors_cocoa_denim.yml", resolver.stamps)
-        self.assertIn(theme_directory() / "cocoa_denim_legacy_2.yml", resolver.stamps)
-        self.assertIn(theme_directory() / ".coolors-renames.yml", resolver.stamps)
+        self.assertIn(theme_directory() / "coolors_cocoa_denim", resolver.stamps)
+        self.assertIn(theme_directory() / "cocoa_denim_legacy_2", resolver.stamps)
+        self.assertIn(theme_directory() / ".coolors-renames", resolver.stamps)
         self.assertEqual(read_yaml(theme_history_path()), {
             "cocoa_denim": 100, "cocoa_denim_legacy_2": 30,
         })
@@ -156,10 +156,10 @@ class ThemeRenameTests(unittest.TestCase):
     def test_history_uses_its_own_xdg_directory_and_home_fallback(self):
         with patch.dict(os.environ, {"HOME": str(self.directory)}, clear=True):
             path = theme_history_path()
-            self.assertEqual(path, self.directory / ".local/state/tuicolors/theme-history.yml")
+            self.assertEqual(path, self.directory / ".local/state/tuicolors/theme-history")
         with patch.dict(os.environ, {"XDG_STATE_HOME": str(self.directory / "state")}):
             path = theme_history_path()
-            self.assertEqual(path, self.directory / "state/tuicolors/theme-history.yml")
+            self.assertEqual(path, self.directory / "state/tuicolors/theme-history")
 
     # @proves s-x7dp2x
     # {#ut-w7p4z3}
@@ -177,7 +177,7 @@ class ThemeRenameTests(unittest.TestCase):
     # {#ut-v2q5x8}
     def test_replaces_an_identical_symlink_that_depends_on_the_old_file(self):
         source = self.put_theme("coolors_onyx_denim", "accent: black\n")
-        target = theme_directory() / "onyx_denim.yml"
+        target = theme_directory() / "onyx_denim"
         target.symlink_to(source.name)
 
         self.assertEqual(

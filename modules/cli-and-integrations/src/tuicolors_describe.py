@@ -28,7 +28,7 @@ def dump(value):
 
 def theme_rules(resolver, name):
     name = theme_name(name)
-    source = resolver.directory / f"{name}.yml"
+    source = resolver.directory / name
     path, settings, node, chain = resolver.load(Rule("include", name, source, None, (), None))
     normalized = normalize_rules(settings)
     if normalized != settings:
@@ -283,6 +283,11 @@ def status_names(config, app, settings, sessions):
     return names
 
 
+def milliseconds(seconds):
+    duration = seconds * 1000.0
+    return int(duration) if duration.is_integer() else duration
+
+
 def render_frames(config, frames, *, nested=False):
     items = []
     for expression, duration in frames or ():
@@ -300,10 +305,7 @@ def render_frames(config, frames, *, nested=False):
         if math.isinf(duration):
             items.append("stop")
         else:
-            milliseconds = duration * 1000.0
-            items.append(
-                int(milliseconds) if milliseconds.is_integer() else milliseconds
-            )
+            items.append(milliseconds(duration))
     if nested:
         return items
     return items[0] if len(items) == 1 else items or None
@@ -331,8 +333,10 @@ def fields_for(config, app, status, *, pattern, field):
     # @implements s-r3v5g8
     # @implements s-q5a4x8
     # @implements s-k7b9x2
+    # @implements s-f5n8yk
     # @tested-by #ut-gh3n5k
     # @tested-by #ut-k2s8wd
+    # @tested-by #ut-z6m9p2
     # #im-c7fa35b2
     settings = {"state-file": str(app.path)}
     resolved_fields = {"colors", "state-file", *VISUAL_FIELDS}
@@ -361,6 +365,13 @@ def fields_for(config, app, status, *, pattern, field):
             for entry in rules(rule.value, rule.source, rule.value_node, rule.chain):
                 if entry.key not in resolved_fields:
                     settings[entry.key] = entry.value
+    timeouts = settings.get("timeouts")
+    has_idle = isinstance(timeouts, dict) and "idle" in timeouts
+    if field == "timeouts.idle" or has_idle:
+        idle = [milliseconds(value) for value in app.idle_timeouts_for(status)]
+        settings["timeouts"] = {
+            **(timeouts if isinstance(timeouts, dict) else {}), "idle": idle,
+        }
     if not field or field.partition(".")[0] in VISUAL_FIELDS:
         for key, value in app.visuals(status, exact_pattern=pattern).items():
             group, _, member = key.partition(".")

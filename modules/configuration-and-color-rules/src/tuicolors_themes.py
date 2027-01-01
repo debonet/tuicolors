@@ -14,14 +14,15 @@ import yaml
 from tuicolors_bootstrap import ROOT
 from tuicolors_colors import structured_color_rule
 from tuicolors_files import (
-    file_lock, file_stamp, parse_yaml, read_yaml, write_bytes, write_text,
+    file_lock, file_stamp, migrate_yaml_filename, parse_yaml, read_yaml, write_bytes, write_text,
 )
 
 NAME = re.compile(r"[a-z][a-z0-9_-]*")
-PACKAGED_DEFAULT = ROOT / "modules/default-theme-pack/default.yml"
-COOLORS_ALIASES = ".coolors-renames.yml"
+PACKAGED_DEFAULT = ROOT / "modules/default-theme-pack/default"
+COOLORS_ALIASES = ".coolors-renames"
 COOLORS_LEGACY_PREFIX = "coolors_"
-COOLORS_NAMES = Path(__file__).with_name("tuicolors_coolors_renames.yml")
+COOLORS_NAMES = Path(__file__).with_name("tuicolors_coolors_renames")
+LEGACY_THEME_SUFFIXES = (".yml", ".yaml")
 
 
 def theme_name(value):
@@ -32,6 +33,41 @@ def theme_name(value):
 
 def theme_directory():
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "tuicolors" / "themes"
+
+
+def registry_paths(directory, name):
+    return (directory / name, *(directory / (name + suffix) for suffix in LEGACY_THEME_SUFFIXES))
+
+
+def registry_path(directory, name):
+    paths = registry_paths(directory, name)
+    return next((path for path in paths if path.is_file()), paths[0])
+
+
+def migrate_theme_registry():
+    # @implements s-h9r3kx
+    # @tested-by #ut-n4y7pr
+    # #im-b5c38e2a
+    directory = theme_directory()
+    if not directory.is_dir():
+        return
+    with file_lock(directory / ".registry"):
+        sources = {}
+        for path in sorted(directory.iterdir()):
+            if path.suffix not in LEGACY_THEME_SUFFIXES or not NAME.fullmatch(path.stem):
+                continue
+            if not path.is_file() and not path.is_symlink():
+                continue
+            target = directory / path.stem
+            if target.exists() or target.is_symlink() or target in sources:
+                raise ValueError(f"cannot remove the extension from {path}: {target} already has a theme")
+            sources[target] = path
+        for target, source in sources.items():
+            with file_lock(target):
+                if target.exists() or target.is_symlink():
+                    raise ValueError(f"cannot move {source}: {target} already exists")
+                source.rename(target)
+    migrate_yaml_filename(directory / COOLORS_ALIASES)
 
 
 @cache
@@ -50,13 +86,13 @@ def unprefixed_coolors_name(name):
 def migrated_coolors_target(directory, original, canonical):
     aliases = read_yaml(directory / COOLORS_ALIASES)
     name = theme_name(aliases.get(original, canonical))
-    return directory / f"{name}.yml"
+    return registry_path(directory, name)
 
 
 def registry_theme_name(name):
     if canonical := unprefixed_coolors_name(name):
         directory = theme_directory()
-        if not (directory / f"{name}.yml").exists():
+        if not registry_path(directory, name).exists():
             target = migrated_coolors_target(directory, name, canonical)
             if target.is_file():
                 return target.stem
@@ -229,16 +265,20 @@ def installed_themes():
     # @implements s-tc0088
     # @tested-by #ut-v8f3nc
     # #im-79c3d51a
-    return sorted(path.stem for path in theme_directory().glob("*.yml")
-                  if NAME.fullmatch(path.stem) and path.is_file())
+    directory = theme_directory()
+    return sorted({path.stem for path in directory.iterdir()
+                   if path.suffix in ("", *LEGACY_THEME_SUFFIXES)
+                   and NAME.fullmatch(path.stem) and path.is_file()}) if directory.is_dir() else []
 
 
 def uninstall_theme(name):
     # @implements s-tc0089
     # @tested-by #ut-d9n2fh
     # #im-84dbf139
-    target = theme_directory() / f"{theme_name(name)}.yml"
-    with file_lock(target):
+    directory = theme_directory()
+    name = theme_name(name)
+    with file_lock(directory / name):
+        target = registry_path(directory, name)
         try:
             target.unlink()
         except FileNotFoundError as exc:
@@ -304,10 +344,11 @@ class ThemeResolver:
         # #im-a7214e9f
         name = rule.value
         if NAME.fullmatch(name):
-            path = self.directory / f"{name}.yml"
+            path = self.directory / name
             missing = f"theme {name!r} is not installed"
-            if self.watch(path):
-                return path, missing
+            for candidate in registry_paths(self.directory, name):
+                if self.watch(candidate) and not candidate.is_dir():
+                    return candidate, missing
             if canonical := unprefixed_coolors_name(name):
                 self.watch(self.directory / COOLORS_ALIASES)
                 target = migrated_coolors_target(self.directory, name, canonical)
@@ -317,17 +358,22 @@ class ThemeResolver:
                 return path, missing
             if self.watch(PACKAGED_DEFAULT):
                 return PACKAGED_DEFAULT, missing
-            default = Path.home() / ".local/share/tuicolors/themes/default.yml"
+            default = registry_path(Path.home() / ".local/share/tuicolors/themes", "default")
             self.watch(default)
             return default, missing
 
         file = Path(name)
         path = rule.source.parent / file
-        if not self.watch(path) and name == file.name and file.suffix in {".yml", ".yaml"}:
-            installed = self.directory / f"{file.stem}.yml"
-            if self.watch(installed):
-                return installed, f"missing include file {name!r}"
-        return path, f"missing include file {name!r}"
+        missing = f"missing include file {name!r}"
+        if not self.watch(path) and file.suffix in LEGACY_THEME_SUFFIXES:
+            renamed = path.with_suffix("")
+            if self.watch(renamed) and renamed.is_file():
+                return renamed, missing
+            if name == file.name:
+                for installed in registry_paths(self.directory, file.stem):
+                    if self.watch(installed) and installed.is_file():
+                        return installed, missing
+        return path, missing
 
     def watch(self, path):
         if path not in self.stamps:
@@ -341,6 +387,7 @@ def install_theme_pack(source, *, replace, normalize, skip_existing,
     # @implements s-f8nd6q
     # @implements s-c9qy2h
     # @implements s-d3vp9w
+    # @implements s-c5k9tw
     # @tested-by #ut-z4a6r1
     # @tested-by #ut-a2w6k8
     # @tested-by #ut-d8k7pv
@@ -355,6 +402,7 @@ def install_theme_pack(source, *, replace, normalize, skip_existing,
 def install_theme_files(files, *, replace, normalize, skip_existing,
                         refresh=None):
     # @implements s-wa6p2x
+    # @implements s-b7m5rx
     # @tested-by #ut-az7s3k
     # #im-a7e3ac92
     destination = theme_directory()
@@ -362,13 +410,14 @@ def install_theme_files(files, *, replace, normalize, skip_existing,
         name: theme_content(path, name, normalize)
         for name, path in sorted(files.items())
     }
+    migrate_theme_registry()
     assets = {}
     updates = {}
     with ExitStack() as locks:
         for name in themes:
-            locks.enter_context(file_lock(destination / f"{name}.yml"))
+            locks.enter_context(file_lock(destination / name))
         for name, (text, document) in themes.items():
-            target = destination / f"{name}.yml"
+            target = destination / name
             if skip_existing and (target.exists() or target.is_symlink()):
                 if refresh is None or not refresh(target, document):
                     continue
@@ -386,7 +435,9 @@ def install_theme_files(files, *, replace, normalize, skip_existing,
 def theme_pack_files(source):
     files = {}
     for path in sorted(source.iterdir()):
-        if path.suffix not in (".yml", ".yaml") or not path.is_file():
+        if not path.is_file() or path.suffix not in ("", *LEGACY_THEME_SUFFIXES):
+            continue
+        if not path.suffix and not NAME.fullmatch(path.name):
             continue
         try:
             name = theme_name(path.stem)
@@ -398,7 +449,7 @@ def theme_pack_files(source):
             )
         files[name] = path
     if not files:
-        raise ValueError(f"{source}: no .yml or .yaml theme files")
+        raise ValueError(f"{source}: no named theme files")
     return files
 
 
@@ -438,12 +489,13 @@ def migrate_coolors_themes():
     # @tested-by #ut-v2q5x8
     # @tested-by #ut-p5c8k2
     # #im-6f32acbe
+    migrate_theme_registry()
     directory = theme_directory()
     alias_path = directory / COOLORS_ALIASES
     sources = [
         (source, canonical)
-        for source in sorted(directory.glob(f"{COOLORS_LEGACY_PREFIX}*.yml"))
-        if (canonical := unprefixed_coolors_name(source.stem)) and source.is_file()
+        for source in sorted(directory.glob(f"{COOLORS_LEGACY_PREFIX}*"))
+        if (canonical := unprefixed_coolors_name(source.name)) and source.is_file()
     ]
     if not sources and not alias_path.is_file():
         return {}
@@ -454,8 +506,8 @@ def migrate_coolors_themes():
         return {
             old: new for old, new in aliases.items()
             if unprefixed_coolors_name(old) is not None
-            and not (directory / f"{old}.yml").exists()
-            and (directory / f"{theme_name(new)}.yml").is_file()
+            and not (directory / old).exists()
+            and (directory / theme_name(new)).is_file()
         }
 
 
@@ -467,7 +519,7 @@ def migrate_coolors_entry(source, canonical, alias_path, aliases):
             name = f"{canonical}_legacy{suffix}"
             if name in historical_coolors_names():
                 continue
-        target = source.with_name(f"{name}.yml")
+        target = source.with_name(name)
         with ExitStack() as locks:
             for path in sorted((source, target)):
                 locks.enter_context(file_lock(path))

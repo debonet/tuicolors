@@ -44,7 +44,7 @@ def named_colors():
     # @implements s-tc0039
     # @tested-by #ut-f9qx3a
     # #im-f295a953
-    path = Path(__file__).with_name("tuicolors_named_colors.yml")
+    path = Path(__file__).with_name("tuicolors_named_colors")
     with path.open(encoding="utf-8") as stream:
         catalog = yaml.load(stream, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     return {color_name(name): color for name, color in catalog.items()}

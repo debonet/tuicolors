@@ -32,6 +32,9 @@ esac
 # @implements s-pr7x2g
 # @implements s-u8m4y9
 # @implements s-b2n9z7
+# @implements s-m9j4pz
+# @implements s-p4q8mv
+# @implements s-t3n7yx
 # @implements s-q8m3v6
 # @implements s-z7n5x4
 # @implements s-n6d4yf
@@ -52,15 +55,25 @@ if [ -z "$mode" ]; then
     install -m 755 "$project_dir/bin/tuicolors" "$app_dir/bin/tuicolors"
     cp "$project_dir/requirements.txt" "$app_dir/requirements.txt"
     cp "$stock_dir/LICENSE" "$app_dir/themes-LICENSE"
-    cp "$stock_dir/default.yml" "$share_dir/themes/default.yml"
+    cp "$stock_dir/default" "$share_dir/themes/default"
+    rm -f "$share_dir/themes/default.yml"
     visual_target="$app_dir/theme-packs/visual-styles"
     install -d -m 755 "$visual_target"
-    install -m 644 "$visual_dir"/*.yml "$visual_target"
+    for theme_source in "$visual_dir"/[a-z]*; do
+        theme_name=${theme_source##*/}
+        case "$theme_name" in *.*) continue ;; esac
+        [ -f "$theme_source" ] || continue
+        install -m 644 "$theme_source" "$visual_target/$theme_name"
+        rm -f "$visual_target/$theme_name.yml"
+    done
     rm -f "$visual_target/wallpaper_blocked.yml" \
         "$visual_target/wallpaper_error.yml" "$visual_target/style_alert.yml" \
         "$visual_target/wallpapers/wallpaper_blocked/blocked.png" \
         "$visual_target/wallpapers/wallpaper_error/error.png"
     rm -f "$app_dir/bin/tuicolors_default_palette.yml"
+    rm -f "$app_dir/modules/cli-and-integrations/src/tuicolors_default.yml" \
+        "$app_dir/modules/configuration-and-color-rules/src/tuicolors_named_colors.yml" \
+        "$app_dir/modules/configuration-and-color-rules/src/tuicolors_coolors_renames.yml"
     install -m 644 "$project_dir/man/man1/tuicolors.1" "$man_dir/man1/tuicolors.1"
     install -m 644 "$project_dir/man/man5/tuicolors.5" "$man_dir/man5/tuicolors.5"
 
@@ -85,10 +98,11 @@ from tuicolors_bootstrap import add_module_paths
 add_module_paths()
 
 from tuicolors_setup import register_bundled_theme_pack
-from tuicolors_theme_history import merge_theme_history
+from tuicolors_theme_history import merge_theme_history, migrate_theme_state
 from tuicolors_themes import migrate_coolors_themes
 
 stock, coolors, visual = map(Path, sys.argv[2:])
+migrate_theme_state()
 register_bundled_theme_pack(stock)
 merge_theme_history(migrate_coolors_themes())
 for source in (coolors, visual):
@@ -96,7 +110,7 @@ for source in (coolors, visual):
 PY
 
 if [ ! -e "$HOME/.tuicolors" ] && [ ! -L "$HOME/.tuicolors" ]; then
-    (set -C; cat "$app_dir/modules/cli-and-integrations/src/tuicolors_default.yml" > "$HOME/.tuicolors")
+    (set -C; cat "$app_dir/modules/cli-and-integrations/src/tuicolors_default" > "$HOME/.tuicolors")
 fi
 
 if [ -z "$mode" ]; then

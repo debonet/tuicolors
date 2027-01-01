@@ -9,10 +9,10 @@ tuicolors set theme catppuccin_mocha
 ```
 
 To register only this file manually, run `tuicolors theme install
-./catppuccin_mocha.yml` from the pack directory.
+./catppuccin_mocha` from the pack directory.
 
-The bundled fallback palette is [default.yml](default.yml). A checkout
-installation stores it at `~/.local/share/tuicolors/themes/default.yml`.
+The bundled fallback palette is [default](default). A checkout
+installation stores it at `~/.local/share/tuicolors/themes/default`.
 
 Use `tuicolors set 'dir(.).app(codex).theme' catppuccin_mocha` to apply the theme
 to Codex in the current directory only.

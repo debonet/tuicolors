@@ -1,0 +1,8 @@
+--- a/modules/cli-and-integrations/src/tuicolors_default
++++ b/modules/cli-and-integrations/src/tuicolors_default
+@@ -1,0 +2,5 @@
++@implements s-tc0162
++@implements s-tc0163
++@implements s-tc0164
++@tested-by #ut-d6v9kp
++#im-10acb34e

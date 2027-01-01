@@ -16,7 +16,20 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 VISUAL_PACK = Path("theme-packs/visual-styles")
+APP_PACKAGES = Path("modules/cli-and-integrations/src/tuicolors_apps")
+SHELLS = ("bash", "fish", "tcsh", "zsh")
+APP_FILES = {
+    APP_PACKAGES / app / filename
+    for app in (*SHELLS, "claude", "codex")
+    for filename in ("__init__.py", "install.py")
+} | {APP_PACKAGES / shell / f"setup.{shell}" for shell in SHELLS}
+CODEX_THEME = APP_PACKAGES / "codex/theme"
 RETIRED_STYLES = {"wallpaper_blocked", "wallpaper_error", "style_alert"}
+
+
+def theme_files(directory):
+    return sorted(path for path in directory.iterdir()
+                  if path.is_file() and not path.suffix and path.name[0].islower())
 
 
 class DistributionEvidenceTests(unittest.TestCase):
@@ -69,16 +82,30 @@ class DistributionEvidenceTests(unittest.TestCase):
         return {Path(file["path"]) for file in packed["files"]}
 
     # @proves s-x9m3p2
+    # @proves s-t5w7nk
+    # @proves s-w4j2xp
+    # @proves s-p4q8mv
+    # @proves s-t3n7yx
     # {#ut-m7r4x9}
     def test_npm_packages_the_supported_visual_styles(self):
         manifest = json.loads((ROOT / "package.json").read_text())
-        self.assertIn(str(VISUAL_PACK / "*.yml"), manifest["files"])
+        self.assertIn(str(VISUAL_PACK / "[a-z]*"), manifest["files"])
         files = self.npm_package_files()
-        for theme in (ROOT / VISUAL_PACK).glob("*.yml"):
-            self.assertIn(VISUAL_PACK / theme.name, files)
+        for pack in (VISUAL_PACK, Path("theme-packs/coolors-trending"), Path("modules/default-theme-pack")):
+            for theme in theme_files(ROOT / pack):
+                self.assertIn(pack / theme.name, files)
+        self.assertFalse(any(path.suffix == ".yml" for path in files))
+        self.assertTrue(CODEX_THEME in files, CODEX_THEME)
+        self.assertEqual(APP_FILES - files, set())
+
+    def verify_app_packages(self, installation):
+        for path in sorted(APP_FILES | {CODEX_THEME}):
+            with self.subTest(path=path):
+                self.assertEqual((installation / path).read_bytes(),
+                                 (ROOT / path).read_bytes())
 
     def visual_theme(self, name):
-        return yaml.safe_load((ROOT / VISUAL_PACK / f"{name}.yml").read_text())
+        return yaml.safe_load((ROOT / VISUAL_PACK / name).read_text())
 
     # @proves s-f5v8c2
     # {#ut-c3r9w5}
@@ -102,7 +129,7 @@ class DistributionEvidenceTests(unittest.TestCase):
     def test_bundled_packs_exclude_wallpaper_and_shader_themes_and_assets(self):
         packs = (ROOT / "modules/default-theme-pack", *(ROOT / "theme-packs").iterdir())
         themes = {path.stem: yaml.safe_load(path.read_text())
-                  for pack in packs for path in pack.glob("*.yml")}
+                  for pack in packs for path in theme_files(pack)}
         self.assertTrue(themes)
         self.assertTrue(RETIRED_STYLES.isdisjoint(themes))
         for theme in themes.values():
@@ -241,7 +268,7 @@ fi
         registry = self.home / "config/tuicolors/themes"
         registry.mkdir(parents=True)
         coolors = ROOT / "theme-packs/coolors-trending"
-        current = next(iter(sorted(coolors.glob("*.yml"))))
+        current = theme_files(coolors)[0]
         local = registry / current.name
         local.write_text("# local theme override\n")
         return local
@@ -251,20 +278,21 @@ fi
         registry = local.parent
         for source in (ROOT / "modules/default-theme-pack",
                        ROOT / "theme-packs/coolors-trending"):
-            expected = {theme.name for theme in source.glob("*.yml")}
+            expected = {theme.name for theme in theme_files(source)}
             self.assertTrue(expected)
-            self.assertTrue(expected <= {theme.name for theme in registry.glob("*.yml")})
+            self.assertTrue(expected <= {theme.name for theme in theme_files(registry)})
 
     def verify_visual_theme_pack(self, registry):
-        expected = {path.stem for path in (ROOT / VISUAL_PACK).glob("*.yml")}
+        expected = {path.name for path in theme_files(ROOT / VISUAL_PACK)}
         self.assertTrue({"style_focus", "cursor_bar", "title_app_status"} <= expected)
-        self.assertTrue(expected <= {path.stem for path in registry.glob("*.yml")})
+        self.assertTrue(expected <= {path.name for path in theme_files(registry)})
         for name in RETIRED_STYLES:
+            self.assertFalse((registry / name).exists())
             self.assertFalse((registry / f"{name}.yml").exists())
         self.assertFalse(any((registry / "wallpapers").rglob("*.png")))
 
     def write_previous_default(self, registry):
-        source = ROOT / "modules/default-theme-pack/default.yml"
+        source = ROOT / "modules/default-theme-pack/default"
         current = yaml.safe_load(source.read_text())
         for variant in ("darker", "lighter"):
             current["theme"][variant].pop("palette", None)
@@ -272,7 +300,7 @@ fi
         previous.write_text(yaml.safe_dump(current, sort_keys=False))
 
     def verify_default_has_palette(self, registry):
-        default = yaml.safe_load((registry / "default.yml").read_text())
+        default = yaml.safe_load((registry / "default").read_text())
         for variant in ("darker", "lighter"):
             self.assertIn("red", default["theme"][variant]["palette"])
 
@@ -289,6 +317,9 @@ fi
     # @proves s-q8m3v6
     # @proves s-z7n5x4
     # @proves s-n6d4yf
+    # @proves s-m9j4pz
+    # @proves s-p4q8mv
+    # @proves s-t3n7yx
     # {#ut-t3f8rx}
     def test_checkout_places_manuals_and_registers_both_packs_without_app_edits(self):
         self.use_existing_python_environment()
@@ -311,6 +342,7 @@ fi
         self.verify_default_has_palette(local.parent)
         self.verify_visual_theme_pack(local.parent)
         self.verify_visual_theme_pack(installed_app / VISUAL_PACK)
+        self.verify_app_packages(installed_app)
         self.verify_no_enabled_apps()
 
     # @proves s-v3rf9k
@@ -423,6 +455,9 @@ esac
     # @proves s-b2f6qd
     # @proves s-n6d4yf
     # @proves s-v8k3am
+    # @proves s-b4q8ht
+    # @proves s-p4q8mv
+    # @proves s-t3n7yx
     # {#ut-c9fr2k}
     def test_formula_stages_release_contents_without_touching_user_settings(self):
         recipe, release, checksum = self.brew_recipe()
@@ -441,11 +476,12 @@ esac
             self.assertEqual((first / "share/man" / name).read_bytes(),
                              (ROOT / "man" / name).read_bytes())
         for pack in ("modules/default-theme-pack", "theme-packs/coolors-trending"):
-            expected = {file.name for file in (ROOT / pack).glob("*.yml")}
+            expected = {file.name for file in theme_files(ROOT / pack)}
             self.assertTrue(expected)
             self.assertEqual(expected, {file.name for file in
-                                        (first / "libexec" / pack).glob("*.yml")})
+                                        theme_files(first / "libexec" / pack)})
         self.verify_visual_theme_pack(first / "libexec" / VISUAL_PACK)
+        self.verify_app_packages(first / "libexec")
         self.assertEqual(config.read_text(), "# user settings\n")
         self.assertEqual(local.read_text(), "# local theme override\n")
         self.verify_no_enabled_apps()

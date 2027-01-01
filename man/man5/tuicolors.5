@@ -185,6 +185,86 @@ status(blocked): [$theme.darker, 600, $theme.lighter, 400]
 Each step applies the same total play time to terminal colors, ANSI palette
 entries, and the color channels of cursor and selection settings.
 Each non-color field uses its first defined value.
+.Sh ACTIVITY STATUSES
+Input in the monitored terminal selects the base status with an
+.Ic -interacted
+suffix.
+For a blocked application, configure
+.Ql status(blocked-interacted)
+to give its terminal or cursor different colors while the user interacts.
+These statuses affect the display. The state file keeps the base status.
+Display rules match the displayed status name.
+.Ql status(blocked)
+does not match
+.Ic blocked-interacted .
+.Pp
+Set
+.Ic timeouts.idle
+in
+.Pa ~/.tuicolors
+or in a directory, app, or status scope.
+Use a list of positive, strictly increasing thresholds in
+milliseconds from entry into the base status in the current directory and
+application, or from the most recent observed terminal input in that context.
+.Pp
+Before the first keypress, timeout rules match the reported status.
+The first threshold appends
+.Ic -idle .
+Later thresholds append
+.Ic -idle-1 ,
+.Ic -idle-2 ,
+and so on.
+.Pp
+After a keypress, timeout rules match the reported status with
+.Ic -interacted
+appended.
+The first threshold selects the reported status with suffix
+.Ic -interacted-idle .
+Later thresholds use
+.Ic -interacted-idle-1 ,
+.Ic -interacted-idle-2 ,
+and so on.
+Each schedule applies throughout its own idle levels.
+A new keypress returns to the interacted status and restarts the timer.
+An explicit empty list disables inherited idle thresholds for the matching
+scope.
+.Pp
+With a theme already applied, these rules configure Codex activity colors.
+The list under
+.Ic colors
+sequences the theme variants' terminal background and foreground only.
+The idle alias
+.Ql $status(blocked)
+reuses the blocked status's effective colors and visuals.
+.Bd -literal -offset indent
+- timeouts:
+    idle: [120000, 600000, 900000]
+- app(codex):
+    status(blocked):
+      colors: [$theme.lighter, $theme.darker]
+      timeouts: {idle: [30000, 120000]}
+    status(blocked-interacted):
+      colors: $theme.darker.colors
+      cursor: {colors: {bg: [red, white]}}
+      timeouts: {idle: [15000, 60000]}
+    status(blocked-idle): $status(blocked)
+    status(blocked-idle-1):
+      colors:
+        bg: [$theme.darker.colors.bg, red]
+        font: [$theme.darker.colors.font, white]
+.Ed
+.Pp
+Use a wildcard to share a timeout schedule before and after input.
+.Bd -literal -offset indent
+- status(blocked*): {timeouts: {idle: [1, 2, 3, 4]}}
+.Ed
+.Pp
+Use a wildcard to share colors across activity statuses.
+A later matching rule can override one color while keeping the other.
+.Bd -literal -offset indent
+- status(blocked*): {colors: {bg: red, font: white}}
+- status(blocked-interacted): {colors: {bg: blue}}
+.Ed
 .Sh ANSI PALETTE
 .Ic palette
 is available under a status or theme variant. The base ANSI slots, in

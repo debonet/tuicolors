@@ -39,6 +39,9 @@ class MonitorActivityTests(unittest.TestCase):
         }
         palette = {
             "blocked": animated,
+            "blocked-interacted": {
+                "bg": [("#889900", None)], "font": [("#998800", None)],
+            },
             "custom": animated,
             "completed": {"bg": [("#000010", None)]},
             "completed-ls": {"bg": [("#000020", None)]},
@@ -46,6 +49,7 @@ class MonitorActivityTests(unittest.TestCase):
             "working": {"bg": [("#cacaca", None)]},
             "working-ls": {"bg": [("#cbcbcb", None)]},
             "working-other": {"bg": [("#cdcdcd", None)]},
+            "working-other-interacted": {"bg": [("#efefef", None)]},
         }
         self.palettes = {
             0: palette,
@@ -77,7 +81,10 @@ class MonitorActivityTests(unittest.TestCase):
                 themes=SimpleNamespace(stamps={}),
                 state_paths=lambda: [self.state_path],
                 for_app=lambda app: SimpleNamespace(
-                    color=lambda state, *, channel: palette.get(state, {}).get(channel)
+                    idle_timeouts_for=lambda state, *, fallback=True: (),
+                    color=lambda state, *, channel, fallback=True: (
+                        palette.get(state, {}).get(channel)
+                    ),
                 ),
             )
 
@@ -132,62 +139,59 @@ class MonitorActivityTests(unittest.TestCase):
             monitor.monitor(9, 10, self.directory, self.directory / "context", terminal)
         return writes, watchers
 
-    # @proves s-b9s6gf
-    # @proves s-n3z8wd
+    # @proves s-j8c7w2
+    # @proves s-v7m4kq
     # @proves s-m8f5qj
     # {#it-hahwrl}
-    def test_input_freezes_first_colors_until_the_applied_context_changes(self):
+    def test_key_selects_interacted_until_the_base_context_changes(self):
         for context in ({"directory": "second"}, {"app": "codex"}, {"state": "custom"}):
             with self.subTest(context=context):
                 writes, watchers = self.run_steps([
-                    Step(0), Step(0.11), Step(0.22, output=1), Step(0.33, output=2),
-                    Step(0.35, input=True), Step(0.46), Step(0.56, config=1),
-                    Step(0.67, config=1, state_change=1),
-                    Step(0.78, **context), Step(0.90, **context),
+                    Step(0), Step(0.11, output=1), Step(0.22, input=True),
+                    Step(0.26, state_change=1),
+                    Step(0.3, **context), Step(0.41, **context),
                 ])
                 self.assertEqual(writes, [
                     (0, "bg", "#110000"), (0, "font", "#eeeeee"),
                     (0.11, "bg", "#220000"), (0.11, "font", "#dddddd"),
-                    (0.22, "bg", "#110000"), (0.22, "font", "#eeeeee"),
-                    (0.33, "bg", "#220000"), (0.33, "font", "#dddddd"),
-                    (0.35, "bg", "#110000"), (0.35, "font", "#eeeeee"),
-                    (0.56, "bg", "#001100"),
-                    (0.78, "bg", "#110000"), (0.78, "font", "#eeeeee"),
-                    (0.90, "bg", "#220000"), (0.90, "font", "#dddddd"),
+                    (0.22, "bg", "#889900"), (0.22, "font", "#998800"),
+                    (0.3, "bg", "#110000"), (0.3, "font", "#eeeeee"),
+                    (0.41, "bg", "#220000"), (0.41, "font", "#dddddd"),
                 ])
                 self.assertEqual(len(watchers), 2)
                 for watch in watchers:
                     watch.close.assert_called_once_with()
 
-    # @proves s-g5v7rn
+    # @proves s-p8m4zw
     # @proves s-k7tc9x
-    # @proves s-h2q6wp
+    # @proves s-t3q8rk
     # @proves s-v4z8dt
     # {#it-98hfm5}
     def test_working_delays_survive_refreshes_and_cancel_on_new_selections(self):
-        writes, watchers = self.run_steps([
+        writes, _ = self.run_steps([
             Step(0, "completed"), Step(0.02, "working-ls"),
             Step(0.04, "completed-ls"), Step(0.05, "working-ls"),
             Step(0.12, "error"), Step(0.13, "working"),
-            Step(0.31, "working-other"), Step(0.34, "working-other"),
+            Step(0.31, "working-other"), Step(0.34, "working-other", input=True),
             Step(0.49, "working-other", config=1, state_change=1, output=1),
             Step(0.509, "working-other", config=1),
             Step(0.51, "working-other", config=1),
         ])
         self.assertEqual(writes, [
             (0, "bg", "#000010"), (0.04, "bg", "#000020"),
-            (0.12, "bg", "#000030"), (0.51, "bg", "#cdcdcd"),
+            (0.12, "bg", "#000030"), (0.51, "bg", "#efefef"),
         ])
-        self.assertEqual(watchers, [])
 
-    # @proves s-b9s6gf
+    # @proves s-h4g9vf
     # {#it-0m92o4}
-    def test_watcher_is_closed_when_animation_is_removed_or_monitor_exits(self):
-        _, watchers = self.run_steps([
-            Step(0), Step(0.06, config=2), Step(0.14, config=2), Step(0.21),
+    def test_watcher_observes_steady_display_and_closes_on_monitor_exit(self):
+        writes, watchers = self.run_steps([
+            Step(0, config=2), Step(0.06, config=2),
+            Step(0.14, config=2, input=True), Step(0.21, config=2),
         ])
-        self.assertEqual(len(watchers), 2)
-        self.assertEqual(watchers[0].call_count, 1)
-        self.assertEqual(watchers[1].call_count, 0)
-        for watch in watchers:
-            watch.close.assert_called_once_with()
+        self.assertEqual(writes, [
+            (0, "bg", "#000011"), (0, "font", "#eeeeee"),
+            (0.14, "bg", "#889900"), (0.14, "font", "#998800"),
+        ])
+        self.assertEqual(len(watchers), 1)
+        watchers[0].close.assert_called_once_with()
