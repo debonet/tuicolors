@@ -118,7 +118,9 @@ Statement ids: complete
 
 * {#s-f4q3bp <m-s6j3cx,m-r5j8vk} `tuicolors set state.app(APP).session(ID) STATE REASON` stores the supplied state and required reason for the addressed app and session.
 * {#s-kg7jra <m-r5j8vk,arch} `tuicolors state [--app APP] [--session ID] STATE REASON` sets the selected session's state and records the supplied reason.
-* {#s-c9x5vu <m-r5j8vk,arch} A state-setting command with no reason or an empty reason reports an error without updating the session.
+* {#s-v9c6mx <m-r5j8vk,m-b7v4qc} A state-setting command with no reason or an empty reason reports an error without updating the session unless it is a matching legacy zsh report with the reason omitted.
+* {#s-k8w4qn <m-b7v4qc,arch} A reasonless `tuicolors state` report with explicit app `zsh`, session equal to the directly owning zsh process's PID, and no explicit owner continues to accept the old working, completed, and error states reported by an already-running zsh integration.
+* {#s-t7j3vm <m-b7v4qc,m-r5j8vk,arch} A legacy zsh report uses up to 120 characters of the command name in the state suffix as the reason, with a generic shell explanation when no command name is available.
 * {#s-j7q2cm <m-r5j8vk,arch} Both state-setting forms accept `--pid PID` to identify the process that owns the reported state.
 * {#s-w2q3nf <m-r5j8vk,arch} Without `--pid`, a state-setting command derives the process owner from a live matching ancestor or the existing session's valid owner.
 * {#s-a3r8vw <m-r5j8vk,arch} A state-setting command that cannot identify an owner reports an error without updating the session.

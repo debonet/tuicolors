@@ -623,7 +623,7 @@ class CliEvidenceTests(unittest.TestCase):
             ), (0, "", ""))
             update.assert_called_once_with(Path.cwd().resolve(), "editor", "other", None)
 
-    # @proves s-c9x5vu
+    # @proves s-v9c6mx
     # {#ut-u6s9qk}
     def test_setting_either_state_form_requires_a_nonempty_reason(self):
         address = "state.app(editor).session(review)"
@@ -634,6 +634,36 @@ class CliEvidenceTests(unittest.TestCase):
                         code, _, error = self.invoke(*command, "working", *missing)
                         self.assertEqual(code, 1)
                         self.assertIn("reason", error)
+            update.assert_not_called()
+
+    # @proves s-k8w4qn
+    # @proves s-t7j3vm
+    # {#ut-k4m6zx}
+    def test_legacy_zsh_hook_writes_a_reason_for_the_direct_parent_only(self):
+        command = ("state", "--app", "zsh", "--session", "42")
+        with patch.object(cli.os, "getppid", return_value=42), patch.object(
+            cli, "process_app", return_value="zsh",
+        ) as process, patch.object(cli, "set_state") as update:
+            for state, reason in (("working-echo", "echo"),
+                                  ("completed", "Shell command"),
+                                  ("error-" + "x" * 121, "x" * 120)):
+                with self.subTest(state=state):
+                    self.assertEqual(self.invoke(*command, state), (0, "", ""))
+                    update.assert_called_once_with(Path.cwd().resolve(), "zsh", "42",
+                                                   state, reason, pid=42)
+                    update.reset_mock()
+
+            invalid = ((*command, "blocked"), (*command, "working", ""),
+                       (*command, "working", "--pid", "42"),
+                       ("state", "--app", "zsh", "--session", "43", "working"),
+                       ("state", "--app", "zsh", "working"),
+                       ("set", "state.app(zsh).session(42)", "working"))
+            for invocation in invalid:
+                self.assertIn("nonempty reason", self.invoke(*invocation)[2])
+            process.return_value = "bash"
+            self.assertIn("nonempty reason", self.invoke(*command, "working")[2])
+            process.side_effect = ValueError("owner disappeared")
+            self.assertIn("nonempty reason", self.invoke(*command, "working")[2])
             update.assert_not_called()
 
     # @proves s-j7q2cm

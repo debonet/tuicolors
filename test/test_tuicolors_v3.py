@@ -581,7 +581,7 @@ class TuicolorsTests(unittest.TestCase):
         self.cli("state", "--app", "editor", "indexing", "Building index")
         self.assertEqual(self.state(), {"editor": {str(os.getpid()): "indexing"}})
 
-    # @proves s-c9x5vu
+    # @proves s-v9c6mx
     # @proves s-f4q3bp
     # @proves s-j7q2cm
     # @proves s-w2v9f3

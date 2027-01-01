@@ -25,6 +25,7 @@ add_module_paths()
 
 from tuicolors_apps import bash, fish, tcsh, zsh
 from tuicolors_shell import script_path, shell_event
+from tuicolors_state import read_state_file
 
 
 class ShellIntegrationTests(unittest.TestCase):
@@ -46,6 +47,29 @@ class ShellIntegrationTests(unittest.TestCase):
             "if [ \"$1\" = _shell-event ] && [ \"${4-}\" = after ]; then exit \"$5\"; fi\n"
         )
         self.binary.chmod(0o755)
+
+    # @proves s-k8w4qn
+    # @proves s-t7j3vm
+    # {#it-v9k4sz}
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is required")
+    def test_already_running_zsh_hook_reports_without_printing_errors(self):
+        cli = shlex.join((sys.executable, str(ROOT / "bin/tuicolors")))
+        script = (
+            f'{cli} state --app zsh --session "$$" working-echo || exit 1\n'
+            'echo foo\n'
+            f'{cli} state --app zsh --session "$$" completed-echo || exit 1\n'
+            ':\n'
+        )
+        result = subprocess.run(
+            [shutil.which("zsh"), "-f", "-c", script],
+            cwd=self.home, env=os.environ | {"HOME": str(self.home)},
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "foo\n", ""))
+        records = read_state_file(self.home / ".tuicolors-state")["zsh"]
+        [(session, record)] = records.items()
+        self.assertEqual((record["pid"], record["state"], record["reason"]),
+                         (int(session), "completed-echo", "echo"))
 
     # @proves s-z8m6yk
     # {#ut-q8c3mf}

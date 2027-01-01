@@ -520,8 +520,27 @@ def clear_setting(directory, setting):
     )
 
 
+def legacy_zsh_reason(args, parent):
+    # @implements s-k8w4qn
+    # @implements s-t7j3vm
+    # @tested-by #ut-k4m6zx
+    # #im-4e2197af
+    if args.app != "zsh" or args.session != str(parent) or args.pid is not None:
+        return None
+    phase, _, command = args.state.partition("-")
+    if phase not in {"working", "completed", "error"}:
+        return None
+    try:
+        app = process_app(parent)
+    except ValueError:
+        return None
+    if app == "zsh":
+        return command[:120].strip() or "Shell command"
+    return None
+
+
 def report_session_state(directory, app, session, state, reason, *, pid):
-    # @implements s-c9x5vu
+    # @implements s-v9c6mx
     # @implements s-j7q2cm
     # @tested-by #ut-u6s9qk
     # @tested-by #ut-c6q2vh
@@ -718,8 +737,13 @@ def main(argv=None, *, executable=ROOT / "bin" / "tuicolors"):
                 app = args.app if args.app is not None else process_app(parent)
                 set_state(directory, app, session, None)
             else:
+                reason, owner = args.reason, args.pid
+                if reason is None and (
+                    legacy_reason := legacy_zsh_reason(args, parent)
+                ) is not None:
+                    reason, owner = legacy_reason, parent
                 report_session_state(directory, args.app, session, args.state,
-                                     args.reason, pid=args.pid)
+                                     reason, pid=owner)
         elif args.command == "_monitor":
             _, terminal = registered_terminal_adapter(args.adapter)
             return run_monitor(args.fd, args.lock, args.directory, args.context, terminal)

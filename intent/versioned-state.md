@@ -1,5 +1,7 @@
 # Versioned configuration and state
 
+* {#m-b7v4qc} USER: “shell hooks need some tlc:” An already-open zsh session printed `tuicolors: provide a nonempty reason for the state change` before and after running `echo foo` following the upgrade to version 5.
+
 * {#m-r5j8vk} USER: "1) we need to stop using state and status for the same thing. Use state everywhere.
   2) we need to be able to clean up stale states
   3) we should capture the reason for state changes for debugging purposes
