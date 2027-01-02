@@ -80,7 +80,7 @@ class MonitorActivityTests(unittest.TestCase):
                 directory=directory, sources=[self.source_path],
                 themes=SimpleNamespace(stamps={}),
                 state_paths=lambda: [self.state_path],
-                for_app=lambda app: SimpleNamespace(
+                for_app=lambda app, *, state=None: SimpleNamespace(
                     idle_timeouts_for=lambda state, *, fallback=True: (),
                     color=lambda state, *, channel, fallback=True: (
                         palette.get(state, {}).get(channel)

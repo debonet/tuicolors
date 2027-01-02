@@ -497,7 +497,8 @@ esac
 
     def install_formula(self, keg, recipe):
         helper = Path(__file__).with_name("trace_homebrew_install.rb")
-        result = self.run_command("ruby", helper, recipe, env={
+        runner = 'HOMEBREW_PREFIX = ENV.fetch("TEST_PREFIX"); load ARGV.shift'
+        result = self.run_command("ruby", "-e", runner, helper, recipe, env={
             **self.env, "TEST_KEG": str(keg), "TEST_PREFIX": str(self.workspace),
         })
         return json.loads(result)
@@ -507,6 +508,7 @@ esac
     # @proves s-b2f6qd
     # @proves s-n6d4yf
     # @proves s-v8k3am
+    # @proves s-xp6s9v
     # @proves s-b4q8ht
     # @proves s-p4q8mv
     # @proves s-t3n7yx
@@ -538,6 +540,10 @@ esac
         self.assertEqual(local.read_text(), "# local theme override\n")
         self.verify_no_enabled_apps()
         self.install_formula(second, recipe)
+        for keg in (first, second):
+            interpreter = keg / "libexec/venv/bin/python"
+            with interpreter.open("a", encoding="utf-8") as output:
+                output.write('printf "%s\\n" "$TUICOLORS_HOMEBREW_PREFIX"\n')
         opt = self.workspace / "opt/tuicolors"
         opt.parent.mkdir()
         opt.symlink_to(first, target_is_directory=True)
@@ -546,8 +552,14 @@ esac
         opt.unlink()
         opt.symlink_to(second, target_is_directory=True)
         updated = self.run_command("/bin/sh", launcher).splitlines()
-        self.assertEqual(original, [str(launcher), str(first / "libexec/bin/tuicolors")])
-        self.assertEqual(updated, [str(launcher), str(second / "libexec/bin/tuicolors")])
+        self.assertEqual(original, [
+            str(launcher), str(first / "libexec/bin/tuicolors"),
+            str(self.workspace),
+        ])
+        self.assertEqual(updated, [
+            str(launcher), str(second / "libexec/bin/tuicolors"),
+            str(self.workspace),
+        ])
 
     # @proves s-z6m2ap
     # {#ut-k9w2cz}

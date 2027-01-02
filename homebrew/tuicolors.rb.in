@@ -50,6 +50,7 @@ class Tuicolors < Formula
     (bin/"tuicolors").write <<~SH
       #!/bin/sh
       export TUICOLORS_EXECUTABLE="#{opt_bin}/tuicolors"
+      export TUICOLORS_HOMEBREW_PREFIX="#{HOMEBREW_PREFIX}"
       exec "#{libexec}/venv/bin/python" "#{libexec}/bin/tuicolors" "$@"
     SH
     bin.install_symlink "tuicolors" => "tuicolor"

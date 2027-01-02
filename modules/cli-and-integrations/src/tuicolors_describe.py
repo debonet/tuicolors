@@ -13,7 +13,10 @@ from tuicolors_config import (
     Config, normalize_rules, scope_selector, split_field_path, state_sequence,
 )
 from tuicolors_state import read_state_file, selected_state
-from tuicolors_themes import Rule, ThemeResolver, installed_themes, rules, theme_include, theme_name
+from tuicolors_themes import (
+    Rule, ThemeResolver, function_reference, installed_themes, rules,
+    theme_include, theme_name,
+)
 
 
 COLOR_PAIRS = ("cursor", "selection")
@@ -189,6 +192,10 @@ def combined_body(entries):
     palette_index = None
     for _, _, rule in entries:
         key, value = rule.key, rule.value
+        if key == "include" and function_reference(value) is not None:
+            body.append({key: value})
+            palette_index = None
+            continue
         if key.startswith("state("):
             value = normalize_rules(value)
         if key == "theme":
@@ -234,7 +241,9 @@ def describe_stack(config):
     # @implements s-tc0110
     # @implements s-u2v7c9
     # @implements s-x8f3jq
+    # @implements s-mk9q2f
     # @tested-by #ut-k9q8mc
+    # @tested-by #ut-n8q6tf
     # #im-942af107
     settings = []
     def app_scopes(entry):
@@ -351,7 +360,7 @@ def fields_for(config, app, state, *, pattern, field):
             branch[leaf] = rule.value
         elif key != "state-file":
             settings[key] = rule.value
-    for _, rule in config.matching_rules(app.app):
+    for _, rule in config.matching_rules(app.app, state=None if pattern else state):
         selector = scope_selector(rule.key)
         if selector is None or selector[0] != "state":
             continue
@@ -413,21 +422,41 @@ def field_value(settings, path):
 
 
 def describe_field(config, app, selector, field):
+    # @implements s-tk8n3q
+    # @implements s-hf4m8d
+    # @tested-by #ut-e8m2pd
+    # @tested-by #ut-m4t7nc
+    # #im-57c217e9
     settings = config.for_app(app)
     sessions = read_state_file(settings.path).get(app, {})
     if selector is not None and is_pattern(selector):
+        states = [state for state in state_names(config, app, settings, sessions)
+                  if fnmatchcase(state, selector)]
+        if any(
+            rule.key == "include" and function_reference(rule.value) is not None
+            for _, rule in config.matching_rules(app)
+        ):
+            states = [state for state in states if not is_pattern(state)]
+            if not states:
+                state = current_state(config, app, sessions)
+                if fnmatchcase(state, selector):
+                    states.append(state)
         values = {}
-        for state in state_names(config, app, settings, sessions):
-            if fnmatchcase(state, selector):
-                contextual = fields_for(config, settings, state, pattern=is_pattern(state), field=field)
-                try:
-                    values[state] = field_value(contextual, field)
-                except KeyError:
-                    continue
+        for state in states:
+            pattern = is_pattern(state)
+            scoped = settings if pattern else config.for_app(app, state=state)
+            contextual = fields_for(config, scoped, state, pattern=pattern,
+                                    field=field)
+            try:
+                values[state] = field_value(contextual, field)
+            except KeyError:
+                continue
         return values
     state = selector or current_state(config, app, sessions)
+    scoped = config.for_app(app, state=state)
     try:
-        return field_value(fields_for(config, settings, state, pattern=False, field=field), field)
+        contextual = fields_for(config, scoped, state, pattern=False, field=field)
+        return field_value(contextual, field)
     except KeyError as exc:
         raise ValueError(f"unknown field {field!r}") from exc
 

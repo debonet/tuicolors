@@ -29,6 +29,8 @@ Statement ids: complete
 * {#s-e3w9tx <m-w4c8qp,arch} Reloading configuration within the same base context retains the elapsed idle time.
 * {#s-a1g9jr <m-n5w8fz,m-r5j8vk} The monitor resolves terminal colors for an activity display state using only selectors that match the display state name.
 * {#s-d2b7cz <m-n5w8fz,m-r5j8vk} The monitor resolves state visuals for an activity display state using only selectors that match the display state name.
+* {#s-h2v8pw <m-g7v2kx} The monitor resolves function-generated display rules for the current directory, effective application, and effective display state, including interacted and idle states.
+* {#s-k9f2wa <m-g7v2kx,s-z4x7wk,s-v8r9jw,s-n5p9ks,arch} To resolve a function-generated idle timeout schedule, the monitor supplies the state that anchors the schedule, including after an idle threshold has selected a different display state.
 * {#s-n7x8qj <m-n5w8fz,arch,m-r5j8vk} When a transition to an activity display state removes the background color the monitor was applying, the monitor restores the terminal default background.
 * {#s-z5n7gf <m-w4c8qp,arch} An activity change within the same base context preserves the running animation schedule when the resolved color plan is unchanged.
 * {#s-m8f5qj <arch,m-f7r2hp} Terminal output leaves color animations running.
@@ -91,10 +93,14 @@ Statement ids: complete
 
 * {#s-tc0101 <arch} The monitor reloads changes to referenced themes, including nested themes.
 * {#s-tc0102 <arch} The monitor reports invalid updates and continues to display the last valid colors.
+* {#s-n4j7vm <m-g7v2kx,s-tc0101,arch} The monitor re-resolves a referenced function when its installed executable changes or its registration appears or disappears.
+* {#s-w6c3td <m-g7v2kx,s-tc0102,arch} If a function fails to supply valid rules for the selected context, the monitor reports the error and continues displaying the last valid plan.
 
 ## Foreground application tracking
 
 * {#s-tc0123 <arch} When a shell wrapper obscures the foreground app, the monitor follows the app that reported activity until the shell starts another command or returns to its prompt.
+* {#s-k7n3vw <m-j4t8rw,arch} The monitor uses the shell's foreground context timestamp as the start of the current application launch.
+* {#s-p6x9hj <m-j4t8rw} The monitor renders a selected `launched` state with its application settings as soon as it observes the launch.
 
 ## Restart
 

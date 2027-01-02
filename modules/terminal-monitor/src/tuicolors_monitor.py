@@ -356,6 +356,10 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tc0053
     # @implements s-tc0101
     # @implements s-tc0102
+    # @implements s-h2v8pw
+    # @implements s-k9f2wa
+    # @implements s-n4j7vm
+    # @implements s-w6c3td
     # @implements s-tc0123
     # @implements s-e5v7kw
     # @implements s-t7w3vx
@@ -382,6 +386,8 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @implements s-tm2m8q
     # @implements s-n6z4cp
     # @implements s-c7k2ws
+    # @implements s-k7n3vw
+    # @implements s-p6x9hj
     # #im-a562b0fe
     # @tested-by #ut-k7w4fn
     # @tested-by #ut-m7j9rb
@@ -403,6 +409,9 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
     # @tested-by #ut-v9c4kp
     # @tested-by #ut-g3s7kx
     # @tested-by #ut-z6x4pf
+    # @tested-by #ut-r9x3km
+    # @tested-by #ut-k4rx2q
+    # @tested-by #ut-w6vq8z
     painters = {"bg": terminal.set_background, "font": terminal.set_foreground}
     optional_painters = {
         channel: paint
@@ -460,7 +469,11 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                 config = updated
                 config_stamp = source_stamp + sorted(config.themes.stamps.values())
                 previous_inputs = None
-            command = (directory, shell, foreground, stamp([context])) if shell and foreground else None
+            context_stamp = stamp([context])[0] if shell and foreground else None
+            command = (
+                (directory, shell, foreground, context_stamp)
+                if context_stamp is not None else None
+            )
             state_stamp = stamp(sorted(config.state_paths()))
             current_inputs = (command, shell, shell_app, foreground, state_stamp)
             refresh = current_inputs != previous_inputs
@@ -470,14 +483,19 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                 app, state = selected_state(
                     config, shell=shell, shell_app=shell_app,
                     foreground=foreground, observed_app=observed_app,
+                    foreground_since_ns=(
+                        context_stamp[-1] if context_stamp is not None else None
+                    ),
                     prune=state_stamp != previous_state_stamp,
                 )
                 previous_state_stamp = state_stamp
                 if command and app != observed_app:
                     # An app can report completed while its enclosing shell command is still running.
-                    observed_app = app if app not in SHELL_APPS and state != "completed" else None
+                    observed_app = (
+                        app if app not in SHELL_APPS
+                        and state not in {"completed", "launched"} else None
+                    )
                 previous_command = command
-                definitions = config.for_app(app)
                 current_base = (directory, app, state)
                 if current_base != base_context:
                     if base_context is not None:
@@ -496,13 +514,18 @@ def paint_terminal(fd, lock, original_directory, context, terminal, hangup,
                 interacted = True
             idle_anchor = f"{state}-interacted" if interacted else state
             if refresh or first_input:
-                idle_timeouts = definitions.idle_timeouts_for(
+                idle_definitions = config.for_app(app, state=idle_anchor)
+                idle_timeouts = idle_definitions.idle_timeouts_for(
                     idle_anchor, fallback=not interacted,
                 )
             effective, idle_deadline = activity_state(
                 idle_anchor, idle_timeouts, last_activity, now,
             )
             if refresh or selection is None or effective != selection[5]:
+                definitions = (
+                    idle_definitions if effective == idle_anchor
+                    else config.for_app(app, state=effective)
+                )
                 fallback = effective == state
                 frames = {
                     channel: definitions.color(

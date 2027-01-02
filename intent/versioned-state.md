@@ -1,5 +1,9 @@
 # Versioned configuration and state
 
+* {#m-d8k4vw} USER: "yes, do that, as part of the config migration. I.e. when you see an older version, add this" They approved storing the two launch aliases in the bundled home `.tuicolors` and migrating older home files ahead of custom launch rules.
+
+* {#m-j4t8rw} USER: "When a new app is launched (at least when we launch it from a shell) we should trigger the change to the new app's settings. We might not yet know the state or session_id but we can just set it to the state(launched) settings, and by default map `state(launched): $state(completed)` and `state(launched*): $state(completed*)`" They clarified: "not as a fallback, as a valid configurable state. So one could pick a special color scheme whle somthing is starting up, for example."
+
 * {#m-k7v4cm} USER: "Hmm our .tuicolors state should look like this:" The example used `version: 5.0.0`, with `app(codex)` containing `state(SESSION_ID)` keys above each record's `state`, `pid`, `timestamp`, and `reason` fields. They specified "with state() around the state hash keys".
 
 * {#m-b7v4qc} USER: “shell hooks need some tlc:” An already-open zsh session printed `tuicolors: provide a nonempty reason for the state change` before and after running `echo foo` following the upgrade to version 5.

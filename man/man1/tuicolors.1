@@ -217,6 +217,8 @@ Remove a personal theme.
 Existing references stay in the configuration.
 .It Cm describe Oo Ar field ... Oc
 Print the combined configuration when no fields are given.
+The combined configuration shows deferred functional includes
+at their original position.
 Fields may start with dot-separated
 .Ql dir(PATH) ,
 .Ql app(PATTERN) ,
@@ -224,11 +226,15 @@ and
 .Ql state(PATTERN)
 selectors.
 Omitted selectors use the current directory, app, and session state.
+A field query evaluates matching functional includes for that context.
+For a state glob, it uses matching known concrete states or the current
+state if it matches and there are no known matches.
 .It Cm describe themes
 List bundled and personal themes with their descriptions.
 .It Cm describe theme Op Ar name
 Show the effective palette or, with a name, show that theme's
 description and YAML settings.
+Use a field query to inspect a functional theme in a specific context.
 .It Cm find themes Ar pattern
 Search bundled and personal themes by name, description, and
 setting keys or values, including settings from constituent themes.
@@ -271,6 +277,35 @@ for the selected directory only. An omitted app selector uses the calling
 application, or
 .Sq *
 when called from a shell. An unscoped theme selection applies to the directory.
+.Sh FUNCTIONAL THEMES
+Add
+.Ql include: function(directory)
+to the rules in
+.Pa .tuicolors
+to generate lighter and darker palettes from the directory name.
+Put it after other palette includes.
+The bundled home configuration already assigns these variants to working
+and completed states.
+.Pp
+Install custom functions as executables in the personal function registry
+or through a Homebrew formula that installs into
+.Pa share/tuicolors/functions .
+The
+.Cm theme install
+command installs YAML themes.
+See
+.Xr tuicolors 5
+for registry locations, precedence, and the executable interface.
+.Pp
+Use
+.Cm describe
+without arguments to confirm the include is in scope.
+Query a field with an explicit app and state to see generated values
+and diagnose function errors without waiting for a state change.
+.Bd -literal -offset indent
+tuicolors describe 'app(codex).state(working).theme.lighter'
+tuicolors describe 'app(codex).state(working).colors'
+.Ed
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES

@@ -29,7 +29,7 @@ Use the sequence form to repeat a key such as
 .Ic include .
 The canonical hierarchy is directory, application, then state. For example
 .Bd -literal -offset indent
-version: 5.0.1
+version: 5.0.2
 rules:
   - include: theme(default)
   - dir(*):
@@ -86,6 +86,9 @@ the personal theme registry supplies names that the installation lacks.
 Use
 .Ql app(NAME)
 for the theme beside an installed app integration.
+Use
+.Ql function(NAME)
+for an installed theme function.
 Older bare theme names still prefer personal copies. A legacy
 .Ql app_NAME
 uses the packaged app theme when available.
@@ -129,6 +132,143 @@ An individual config can override it.
 Tuicolors adds state files and their locks to the nearest repository's
 ignore rules when it writes them.
 .El
+.Sh FUNCTIONAL THEMES
+Use
+.Ql include: function(NAME)
+to generate rules for the current directory, app, and effective state.
+The function runs only in matching directory and app scopes.
+Its rules take the include's place in the cascade and set
+.Ic theme.name
+to the function name.
+Place a local override after the include.
+.Ss Bundled directory function
+The bundled
+.Ic directory
+function derives a hue from color words and associations in the
+directory basename.
+For example,
+.Pa ocean-notes
+uses a blue hue and
+.Pa forest_lab
+uses a green hue.
+An unfamiliar name gets a stable hue from its normalized spelling.
+The palette choice depends only on the directory basename.
+Both
+.Ic lighter
+and
+.Ic darker
+supply terminal colors and all eight ANSI palette pairs.
+Each foreground has at least 4.5:1 contrast against its matching
+background and the terminal background.
+.Pp
+Place the include after other palette includes.
+The bundled home configuration already assigns the variants to
+working and completed states.
+The following standalone file assigns them explicitly.
+.Bd -literal -offset indent
+version: 5.0.2
+rules:
+  - include: function(directory)
+  - state(completed*): $theme.darker
+  - state(working*): $theme.lighter
+.Ed
+.Ss Function registry
+Use a trusted executable whose name starts with a lowercase ASCII
+letter and contains only lowercase ASCII letters, digits, underscores,
+and hyphens.
+Tuicolors checks the following locations in order.
+.Bl -enum -compact
+.It
+.Pa $XDG_CONFIG_HOME/tuicolors/functions ,
+or
+.Pa ~/.config/tuicolors/functions
+when the variable is unset, empty, or relative.
+.It
+.Pa share/tuicolors/functions
+under the first absolute prefix in
+.Ev TUICOLORS_HOMEBREW_PREFIX
+or
+.Ev HOMEBREW_PREFIX ,
+then under
+.Pa /opt/homebrew
+and
+.Pa /usr/local .
+.It
+Bundled functions.
+.El
+.Pp
+A Homebrew formula can register a function with this line in its
+.Ic install
+method.
+.Bd -literal -offset indent
+(share/"tuicolors/functions").install "project_palette"
+.Ed
+.Pp
+Remove a personal function by deleting its executable.
+For a packaged function, uninstall its formula.
+Update any references to a removed name.
+.Ss Executable interface
+Tuicolors runs the executable directly with three positional arguments.
+.Bl -enum -compact
+.It
+Absolute, resolved working directory.
+.It
+App name.
+.It
+Effective state, including any command, interaction, or idle suffix.
+.El
+.Pp
+Standard input reads from /dev/null.
+Write UTF-8 YAML to standard output and exit with status zero within
+two seconds.
+Return a mapping or an ordered sequence of one-key rule mappings.
+Use the contents of a
+.Ic rules
+block directly.
+Return a
+.Ic theme
+mapping for reusable variants or ordinary display rules such as
+.Ic colors
+and
+.Ql state(working) .
+Quote hexadecimal values to preserve the leading
+.Ql # .
+Keep includes, named-theme shorthand, and
+.Ic state-file
+settings in the calling configuration.
+Tuicolors reuses the result for the same directory, app, and state until
+configuration reload.
+.Pp
+For example, save this as an executable named
+.Pa project_palette
+and reference it with
+.Ql include: function(project_palette) .
+.Bd -literal -offset indent
+#!/bin/sh
+case "$3" in
+  working*) background='#122d38' ;;
+  *)        background='#0a1820' ;;
+esac
+printf 'colors:\en  bg: "%s"\en  font: "#eaf7ff"\en' "$background"
+.Ed
+.Ss Inspection and errors
+.Cm tuicolors describe
+shows the deferred include.
+The following field query evaluates the function for Codex while working.
+.Bd -literal -offset indent
+tuicolors describe 'app(codex).state(working).colors'
+.Ed
+.Pp
+The monitor reloads when a referenced executable is installed, edited,
+replaced, or removed.
+If a function fails, the monitor keeps its last valid display.
+The error log identifies the function and, where available, the include
+location.
+See
+.Sx FILES
+for log locations.
+Check the filename and executable bit for lookup errors.
+Run the executable with the same three arguments to check failing output.
 .Sh COLOR EXPRESSIONS
 Use a named color, a six-digit hexadecimal color such as
 .Ql #050505 ,
@@ -204,6 +344,23 @@ state(blocked): [$theme.darker, 600, $theme.lighter, 400]
 Each step applies the same total play time to terminal colors, ANSI palette
 entries, and the color channels of cursor and selection settings.
 Each non-color field uses its first defined value.
+.Sh APPLICATION LAUNCH
+When the shell launches an app with its own rules, the monitor uses that
+app's
+.Ic launched
+state until the app reports its state or the shell returns to its prompt.
+Configure a startup color with
+.Ql state(launched)
+in the app's scope. The default
+.Pa ~/.tuicolors
+contains these editable aliases.
+.Bd -literal -offset indent
+state(launched): $state(completed)
+state(launched*): $state(completed*)
+.Ed
+The trailing wildcard carries the suffix across the alias.
+The 5.0.2 migration adds missing aliases ahead of existing home rules.
+Commands without their own app rules keep the shell's command states.
 .Sh ACTIVITY STATES
 Input in the monitored terminal selects the base state with an
 .Ic -interacted
@@ -396,7 +553,7 @@ Each entry records the state, owner PID, UTC timestamp, and reason for an
 application session. The header records the Tuicolors release that wrote it.
 For example
 .Bd -literal -offset indent
-version: 5.0.1
+version: 5.0.2
 states:
   app(codex):
     state(example-session):
@@ -445,10 +602,18 @@ When
 .Ev XDG_CONFIG_HOME
 is unset, the directory is
 .Pa ~/.config/tuicolors/themes .
+.It Pa $XDG_CONFIG_HOME/tuicolors/functions
+Personal theme function executables.
+The default directory is
+.Pa ~/.config/tuicolors/functions .
+.It Pa $XDG_RUNTIME_DIR/tuicolors/errors.log
+Monitor errors, including failed functional includes.
+The default path is
+.Pa ~/.cache/tuicolors/errors.log .
 .El
 .Sh EXAMPLES
 .Bd -literal -offset indent
-version: 5.0.1
+version: 5.0.2
 rules:
   - include: theme(default)
   - dir(*):

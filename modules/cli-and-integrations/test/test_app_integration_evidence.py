@@ -96,7 +96,7 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
                 ])
 
     # @proves s-t6r4kc
-    # @proves s-w8g5my
+    # @proves s-h3m7vp
     # @proves s-j2r7vk
     # @proves s-tc0185
     # @proves s-r9c7ms
@@ -106,10 +106,15 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
         include = {"include": "app(codex)"}
         legacy = {"include": "app_codex"}
         document = [{"include": "theme(default)"}, {"app(codex)": [custom]}, {"app(zsh)": []}]
+        aliases = [
+            {"state(launched)": "$state(completed)"},
+            {"state(launched*)": "$state(completed*)"},
+        ]
         manually_positioned = [*document[:1], include, *document[1:]]
         legacy_positioned = [*document[:1], legacy, *document[1:]]
         for current, expected in (
             ({}, include), (document, [include, *document]),
+            ([*aliases, *document], [*aliases, include, *document]),
             (manually_positioned, manually_positioned),
             ([include, *manually_positioned], manually_positioned),
             (legacy_positioned, manually_positioned),
@@ -149,7 +154,7 @@ class AppIntegrationEvidenceTests(unittest.TestCase):
             app_setup.configure_app(codex, executable, install=True)
         self.assertEqual(registry.read_text(encoding="utf-8"), custom)
         document = yaml.safe_load(config.read_text(encoding="utf-8"))
-        self.assertEqual(document["rules"][:2],
+        self.assertEqual(document["rules"][2:4],
                          [{"include": "app(codex)"}, {"include": "theme(default)"}])
 
     # @proves s-c4k8ve

@@ -360,6 +360,46 @@ class StateEvidenceTests(unittest.TestCase):
                 self.assertEqual((app, state), ("editor", "linting"))
                 self.assertEqual(config.for_app(app).color(state), [("cyan", None)])
 
+    # @proves s-m8d7pk
+    # @proves s-v4r8tm
+    # {#ut-k6c9wr}
+    def test_configured_foreground_app_uses_launched_until_it_reports_state(self):
+        config = Config(self.directory)
+        launch_ns = int(datetime(2027, 1, 1, 12, 30,
+                                 tzinfo=timezone.utc).timestamp()) * 10**9
+        with patch.object(config, "has_app_rules", lambda app: app == "editor",
+                          create=True):
+            def select(foreground="editor", *, shell="current", since=launch_ns):
+                return selected_state(
+                    config, shell=shell, foreground=foreground,
+                    foreground_since_ns=since, prune=False,
+                )
+
+            self.assertEqual(select(), ("editor", "launched"))
+            self.assertFalse(self.state.exists())
+            self.assertEqual(select(shell=None), ("editor", "completed"))
+
+            states = {"zsh": {"current": record("working-editor")}}
+            self.write_states(states)
+            self.assertEqual(select("grep"), ("zsh", "working-editor"))
+            self.assertEqual(select(";"), ("zsh", "working-editor"))
+
+            states.update({
+                "editor": {"previous": record("blocked",
+                                              timestamp="2027-01-01T12:29:59Z")},
+                "review": {"other": record("blocked")},
+            })
+            self.write_states(states)
+            before = self.state.read_bytes()
+            self.assertEqual(select(), ("editor", "launched"))
+            self.assertEqual(self.state.read_bytes(), before)
+
+            states["editor"]["new"] = record("working")
+            self.write_states(states)
+            self.assertEqual(select(), ("editor", "working"))
+            self.assertEqual(select(since=launch_ns + 1), ("editor", "launched"))
+            self.assertEqual(select(since=None), ("editor", "blocked"))
+
     # @proves s-tc0125
     # @proves s-m4v7hw
     # {#ut-m4x2tg}

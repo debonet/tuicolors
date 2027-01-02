@@ -28,7 +28,7 @@ Build and install the package from a checkout with npm and Python 3.10 or newer.
 ```sh
 mkdir -p ./tmp
 npm pack --pack-destination ./tmp
-npm install --global ./tmp/tuicolors-5.0.1.tgz
+npm install --global ./tmp/tuicolors-5.0.2.tgz
 tuicolors theme list
 ```
 
@@ -178,7 +178,7 @@ app hooks, and session state stay in place.
 The installer seeds `~/.tuicolors` with a version header and ordered rules.
 
 ```yaml
-version: 5.0.1
+version: 5.0.2
 rules:
   - include: theme(default)
   - dir(*):
@@ -227,6 +227,31 @@ Use `dir(pattern)` at the outer level, then `app(pattern)`, then
 `state(pattern)`. Use `*` at any level for a catchall. Theme definitions and
 includes can sit above a state so the whole scope can use them. Existing
 files with legacy nesting are still readable.
+
+### Application launch
+
+When a shell launches an app that has its own configuration, the monitor
+applies that app's `launched` state until the app reports its state or the
+shell returns to its prompt. Configure a startup color in the app's scope.
+
+```yaml
+app(codex):
+  state(launched):
+    colors:
+      bg: dark blue
+```
+
+The default `~/.tuicolors` contains these aliases. The 5.0.2 migration adds
+missing aliases before existing rules in older home configurations.
+
+```yaml
+- state(launched): $state(completed)
+- state(launched*): $state(completed*)
+```
+
+You can edit or remove them after migration. The wildcard alias preserves
+the suffix, so `launched-interacted` maps to `completed-interacted`.
+Commands without their own app rules still use the shell's command states.
 
 ### Interaction and idle states
 
@@ -661,6 +686,138 @@ A variant can have `colors`, `palette`, `cursor`, `selection`, `title`,
 its fields.
 Separate includes can supply different fields of the same variant.
 
+### Functional themes
+
+Use `include: function(NAME)` to generate configuration from the current
+directory, app, and state. Put this in `~/.tuicolors` after your palette
+includes to use the bundled directory theme across projects, or put it in a
+project's `.tuicolors` to apply it there and in its descendants.
+
+```yaml
+- include: function(directory)
+```
+
+The bundled `directory` function uses color words and semantic associations
+in the directory basename. `ocean-notes` suggests blue, `forest_lab` suggests
+green, and `LavenderNotes` suggests purple. Unfamiliar names get a stable hue
+from their normalized spelling. The palette depends only on the basename.
+Its `lighter` and `darker` variants each supply
+terminal colors and foreground and background colors for all eight ANSI
+roles. Each pair, and each ANSI foreground against the terminal background,
+has at least 4.5:1 contrast.
+
+The default home rules already assign the variants to working and completed
+states. This standalone configuration assigns them explicitly.
+
+```yaml
+version: 5.0.2
+rules:
+  - include: function(directory)
+  - state(completed*): $theme.darker
+  - state(working*): $theme.lighter
+```
+
+An include runs only in matching directory and app scopes. Generated rules
+take the include's place in the cascade and set `theme.name` to the function
+name. Place overrides after the include. This example applies the generated
+theme only to Codex in the directory containing the file and sets a font
+override for the exact `working` state.
+
+```yaml
+version: 5.0.2
+rules:
+  - dir(.):
+      app(codex):
+        - include: function(directory)
+        - state(working*): $theme.lighter
+        - state(working):
+            colors:
+              font: white
+```
+
+#### Write and install a theme function
+
+Name the executable with a lowercase ASCII letter followed by lowercase
+ASCII letters, digits, underscores, or hyphens. Tuicolors runs the executable
+directly with three positional arguments in the following order.
+
+| Argument | Value |
+| --- | --- |
+| 1 | Absolute, resolved working directory |
+| 2 | App name, such as `codex` or `zsh` |
+| 3 | Effective state, such as `working`, `working-curl`, or `blocked-interacted` |
+
+Write UTF-8 YAML to stdout and exit with status zero within two seconds.
+Return a mapping or an ordered sequence of one-key rule mappings, using the
+same rule keys as in `.tuicolors`. Return the contents of the `rules:`
+block directly. A `theme:` mapping supplies reusable values
+such as `$theme.lighter`. Direct `colors:` or `state(...):` rules set display
+values at the include's scope. Quote hexadecimal colors so YAML preserves
+the leading `#`. Keep nested includes, named-theme shorthand, and
+`state-file` settings in the calling configuration. Standard input reads from
+`/dev/null`. Tuicolors reuses the result for the same directory, app, and state
+until it reloads the configuration.
+
+This example installs a function that selects a background based on whether
+the state begins with `working`.
+
+```sh
+registry="${XDG_CONFIG_HOME:-$HOME/.config}/tuicolors/functions"
+mkdir -p "$registry"
+cat > "$registry/project_palette" <<'SH'
+#!/bin/sh
+case "$3" in
+  working*) background='#122d38' ;;
+  *)        background='#0a1820' ;;
+esac
+printf 'colors:\n  bg: "%s"\n  font: "#eaf7ff"\n' "$background"
+SH
+chmod +x "$registry/project_palette"
+"$registry/project_palette" "$(pwd -P)" codex working
+```
+
+Enable it with `include: function(project_palette)`. Reference only
+executables you trust. Tuicolors uses the first executable it finds in the
+following locations.
+
+1. `$XDG_CONFIG_HOME/tuicolors/functions`, or
+   `~/.config/tuicolors/functions` when `XDG_CONFIG_HOME` is unset, empty, or relative.
+2. `share/tuicolors/functions` under the Homebrew prefix. Tuicolors checks the
+   absolute prefix in `TUICOLORS_HOMEBREW_PREFIX` (set by its Homebrew
+   launcher) or `HOMEBREW_PREFIX`, then `/opt/homebrew` and `/usr/local`.
+3. Bundled functions such as `directory`.
+
+A separate Homebrew formula can register an executable in its `install` method
+with `(share/"tuicolors/functions").install "project_palette"`. Homebrew links
+that file into the shared prefix. To remove a function, delete its executable
+from your personal registry or uninstall its formula. Update any configuration
+that references the removed name.
+
+#### Inspect or troubleshoot a functional theme
+
+```sh
+tuicolors describe
+tuicolors describe 'app(codex).state(working).theme.lighter'
+tuicolors describe 'app(codex).state(working).colors'
+tuicolors describe 'dir(services/api).app(codex).state(completed).theme.name'
+```
+
+Bare `describe` shows the deferred include in order. A field query
+evaluates the function with the requested context, using the current context
+for omitted selectors. A state glob evaluates matching known concrete states,
+or the current state if it matches and there are no known matches. Use an
+explicit state to inspect one that has yet to occur. The theme picker, theme
+search, and named `describe theme NAME` look up YAML themes. Use a field query
+such as `tuicolors describe theme` to inspect the active generated theme.
+
+The monitor reloads when it sees a referenced function installed, edited,
+replaced, or removed. If generation fails, it keeps the last valid display
+and logs the function name and include location when available. Check
+`$XDG_RUNTIME_DIR/tuicolors/errors.log` or `~/.cache/tuicolors/errors.log`.
+For a missing function, check the filename, registry, and executable bit.
+For a failed function, run it with the same three arguments and check its
+exit status, runtime, and YAML output.
+
 ### ANSI palettes and variant animation
 
 Under a theme variant or a state, `palette` accepts `black`, `red`, `green`,
@@ -810,7 +967,7 @@ relative path. Each record stores the owner process, the UTC time of the
 state change, and the reason.
 
 ```yaml
-version: 5.0.1
+version: 5.0.2
 states:
   app(editor):
     state(window-2):

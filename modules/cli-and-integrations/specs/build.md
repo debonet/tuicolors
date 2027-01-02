@@ -26,6 +26,7 @@ Statement ids: complete
 * {#s-h5q8zb <arch,m-v4r7xz} The checkout installer offers interactive setup when its input and output are terminals.
 * {#s-n6d4yf <arch,m-v4r7xz} Package installation leaves app startup files and hooks unchanged unless the user accepts app support during setup.
 * {#s-v8k3am <arch,m-v4r7xz} Homebrew-installed integrations keep working across formula upgrades through the stable Homebrew executable path.
+* {#s-xp6s9v <m-g7v2kx,arch} The Homebrew entry point exposes its installation's shared Homebrew prefix to Tuicolors as `TUICOLORS_HOMEBREW_PREFIX`, so separate formulae can register functional themes in that prefix's `share/tuicolors/functions` directory.
 * {#s-gv7k4a <m-h2r9kv} The npm distribution registers the section 1 and section 5 `tuicolors` manual pages for global installation.
 * {#s-k2b6dx <m-h2r9kv} The checkout installer places both `tuicolors` manual pages in their section directories under `~/.local/share/man`.
 * {#s-u4qh8p <arch,m-r4h8zk} The checkout installer registers the Coolors Trending Theme Pack alongside the Default Theme Pack.

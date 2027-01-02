@@ -1,6 +1,6 @@
 --- a/homebrew/tuicolors.rb.in
 +++ b/homebrew/tuicolors.rb.in
-@@ -28,0 +29,10 @@
+@@ -28,0 +29,11 @@
 +  @implements s-c4j7vg
 +  @implements s-a9z6t4
 +  @implements s-b4q8ht
@@ -9,9 +9,10 @@
 +  @implements s-b2f6qd
 +  @implements s-n6d4yf
 +  @implements s-v8k3am
++  @implements s-xp6s9v
 +  @tested-by #ut-c9fr2k
 +  #im-aa8f7b39
-@@ -57,0 +68,3 @@
+@@ -58,0 +70,3 @@
 +  @implements s-z6m2ap
 +  @tested-by #ut-k9w2cz
 +  #im-bfc8260d

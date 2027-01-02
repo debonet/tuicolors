@@ -38,6 +38,8 @@ class Step:
     title_error: str | None = None
     visual_errors: tuple = ()
     directory: Path | None = None
+    context_mtime_ns: int = 0
+    function_revision: int | None = None
 
 
 @dataclass(frozen=True)
@@ -52,12 +54,14 @@ class TerminalPaintTests(unittest.TestCase):
     def timeline(self, steps, palettes, *, application=None,
                  separate_repaint=True, visuals=None, supports=(),
                  supports_cursor_shape=None, restart_at=None, timeouts=None,
-                 state_path=None, prune_requests=None):
+                 state_path=None, prune_requests=None, foreground_starts=None,
+                 theme_function=None):
         directory = ROOT / "tmp"
         context = directory / "terminal.context"
         source = directory / ".tuicolors"
-        state = state_path or directory / ".tuicolors-state"
+        state_file = state_path or directory / ".tuicolors-state"
         nested = directory / "nested-theme.yml"
+        function_path = directory / "functions" / "test_theme"
         writes, observed_apps, errors = [], [], []
         current = None
         clock = iter(steps)
@@ -73,6 +77,7 @@ class TerminalPaintTests(unittest.TestCase):
             if isinstance(palette, Exception):
                 raise palette
             status_visuals = (visuals or {}).get(current.revision, {})
+            function_revision = current.function_revision
 
             def matches(entries, status):
                 return {
@@ -82,14 +87,22 @@ class TerminalPaintTests(unittest.TestCase):
                     for field, value in fields.items()
                 }
 
-            def for_app(app):
+            def for_app(app, *, state=None):
                 if application is not None:
                     self.assertEqual(app, application)
+                generated = (
+                    theme_function(directory, app, state, function_revision)
+                    if theme_function is not None and state is not None else {}
+                )
 
                 def color(status, *, channel, fallback=True):
-                    return matches(palette, status).get(channel)
+                    return generated.get("colors", {}).get(
+                        channel, matches(palette, status).get(channel),
+                    )
 
                 def idle_timeouts_for(status, *, fallback=True):
+                    if "idle_timeouts" in generated:
+                        return generated["idle_timeouts"]
                     revision = current.revision
                     return timeouts.get(
                         (revision, status, fallback),
@@ -97,24 +110,30 @@ class TerminalPaintTests(unittest.TestCase):
                     )
 
                 return SimpleNamespace(
-                    path=state,
+                    path=state_file,
                     idle_timeouts_for=idle_timeouts_for,
                     color=color,
-                    visuals=lambda status, *, fallback=True: matches(
-                        status_visuals, status,
-                    ),
+                    visuals=lambda status, *, fallback=True: {
+                        **matches(status_visuals, status),
+                        **generated.get("visuals", {}),
+                    },
                 )
 
+            stamps = {nested: (nested, current.revision)}
+            if theme_function is not None:
+                stamps[function_path] = (function_path, function_revision)
             return SimpleNamespace(
                 directory=directory, sources=[source],
-                themes=SimpleNamespace(stamps={nested: current.revision}),
-                state_paths=lambda: {state}, for_app=for_app,
+                themes=SimpleNamespace(stamps=stamps),
+                state_paths=lambda: {state_file}, for_app=for_app,
             )
 
         def stamp(paths):
             values = {
-                source: 0, nested: current.revision, context: current.foreground,
-                state: (current.app, current.state),
+                source: 0, nested: (nested, current.revision),
+                function_path: (function_path, current.function_revision),
+                context: (context, 1, 0, current.context_mtime_ns),
+                state_file: (current.app, current.state),
             }
             return [values[path] for path in paths]
 
@@ -122,6 +141,8 @@ class TerminalPaintTests(unittest.TestCase):
             observed_apps.append(observed_app)
             if prune_requests is not None:
                 prune_requests.append((current.time, prune))
+            if foreground_starts is not None:
+                foreground_starts.append(context.get("foreground_since_ns"))
             return current.app, current.state
 
         terminal = SimpleNamespace(
@@ -230,6 +251,40 @@ class TerminalPaintTests(unittest.TestCase):
                  Step(0.2, foreground="codex", state="working")]
         self.timeline(steps, {0: {}}, prune_requests=requests)
         self.assertEqual(requests, [(0.0, True), (0.1, False), (0.2, True)])
+
+    # @proves s-k7n3vw
+    # @proves s-p6x9hj
+    # {#ut-r9x3km}
+    def test_foreground_launch_paints_before_the_apps_first_report(self):
+        starts = []
+        launch = 1_798_800_000_000_000_000
+        steps = [
+            Step(0),
+            Step(0.05, "launched", "editor", "editor", context_mtime_ns=launch),
+            Step(0.1, "working", "editor", "editor", context_mtime_ns=launch),
+            Step(0.25, "working", "editor", "editor", context_mtime_ns=launch),
+            Step(0.35, "working", "editor", "editor", context_mtime_ns=launch),
+            Step(0.4),
+        ]
+        colors = {0: {
+            "completed": {"bg": [("black", None)]},
+            "launched": {"bg": [("blue", None)]},
+            "working": {"bg": [("green", None)]},
+        }}
+        writes, observed, errors = self.timeline(
+            steps, colors, foreground_starts=starts,
+            visuals={0: {"launched": {"cursor.shape": "bar"}}},
+            supports=("cursor.shape",),
+        )
+        self.assertEqual(starts, [None, launch, launch, None])
+        self.assertEqual(observed, [None, None, None, None])
+        self.assertEqual(writes, [
+            (0, "bg", "#000000"),
+            (0.05, "cursor.shape", "bar"), (0.05, "bg", "#0000ff"),
+            (0.35, "cursor.shape", None), (0.35, "bg", "#008000"),
+            (0.4, "bg", "#000000"),
+        ])
+        self.assertEqual(errors, [])
 
     # @proves s-tc0002
     # @proves s-tc0009
@@ -386,6 +441,76 @@ class TerminalPaintTests(unittest.TestCase):
         )
         self.assertEqual(writes, [(0, "bg", "#000000"), (0.3, "bg", "#ff0000")])
         self.assertEqual(errors, [])
+
+    # @proves s-h2v8pw
+    # @proves s-k9f2wa
+    # {#ut-k4rx2q}
+    def test_theme_function_resolves_display_and_schedule_in_their_own_states(self):
+        directory = ROOT / "tmp"
+        other = directory / "elsewhere"
+        calls = []
+        colors = {
+            "blocked": "black", "blocked-idle": "red",
+            "blocked-interacted": "white", "blocked-interacted-idle": "green",
+            "blocked-interacted-idle-1": "blue", "completed": "purple",
+        }
+        schedules = {"blocked": (0.25,), "blocked-interacted": (0.125, 0.375)}
+
+        def theme_function(path, app, state, revision):
+            calls.append((path, app, state))
+            return {
+                "colors": {"bg": [(colors[state], None)]},
+                "visuals": {"cursor.shape": "bar"} if state.endswith("-1") else {},
+                "idle_timeouts": schedules.get(state, (20,)),
+            }
+
+        writes, _, errors = self.timeline([
+            Step(0, "blocked", "editor"),
+            Step(0.25, "blocked", "editor"),
+            Step(0.5, "blocked", "editor", input=True),
+            Step(0.625, "blocked", "editor"),
+            Step(0.875, "blocked", "editor"),
+            Step(1, "completed", "viewer", directory=other),
+        ], {0: {}}, theme_function=theme_function, supports=("cursor.shape",))
+        self.assertEqual(calls, [
+            (directory, "editor", "blocked"),
+            (directory, "editor", "blocked-idle"),
+            (directory, "editor", "blocked-interacted"),
+            (directory, "editor", "blocked-interacted-idle"),
+            (directory, "editor", "blocked-interacted-idle-1"),
+            (other, "viewer", "completed"),
+        ])
+        self.assertEqual(writes, [
+            (0, "bg", "#000000"), (0.25, "bg", "#ff0000"),
+            (0.5, "bg", "#ffffff"), (0.625, "bg", "#008000"),
+            (0.875, "cursor.shape", "bar"), (0.875, "bg", "#0000ff"),
+            (1, "cursor.shape", None), (1, "bg", "#800080"),
+        ])
+        self.assertEqual(errors, [])
+
+    # @proves s-n4j7vm
+    # @proves s-w6c3td
+    # {#ut-w6vq8z}
+    def test_theme_function_reload_preserves_the_latest_valid_display(self):
+        def theme_function(directory, app, state, revision):
+            if revision is None:
+                raise ValueError("test_theme is not installed")
+            if revision == 2:
+                raise ValueError("test_theme returned invalid YAML")
+            color = "blue" if revision == 1 else "green"
+            return {"colors": {"bg": [(color, None)]}}
+
+        writes, _, errors = self.timeline([
+            Step(0, function_revision=1),
+            Step(0.1),
+            Step(0.2, function_revision=2),
+            Step(0.3, function_revision=2),
+            Step(0.4, function_revision=3),
+        ], {0: {}}, theme_function=theme_function)
+        self.assertEqual(writes, [(0, "bg", "#0000ff"), (0.4, "bg", "#008000")])
+        self.assertEqual(errors, [
+            "test_theme is not installed", "test_theme returned invalid YAML",
+        ])
 
     # @proves s-k8p4vb
     # {#ut-c2w7bx}

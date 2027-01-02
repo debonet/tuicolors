@@ -29,7 +29,7 @@ Statement ids: complete
 ## Configuration versions and migration
 
 * {#s-5c0061 <m-r5j8vk,arch} A `.tuicolors` file written by tuicolors begins with `version` containing the full tuicolors release number followed by `rules` containing the configuration body.
-* {#s-5c0062 <m-r5j8vk,arch} Configuration reads check the stored major version before applying rules and use the file as written when it is already on the current major.
+* {#s-k7v4jp <m-r5j8vk,m-d8k4vw,arch} Configuration reads check the stored major version and apply any registered compatible migrations before using the configuration rules.
 * {#s-5c0063 <m-r5j8vk} Reading an unversioned or supported pre-5 configuration migrates it to the versioned document format.
 * {#s-5c0064 <m-r5j8vk} The version-5 configuration migration renames `status(...)` rule selectors to `state(...)`.
 * {#s-5c0065 <m-r5j8vk} The version-5 configuration migration renames `$status(...)` references to `$state(...)`.
@@ -38,6 +38,9 @@ Statement ids: complete
 * {#s-5c0068 <m-r5j8vk,arch} A read of a supported old format applies each available migration in ascending major-version order until the file reaches the current major version.
 * {#s-5c0069 <m-r5j8vk,arch} A successful migration on a configuration read outside an edit replaces the file atomically under the same lock as configuration edits.
 * {#s-5c0070 <m-r5j8vk,s-jx3z6n,arch} A configuration edit persists its required migrations together with the validated edit under the configuration lock.
+* {#s-z5q8mf <m-d8k4vw} The migration to 5.0.2 prepends any missing default `state(launched)` and `state(launched*)` aliases to an older home configuration and preserves the order of existing rules.
+* {#s-f4m9vr <m-d8k4vw,arch} The launch-alias migration applies only to the home configuration, so a project does not receive defaults that could shadow home rules.
+* {#s-n8q2kh <m-d8k4vw,arch} Once a home file reaches 5.0.2, users can remove the default launch aliases without them being reapplied on reads.
 * {#s-5c0071 <m-r5j8vk,arch} A configuration version with no supported migration path reports an error identifying the file and version without rewriting the file.
 * {#s-5c0072 <m-r5j8vk} Configuration field paths use `state(...)` for state selectors.
 * {#s-5c0073 <m-r5j8vk,arch} Including a legacy theme interprets its `status(...)` rule selectors and `$status(...)` references as their `state` equivalents without rewriting the theme file.
@@ -162,6 +165,8 @@ Statement ids: complete
 * {#s-5c0031 <m-w4c8qp,s-5c0026,s-tc0059} A scalar state alias such as `state(blocked-idle): $state(blocked)` takes the named state's effective terminal colors.
 * {#s-5c0032 <m-w4c8qp,s-5c0021,s-tc0059} A scalar state alias takes the named state's effective visual fields, including cursor and ANSI palette settings.
 * {#s-5c0033 <m-w4c8qp,s-tc0062} A cycle through scalar state aliases reports a state-reference error.
+* {#s-l4p8mz <m-j4t8rw} A scalar alias from a state prefix ending in `*` to another state prefix ending in `*` resolves the target by carrying across the matched suffix for both colors and visual fields.
+* {#s-d6n4qp <m-j4t8rw,arch} The configuration reports an app as individually configured when matching rules have an app selector narrower than the catchall `app(*)`.
 * {#s-vm2g9x <m-p7k2za,s-tc0059} A `colors` value can reference a theme palette entry, as in `colors: $theme.lighter.palette.black`, taking `bg` and `font` from the corresponding leaves of that entry.
 * {#s-r3j7vf <m-p7k2za,s-tc0059} A theme's palette entries and other color channels can reference one another regardless of declaration order.
 * {#s-h5n7t9 <m-p7k2za,s-tc0059} `$theme.<variant>.<palette-name>.<channel>` is shorthand for `$theme.<variant>.palette.<palette-name>.<channel>`.
@@ -203,6 +208,40 @@ Statement ids: complete
 * {#s-tc0082 <arch} Palette fields follow the configuration cascade and can be overridden independently.
 * {#s-vr2n7m <m-v7q9jm,s-tc0082} When themes compose or override the same variant, each visual field cascades independently, including individual cursor and selection color channels.
 * {#s-5c0041 <arch} Bundled themes define palette variants independently of assignments to working and completed states.
+
+## Functional themes
+
+* {#s-uz8p4m <m-g7v2kx,s-tc0073} An `include: function(NAME)` entry is valid in the same scopes as an ordinary theme include.
+* {#s-ps4h9x <m-g7v2kx,s-nm4r8p} A function include name starts with a lowercase ASCII letter and contains only lowercase ASCII letters, digits, underscores, and hyphens.
+* {#s-h7r2km <m-g7v2kx,s-tc0069,s-tc0073} The returned rules enter the cascade at the include's position and scope.
+* {#s-j6p3hv <m-g7v2kx,s-nh2f6k} A function include defines `theme.name` from the include name at the same point in the cascade.
+* {#s-q4m9vk <m-g7v2kx,arch} Function lookup checks executable files named `NAME` in the user registry, then the Homebrew registries, then the functions bundled with tuicolors.
+* {#s-q7b3zk <m-g7v2kx,arch} Function lookup is limited to those registries and bundled functions, independently of the current directory and `PATH`.
+* {#s-n7v3jd <m-g7v2kx,arch} The user function registry is `$XDG_CONFIG_HOME/tuicolors/functions` with `~/.config/tuicolors/functions` as the default when `XDG_CONFIG_HOME` is unset or empty.
+* {#s-w6k2yb <m-g7v2kx,arch} The Homebrew function registries are `share/tuicolors/functions` under the first nonempty prefix in `TUICOLORS_HOMEBREW_PREFIX` and `HOMEBREW_PREFIX`, followed by the same path under `/opt/homebrew` and then `/usr/local`.
+* {#s-r9j5hq <m-g7v2kx} An external function receives the absolute resolved working directory, the app name, and the effective state name as three literal command-line arguments in that order.
+* {#s-f8v6mw <m-g7v2kx,s-tc0068} An external function returns its rules on standard output as a UTF-8 YAML mapping or an ordered sequence of one-key rule entries.
+* {#s-v2k7jr <m-g7v2kx,arch} A returned rule document may not contain another include directive, including the legacy named-theme shorthand.
+* {#s-c8q4jn <m-g7v2kx,arch} A returned rule document may not set `state-file`.
+* {#s-b5w7pz <m-g7v2kx,arch} An external function that takes longer than two seconds reports a timeout.
+* {#s-d2y6hk <m-g7v2kx,s-tc0099,s-tc0100} A missing function, invocation failure, or invalid output reports the function name and include location when available.
+* {#s-g6p8vr <m-g7v2kx,s-d6n4qp,arch} Loading a configuration exposes its state paths and app scopes without calling any functions.
+* {#s-k8j2wf <m-g7v2kx,s-tc0019,arch} `Config.for_app(app, state=STATE)` evaluates only the function includes whose containing directory and app scopes match that context.
+* {#s-m4r7vc <m-g7v2kx,arch} `Config.for_app(app)` resolves static rules without calling functions.
+* {#s-y3k5np <m-g7v2kx,arch} A configuration snapshot reuses a function's result for repeated evaluations of the same directory, app, and state.
+* {#s-t8m2hv <m-g7v2kx,arch} The configuration snapshot exposes change stamps for every function registry candidate consulted during lookup, including absent candidates.
+
+### Directory theme function
+
+* {#s-u5q7px <m-g7v2kx} The bundled `directory` function returns a palette determined by the working directory name and stable across invocations, apps, and states.
+* {#s-q9f4mz <m-e6j5sp,arch} The `directory` function infers its primary hue from ordinary color words and semantic word families in the basename, such as blue for ocean, green for forest, and purple for lavender.
+* {#s-h6v3jx <m-e6j5sp,arch} A hue-bearing word in a basename keeps its hue family when followed by a descriptor that adds no competing color association.
+* {#s-c4b9yp <m-e6j5sp,arch} Hue inference recognizes separated words and camel-case components in a basename.
+* {#s-n2p7kw <m-e6j5sp,arch} When the basename has no recognized hue association, the `directory` function chooses a deterministic primary hue from the normalized name.
+* {#s-a7m2zr <m-g7v2kx,s-tc0077,s-tc0078,s-5c0041} The `directory` function returns `lighter` and `darker` variants with distinct terminal backgrounds ordered by relative luminance.
+* {#s-e2h8kp <m-g7v2kx,s-5c0023,s-jbr72v} Each `directory` variant defines the foreground and background channels for all eight ANSI palette entries.
+* {#s-j7w4nz <m-g7v2kx,s-pm4w6x,s-t9v4hx,arch} A `directory` variant's terminal color pair and each of its ANSI color pairs meet a WCAG sRGB contrast ratio of at least 4.5:1.
+* {#s-k2q9my <m-g7v2kx,s-pm4w6x,arch} Each ANSI foreground in a `directory` variant meets a WCAG sRGB contrast ratio of at least 4.5:1 against the variant's terminal background.
 
 ## Theme installation and selection
 

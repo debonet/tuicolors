@@ -82,6 +82,13 @@ class CliEvidenceTests(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def install_function(self, name, script):
+        registry = self.registry.with_name("functions")
+        registry.mkdir(exist_ok=True)
+        executable = registry / name
+        executable.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+        executable.chmod(0o755)
+
     def record_state(self, path, app, session, state):
         path.write_text(yaml.safe_dump({
             "version": VERSION,
@@ -283,10 +290,9 @@ class CliEvidenceTests(unittest.TestCase):
     # {#ut-k2s8wd}
     def test_describe_resolves_scoped_palette_pairs_and_fields(self):
         (self.home / ".tuicolors").write_text(
-            "state(*):\n"
-            "  palette:\n"
-            "    red: {bg: black, font: gray}\n"
-            "    cyan: {font: yellow}\n",
+            serialize_config({"state(*)": {"palette": {
+                "red": {"bg": "black", "font": "gray"}, "cyan": {"font": "yellow"},
+            }}}),
             encoding="utf-8",
         )
         self.config.write_text(
@@ -577,7 +583,7 @@ class CliEvidenceTests(unittest.TestCase):
             cli.reset_config(self.directory)
         restored = read_config(home_config)
         self.assertIn({"include": "theme(default)"}, restored)
-        self.assertEqual(restored[0], {"include": "app(codex)"})
+        self.assertEqual(restored[2], {"include": "app(codex)"})
         self.assertFalse((self.registry / "app_codex").exists())
         empty_config = self.config.read_bytes()
         self.assertEqual(yaml.safe_load(empty_config), {
@@ -834,6 +840,8 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertEqual(module.configure.call_count, 2)
         self.assertFalse((self.registry / "app_zsh").exists())
         self.assertEqual(read_config(config), [
+            {"state(launched)": "$state(completed)"},
+            {"state(launched*)": "$state(completed*)"},
             {"include": "app(zsh)"}, {"include": "default"}, {"description": "mine"},
         ])
 
@@ -1127,6 +1135,76 @@ class CliEvidenceTests(unittest.TestCase):
             }}},
         ])
 
+    # @proves s-mk9q2f
+    # {#ut-n8q6tf}
+    def test_stack_preserves_every_function_include_without_evaluating_it(self):
+        self.install_function("context", "exit 1")
+        self.install_function("other", "exit 2")
+        rows = [
+            {"theme": {"description": "Before"}},
+            {"include": "function(context)"},
+            {"include": "function(other)"},
+            {"theme": {"description": "After"}},
+        ]
+        self.config.write_text(serialize_config({"app(codex)": rows}))
+        self.assertEqual(inspection.describe_stack(Config(self.directory)), {
+            "app(codex)": rows,
+        })
+
+    # @proves s-tk8n3q
+    # {#ut-e8m2pd}
+    def test_describe_function_fields_use_selected_context(self):
+        self.install_function(
+            "context",
+            'printf \'state(%s): {context: "%s/%s/%s"}\\n\' '
+            '"$3" "${1##*/}" "$2" "$3"',
+        )
+        self.config.write_text(serialize_config({
+            "app(codex)": {"include": "function(context)"},
+        }))
+        state = self.directory / ".tuicolors-state"
+        self.record_state(state, "codex", "live", "working")
+        explicit = "app(codex).state(blocked-interacted).context"
+        with patch.dict(os.environ, {"CODEX_SESSION_ID": "live"}):
+            result = yaml.safe_load(inspection.describe(
+                self.directory, [explicit, "context", "theme.name"], "codex",
+            ))
+        self.assertEqual(result, {
+            explicit: "project/codex/blocked-interacted",
+            "context": "project/codex/working",
+            "theme.name": "context",
+        })
+
+    # @proves s-hf4m8d
+    # {#ut-m4t7nc}
+    def test_describe_function_state_globs_use_concrete_states(self):
+        self.install_function(
+            "context",
+            'printf \'context: "%s"\\n'
+            'theme: {lighter: {colors: {bg: navy}}}\\n\' "$3"',
+        )
+        self.config.write_text(serialize_config({
+            "include": "function(context)",
+            "state(working)": {"colors": {"bg": "blue"}},
+            "state(working-fetch)": {"colors": {"bg": "red"}},
+            "state(waiting*)": "$theme.lighter",
+        }))
+        with patch.object(inspection, "current_state", return_value="waiting-network"):
+            result = yaml.safe_load(inspection.describe(
+                self.directory, ["state(working*).context",
+                                 "state(waiting*).context",
+                                 "state(waiting*).colors.bg",
+                                 "state(error*).context"], "codex",
+            ))
+        self.assertEqual(result, {
+            "state(working*).context": {
+                "working": "working", "working-fetch": "working-fetch",
+            },
+            "state(waiting*).context": {"waiting-network": "waiting-network"},
+            "state(waiting*).colors.bg": {"waiting-network": "#000080"},
+            "state(error*).context": {},
+        })
+
     # @proves s-tc0114
     # @proves s-n7g3qk
     # @proves s-u4w9fc
@@ -1283,6 +1361,7 @@ class CliEvidenceTests(unittest.TestCase):
     # @proves s-rr6mt8
     # @proves s-qm5kx7
     # @proves s-tc0164
+    # @proves s-w6k9nx
     # {#ut-d6v9kp}
     def test_bundled_home_config_sets_state_roles_and_state_file(self):
         template = Path(cli.__file__).with_name("tuicolors_default")
@@ -1291,11 +1370,16 @@ class CliEvidenceTests(unittest.TestCase):
         self.assertEqual(app.path, self.directory / ".tuicolors-state")
         for state, color in (
             ("working", "0.64 * gray"), ("completed", "black"), ("error", "dark red"),
+            ("launched", "black"),
         ):
             for suffix in ("", "-interacted", "-interacted-idle-1"):
                 with self.subTest(state=state + suffix):
                     self.assertEqual(app.color(state + suffix, fallback=False), [(color, None)])
-        self.assertIn({"include": "theme(default)"}, read_config(template, persist=False))
+        self.assertEqual(read_config(template, persist=False)[:3], [
+            {"state(launched)": "$state(completed)"},
+            {"state(launched*)": "$state(completed*)"},
+            {"include": "theme(default)"},
+        ])
 
     # @proves s-yr5j82
     # @proves s-n4v7jk

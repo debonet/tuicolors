@@ -1,4 +1,5 @@
 from contextlib import ExitStack
+from colorsys import rgb_to_hls
 import fcntl
 from pathlib import Path
 import sys
@@ -18,7 +19,7 @@ from tuicolors_bootstrap import add_module_paths
 add_module_paths()
 
 import tuicolors_config as configuration
-from tuicolors_colors import resolve
+from tuicolors_colors import relative_luminance, resolve
 from tuicolors_config import (
     Config, config_sources, normalize_rules, scope_selector, set_colors,
     set_options, set_palette, set_theme, set_variable, update_config,
@@ -26,6 +27,16 @@ from tuicolors_config import (
 from tuicolors_files import ignore_project_config, ignore_project_state, read_yaml
 from tuicolors_themes import Rule
 from tuicolors_visuals import TitleSubstitution, shader_name, visual_fields
+
+
+def color_channels(color):
+    return tuple(bytes.fromhex(color.removeprefix("#")))
+
+
+def contrast_ratio(first, second):
+    dark, light = sorted(relative_luminance(color_channels(color))
+                         for color in (first, second))
+    return (light + 0.05) / (dark + 0.05)
 
 
 class ConfigurationEvidenceTests(unittest.TestCase):
@@ -71,6 +82,324 @@ class ConfigurationEvidenceTests(unittest.TestCase):
 
     def app(self, name="editor", directory=None):
         return Config(directory or self.project).for_app(name)
+
+    def executable(self, target, body):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+        target.chmod(0o755)
+        return target
+
+    # @proves s-h7r2km
+    # @proves s-j6p3hv
+    # {#ut-e7q2pk}
+    def test_function_includes_expand_in_place_only_for_matching_context(self):
+        self.executable(self.themes.with_name("functions") / "palette-maker", (
+            "import json\n"
+            "print(json.dumps([{'colors': {'bg': 'teal', 'font': 'red'}},"
+            " {'state(working*)': {'cursor': {'shape': 'bar'}}},"
+            " {'metadata': {'include': 'literal value'}}]))\n"
+        ))
+        self.write(self.local, [
+            {"colors": {"bg": "blue"}},
+            {"dir(child)": {"app(editor)": [
+                {"include": "function(palette-maker)"},
+                {"colors": {"font": "white"}},
+            ]}},
+        ])
+        config = Config(self.child)
+        state = "working"
+        app = config.for_app("editor", state=state)
+        self.assertEqual(app.color(state), [("teal", None)])
+        self.assertEqual(app.color(state, channel="font"), [("white", None)])
+        self.assertEqual(app.visuals(state), {"cursor.shape": "bar"})
+        self.assertEqual(app.values["theme.name"].value, "palette-maker")
+        self.assertEqual(app.values["metadata"].value, {"include": "literal value"})
+        other = config.for_app("viewer", state=state)
+        self.assertNotIn("theme.name", other.values)
+
+    # @proves s-uz8p4m
+    # @proves s-ps4h9x
+    # {#ut-f3w8bk}
+    def test_function_includes_use_the_same_scope_syntax_with_lowercase_names(self):
+        self.write_rules_text("- label: project\n- include: function(Malformed)\n")
+        with self.assertRaisesRegex(ValueError, r"\.tuicolors:4:.*Malformed"):
+            Config(self.project)
+        name = "function(f2-name_ok)"
+        self.write(self.local, {"dir(child)": {"app(editor)": {"include": name}}})
+        config = Config(self.child)
+        self.assertEqual([(rule.key, rule.value) for _, _, rule in config.rules],
+                         [("include", name)])
+
+    # @proves s-g6p8vr
+    # {#ut-k7s4vx}
+    def test_state_paths_and_app_scopes_remain_available_without_running_functions(self):
+        self.write(self.local, [
+            {"state(*)": {"state-file": "project-state"}},
+            {"dir(child)": {"app(editor)": {"include": "function(missing)"}}},
+        ])
+        config = Config(self.child)
+        self.assertIn(self.child.resolve() / "project-state", config.state_paths())
+        self.assertTrue(config.has_app_rules("editor"))
+        self.assertFalse(config.has_app_rules("viewer"))
+
+    # @proves s-m4r7vc
+    # {#ut-z3x8wv}
+    def test_for_app_without_state_resolves_static_rules_without_calling_functions(self):
+        self.write(self.local, [
+            {"colors": {"bg": "blue"}},
+            {"app(editor)": {"include": "function(missing)"}},
+        ])
+        settings = Config(self.project).for_app("editor")
+        self.assertEqual(settings.color("working"), [("blue", None)])
+
+    # @proves s-k8j2wf
+    # {#ut-a6n9vp}
+    def test_function_invocation_checks_both_app_and_directory_conditions(self):
+        self.executable(self.themes.with_name("functions") / "working_theme",
+                        "print('colors: {bg: teal}')\n")
+        self.write(self.local, {"dir(child)": {"app(editor)": {
+            "include": "function(working_theme)",
+        }}})
+        config = Config(self.child)
+        self.assertEqual(config.for_app("editor", state="working").color("working"),
+                         [("teal", None)])
+        self.assertIsNone(config.for_app("viewer", state="working").color("working"))
+        self.assertIsNone(Config(self.project).for_app("editor", state="working")
+                          .color("working"))
+
+    # @proves s-y3k5np
+    # @proves s-d2y6hk
+    # {#ut-h8q4zc}
+    def test_function_results_are_cached_and_invocation_errors_name_the_include(self):
+        self.write_rules_text("- label: project\n- include: function(generator)\n")
+        target = self.themes.with_name("functions") / "generator"
+        for body, error in ((None, "not installed"),
+                            ("raise SystemExit(7)\n", "exit status 7")):
+            with self.subTest(body=body):
+                if body is not None:
+                    self.executable(target, body)
+                with self.assertRaisesRegex(ValueError,
+                                            rf"\.tuicolors:4:.*generator.*{error}"):
+                    Config(self.project).for_app("editor", state="working")
+        log = self.root / "calls"
+        self.executable(target, (
+            f"with open({str(log)!r}, 'a') as log:\n"
+            "    print('called', file=log)\n"
+            "print('colors: {bg: teal}')\n"
+        ))
+        config = Config(self.project)
+        for state in ("working", "working", "completed"):
+            self.assertEqual(config.for_app("editor", state=state).color(state),
+                             [("teal", None)])
+        self.assertEqual(log.read_text().splitlines(), ["called", "called"])
+
+    # @proves s-r9j5hq
+    # @proves s-f8v6mw
+    # @proves s-b5w7pz
+    # {#ut-w2f6mn}
+    def test_function_receives_literal_arguments_writes_utf8_yaml_and_times_out(self):
+        self.write(self.local, {"include": "function(generator)"})
+        target = self.themes.with_name("functions") / "generator"
+        self.executable(target, (
+            "import json\n"
+            "import sys\n"
+            "result = [{'arguments': sys.argv[1:]}, {'description': 'café'}]\n"
+            "print(json.dumps(result, ensure_ascii=False))\n"
+        ))
+        directory = self.project / "child & space"
+        directory.mkdir()
+        state = "working $(exit 47)"
+        app = Config(directory).for_app("editor", state=state)
+        self.assertEqual(app.values["arguments"].value,
+                         [str(directory.resolve()), "editor", state])
+        self.assertEqual(app.values["description"].value, "café")
+        self.executable(target, "from time import sleep\nsleep(10)\n")
+        with self.assertRaisesRegex(ValueError, r"generator.*timed out.*2 second"):
+            Config(directory).for_app("editor", state=state)
+
+    # @proves s-q4m9vk
+    # @proves s-t8m2hv
+    # {#ut-y4k6nv}
+    def test_function_registry_tracks_candidates_and_prefers_personal_execution(self):
+        name = "directory"
+        brew = self.root / "brew"
+        personal = self.root / "xdg" / "tuicolors" / "functions" / name
+        packaged = brew / "share" / "tuicolors" / "functions" / name
+        linked = self.executable(brew / "Cellar/example/1/share/tuicolors/functions/directory",
+                                 "print('colors: {bg: green}')\n")
+        packaged.parent.mkdir(parents=True)
+        packaged.symlink_to(linked)
+        self.write(self.local, {"include": f"function({name})"})
+
+        def background(config):
+            return config.for_app("editor", state="working").color("working")
+
+        with patch.dict("os.environ", {
+            "TUICOLORS_HOMEBREW_PREFIX": str(brew),
+            "XDG_CONFIG_HOME": str(self.root / "xdg"),
+        }):
+            config = Config(self.project)
+            self.assertIn(personal, config.themes.stamps)
+            self.assertEqual(config.themes.stamps[personal][1], None)
+            self.assertIn(packaged, config.themes.stamps)
+            self.assertEqual(background(config), [("green", None)])
+            self.executable(personal, "print('colors: {bg: teal}')\n")
+            personal_config = Config(self.project)
+            self.assertEqual(background(personal_config), [("teal", None)])
+            personal.chmod(0o644)
+            fallback_config = Config(self.project)
+            self.assertEqual(background(fallback_config), [("green", None)])
+            self.assertNotEqual(personal_config.themes.stamps[personal],
+                                fallback_config.themes.stamps[personal])
+            packaged.unlink()
+            self.assertIn("theme.lighter.colors.bg",
+                          Config(self.project).for_app("editor", state="working").values)
+
+    # @proves s-q7b3zk
+    # @proves s-n7v3jd
+    # @proves s-w6k2yb
+    # {#ut-g5w2kv}
+    def test_registry_uses_xdg_and_homebrew_locations_without_searching_path(self):
+        name = "theme_generator"
+        brew = self.root / "brew"
+        alternative = self.root / "other-brew"
+        xdg = self.root / "xdg"
+        self.executable(alternative / "share/tuicolors/functions" / name,
+                        "print('colors: {bg: yellow}')\n")
+        self.executable(self.project / name, "print('colors: {bg: red}')\n")
+        self.executable(self.project / "tuicolors/functions" / name,
+                        "print('colors: {bg: red}')\n")
+        self.executable(self.project / "share/tuicolors/functions" / name,
+                        "print('colors: {bg: red}')\n")
+        self.write(self.local, {"include": f"function({name})"})
+        with patch.dict("os.environ", {
+            "TUICOLORS_HOMEBREW_PREFIX": str(brew),
+            "HOMEBREW_PREFIX": str(alternative),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PATH": str(self.project),
+        }):
+            config = Config(self.project)
+            stamps = config.themes.stamps
+            self.assertIn(xdg / "tuicolors/functions" / name, stamps)
+            self.assertIn(brew / "share/tuicolors/functions" / name, stamps)
+            self.assertNotIn(alternative / "share/tuicolors/functions" / name, stamps)
+            self.assertIn(Path("/opt/homebrew/share/tuicolors/functions") / name,
+                          stamps)
+            self.assertIn(Path("/usr/local/share/tuicolors/functions") / name,
+                          stamps)
+            with self.assertRaisesRegex(ValueError, "not installed"):
+                config.for_app("editor", state="working")
+            relative = str(self.project.relative_to(ROOT))
+            for invalid in ("", relative):
+                with patch.dict("os.environ", {"TUICOLORS_HOMEBREW_PREFIX": invalid,
+                                               "XDG_CONFIG_HOME": invalid}):
+                    config = Config(self.project)
+                    fallback = self.home / ".config/tuicolors/functions" / name
+                    self.assertIn(fallback, config.themes.stamps)
+                    settings = config.for_app("editor", state="working")
+                    self.assertEqual(settings.color("working"), [("yellow", None)])
+
+    # @proves s-v2k7jr
+    # @proves s-c8q4jn
+    # @proves s-d2y6hk
+    # {#ut-t6w3bx}
+    def test_function_errors_name_the_include_and_explain_invalid_output(self):
+        registry = self.themes.with_name("functions")
+        self.write_rules_text("- label: project\n- include: function(generator)\n")
+        cases = [
+            ("print(123)\n", "mapping or sequence"),
+            ("print('include: theme(default)')\n", "include"),
+            ("print('app(editor): {theme: default}')\n", "include"),
+            ("print('state(*): {state-file: out}')\n", "state-file"),
+            ("print('colors: {bg: }')\n", "has no color"),
+        ]
+        for body, error in cases:
+            with self.subTest(body=body):
+                self.executable(registry / "generator", body)
+                config = Config(self.project)
+                with self.assertRaisesRegex(ValueError,
+                                            rf"\.tuicolors:4:.*generator.*{error}"):
+                    config.for_app("editor", state="working")
+
+    # @proves s-j7w4nz
+    # @proves s-k2q9my
+    # {#ut-r9p7hj}
+    def test_directory_function_generates_deterministic_contrasting_palettes(self):
+        self.write(self.local, {"include": "function(directory)"})
+        names = ("garden", "ocean", "sunset", "space", "unknown-project")
+        for name in names:
+            path = self.project / name
+            path.mkdir()
+            config = Config(path)
+            first = config.for_app("editor", state="working")
+            for variant in ("lighter", "darker"):
+                prefix = f"theme.{variant}"
+                background = first.values[f"{prefix}.colors.bg"].value
+                foreground = first.values[f"{prefix}.colors.font"].value
+                self.assertGreaterEqual(contrast_ratio(background, foreground), 4.5)
+                for color in ("black", "red", "green", "yellow", "blue", "purple", "cyan", "white"):
+                    entry = f"{prefix}.palette.{color}"
+                    pair = [first.values[f"{entry}.{channel}"].value
+                            for channel in ("bg", "font")]
+                    self.assertGreaterEqual(contrast_ratio(*pair), 4.5)
+                    self.assertGreaterEqual(contrast_ratio(background, pair[1]), 4.5)
+
+    # @proves s-u5q7px
+    # @proves s-a7m2zr
+    # {#ut-x8f9bp}
+    def test_directory_function_has_two_ordered_variants_independent_of_app_and_state(self):
+        self.write(self.local, {"include": "function(directory)"})
+        backgrounds = set()
+        for name in ("ocean", "forest", "lavender", "unknown-project"):
+            path = self.project / name
+            path.mkdir()
+            working = Config(path).for_app("editor", state="working")
+            completed = Config(path).for_app("viewer", state="completed")
+            self.assertEqual({key: rule.value for key, rule in working.values.items()},
+                             {key: rule.value for key, rule in completed.values.items()})
+            dark, light = (working.values[f"theme.{variant}.colors.bg"].value
+                           for variant in ("darker", "lighter"))
+            self.assertLess(relative_luminance(color_channels(dark)),
+                            relative_luminance(color_channels(light)))
+            backgrounds.add(dark)
+        self.assertEqual(len(backgrounds), 4)
+
+    # @proves s-e2h8kp
+    # {#ut-m2j6rf}
+    def test_directory_variants_define_both_channels_of_every_ansi_role(self):
+        self.write(self.local, {"include": "function(directory)"})
+        app = Config(self.project).for_app("editor", state="working")
+        colors = ("black", "red", "green", "yellow", "blue", "purple", "cyan", "white")
+        for variant in ("darker", "lighter"):
+            prefix = f"theme.{variant}.palette."
+            expected = {f"{prefix}{name}.{channel}" for name in colors
+                        for channel in ("bg", "font")}
+            self.assertEqual({key for key in app.values if key.startswith(prefix)},
+                             expected)
+
+    # @proves s-q9f4mz
+    # @proves s-h6v3jx
+    # @proves s-c4b9yp
+    # @proves s-n2p7kw
+    # {#ut-z6r3pf}
+    def test_directory_function_uses_color_words_and_normalizes_other_names(self):
+        self.write(self.local, {"include": "function(directory)"})
+
+        def background(name):
+            path = self.project / name
+            path.mkdir()
+            app = Config(path).for_app("editor", state="working")
+            return app.values["theme.lighter.colors.bg"].value
+
+        def hue(name):
+            color = (channel / 255 for channel in color_channels(background(name)))
+            return 360 * rgb_to_hls(*color)[0]
+
+        self.assertTrue(195 < hue("OceanTools") < 240)
+        self.assertTrue(95 < hue("forest_app") < 155)
+        self.assertTrue(250 < hue("@lavender-kit") < 300)
+        self.assertAlmostEqual(hue("aqua"), hue("Aqua-helpers"))
+        self.assertEqual(background("Qrp-Unit"), background("qrp_unit"))
 
     # @proves s-5c0069
     # {#ut-r6p2ws}
@@ -132,7 +461,7 @@ class ConfigurationEvidenceTests(unittest.TestCase):
         })
         self.assertIn("status(working)", source["rules"]["app(editor)"])
 
-    # @proves s-5c0062
+    # @proves s-k7v4jp
     # @proves s-5c0063
     # @proves s-5c0071
     # {#ut-j3w9kf}
@@ -464,6 +793,83 @@ class ConfigurationEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,
                                         r"\.tuicolors:\d+:.*circular.*reference"):
                 inspect("cycle-a")
+
+    # @proves s-l4p8mz
+    # {#ut-q8m2kz}
+    def test_prefix_state_aliases_keep_the_matched_suffix(self):
+        self.write(self.local, {
+            "state(starting*)": "$state(ready*)",
+            "state(ready)": {"colors": {"bg": "navy"}},
+            "state(ready-child)": {
+                "colors": {"bg": "teal", "font": "white"},
+                "cursor": {"shape": "bar"},
+            },
+            "state(ready-loop)": "$state(starting-loop)",
+        })
+        app = self.app()
+        self.assertEqual(app.color("starting"), [("navy", None)])
+        self.assertEqual(app.color("starting-child"), [("teal", None)])
+        self.assertEqual(app.color("starting-child", channel="font"), [("white", None)])
+        self.assertEqual(app.visuals("starting-child"), {"cursor.shape": "bar"})
+        for inspect in (app.color, app.visuals):
+            with self.assertRaisesRegex(ValueError, "circular state reference"):
+                inspect("starting-loop")
+        self.write(self.local, {"state(starting)": "$state(ready*)"})
+        with self.assertRaisesRegex(ValueError, "state prefix ending in"):
+            self.app()
+
+    # @proves s-z5q8mf
+    # @proves s-f4m9vr
+    # @proves s-n8q2kh
+    # {#ut-j6r9cm}
+    def test_launch_aliases_migrate_once_and_preserve_overrides(self):
+        home_rules = [{"app(*)": {
+            "state(completed)": {"colors": {"bg": "navy", "font": "white"}},
+            "state(completed-notice)": {"colors": {"bg": "teal"},
+                                        "cursor": {"shape": "bar"}},
+        }}, {"app(editor)": {"state(launched)": {"colors": {"bg": "green"}}}}]
+        self.write(self.home_config, {"version": "5.0.1", "rules": home_rules}, legacy=True)
+        self.write(self.local, {"version": "5.0.1", "rules": {"app(editor)": {
+            "state(launched)": {"colors": {"bg": "red"},
+                                "cursor": {"shape": "underline"}},
+        }}}, legacy=True)
+        project_before = self.local.read_bytes()
+        editor = self.app()
+        viewer = self.app("viewer")
+        self.assertEqual(self.local.read_bytes(), project_before)
+        expected_defaults = [
+            {"state(launched)": "$state(completed)"},
+            {"state(launched*)": "$state(completed*)"},
+        ]
+        self.assertEqual(yaml.safe_load(self.home_config.read_text()), {
+            "version": configuration.VERSION, "rules": [*expected_defaults, *home_rules],
+        })
+        self.assertEqual(viewer.color("launched"), [("navy", None)])
+        self.assertEqual(editor.color("launched"), [("red", None)])
+        self.assertEqual(editor.color("launched", channel="font"), [("white", None)])
+        self.assertEqual(editor.visuals("launched"), {"cursor.shape": "underline"})
+        self.assertEqual(editor.color("launched-notice"), [("teal", None)])
+        self.assertEqual(editor.visuals("launched-notice"), {"cursor.shape": "bar"})
+        self.write(self.home_config, home_rules)
+        home_before = self.home_config.read_bytes()
+        self.assertIsNone(self.app("viewer").color("launched", fallback=False))
+        self.assertEqual(self.home_config.read_bytes(), home_before)
+
+        custom = {"state(launched)": {"colors": {"bg": "blue"}}}
+        self.write(self.home_config, {"version": "5.0.1", "rules": [*home_rules, custom]},
+                   legacy=True)
+        self.assertEqual(configuration.read_config(self.home_config),
+                         [expected_defaults[1], *home_rules, custom])
+
+    # @proves s-d6n4qp
+    # {#ut-v8j5qc}
+    def test_distinguishes_scoped_app_rules_from_generic_configuration(self):
+        self.write(self.home_config, {"app(*)": {"state(working)": {"colors": {"bg": "black"}}}})
+        self.write(self.local, {"dir(child)": {"app(ed*)": {"label": "app"}}})
+        self.assertFalse(Config(self.project).has_app_rules("editor"))
+        config = Config(self.child)
+        self.assertTrue(config.has_app_rules("editor"))
+        self.assertFalse(config.has_app_rules("viewer"))
 
     # @proves s-5c0045
     # @proves s-v6b2n5

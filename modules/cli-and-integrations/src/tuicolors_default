@@ -1,3 +1,5 @@
+- state(launched): $state(completed)
+- state(launched*): $state(completed*)
 - include: theme(default)
 - dir(*):
     app(*):

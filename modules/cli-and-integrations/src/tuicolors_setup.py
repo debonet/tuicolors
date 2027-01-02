@@ -6,7 +6,7 @@ import sys
 
 from tuicolors_apps import app_module
 from tuicolors_config import (
-    compact_scope_rows, ordered_rows, serialize_config, update_config,
+    LAUNCH_DEFAULT_RULES, compact_scope_rows, ordered_rows, serialize_config, update_config,
 )
 from tuicolors_files import file_lock, parse_yaml, write_text
 from tuicolors_theme_history import migrate_theme_state
@@ -51,7 +51,7 @@ def app_theme_includes(name):
 
 def app_theme_defaults(document, module, name):
     # @implements s-t6r4kc
-    # @implements s-w8g5my
+    # @implements s-h3m7vp
     # @implements s-j2r7vk
     # @implements s-tc0185
     # @implements s-r9c7ms
@@ -69,7 +69,11 @@ def app_theme_defaults(document, module, name):
         for index in reversed(positions[:-1]):
             del rows[index]
     else:
-        rows.insert(0, include)
+        aliases = [{key: value} for key, value in LAUNCH_DEFAULT_RULES.items()]
+        position = 0
+        while position < len(rows) and rows[position] in aliases:
+            position += 1
+        rows.insert(position, include)
     return compact_scope_rows(rows) if isinstance(document, dict) else rows
 
 

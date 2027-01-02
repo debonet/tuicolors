@@ -1,6 +1,6 @@
 """The shared state file is separate from the rules that locate and color it."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 import re
 
@@ -239,16 +239,24 @@ def process_app(pid):
 
 
 def selected_state(config, *, shell=None, shell_app="zsh", foreground=None,
-                   observed_app=None, prune=True):
+                   observed_app=None, foreground_since_ns=None, prune=True):
     # @implements s-j4f9qx
     # @implements s-w3r9xs
     # @implements s-tc0124
     # @implements s-tc0125
     # @implements s-m4v7hw
     # @implements s-tc0126
+    # @implements s-m8d7pk
+    # @implements s-v4r8tm
     # #im-b75d04a8
     # @tested-by #ut-v8g3sr
     # @tested-by #ut-m4x2tg
+    # @tested-by #ut-k6c9wr
+    foreground_since = (
+        datetime(1970, 1, 1, tzinfo=timezone.utc)
+        + timedelta(microseconds=(foreground_since_ns + 999) // 1000)
+        if foreground_since_ns is not None else None
+    )
     candidates = []
     for path in sorted(config.state_paths()):
         for app, sessions in read_state_file(path, prune=prune).items():
@@ -258,9 +266,10 @@ def selected_state(config, *, shell=None, shell_app="zsh", foreground=None,
                 if (shell and app in SHELL_APPS
                         and (app != shell_app or session != shell)):
                     continue
+                if (app == foreground and foreground_since is not None
+                        and _timestamp(record["timestamp"]) < foreground_since):
+                    continue
                 candidates.append((app, record, len(candidates)))
-    if not candidates:
-        return foreground or (shell_app if shell else ""), "completed"
 
     def score(row):
         app, record, index = row
@@ -272,5 +281,12 @@ def selected_state(config, *, shell=None, shell_app="zsh", foreground=None,
             _timestamp(record["timestamp"]), index,
         )
 
-    app, record, _ = max(candidates, key=score)
+    best = max(candidates, key=score, default=None)
+    if (shell and foreground and foreground != ";"
+            and (best is None or best[0] != foreground)
+            and config.has_app_rules(foreground)):
+        return foreground, "launched"
+    if best is None:
+        return foreground or (shell_app if shell else ""), "completed"
+    app, record, _ = best
     return app, record["state"]

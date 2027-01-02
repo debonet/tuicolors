@@ -20,8 +20,8 @@ from tuicolors_files import (
 )
 from tuicolors_theme_history import record_theme_use
 from tuicolors_themes import (
-    Rule, ThemeResolver, app_theme_reference, installed_themes, rule_entries, rules,
-    theme_include, theme_name,
+    Rule, ThemeResolver, app_theme_reference, function_reference, installed_themes,
+    rule_entries, rules, theme_include, theme_name,
 )
 from tuicolors_visuals import (
     ANSI_COLOR_FIELDS, ANSI_PALETTE_NAMES, PAIRED_VISUALS, VARIANT,
@@ -38,6 +38,8 @@ DIRECTORY_APP_FIELDS = THEME_FIELDS | {"timeouts"}
 ANSI_ENTRY = re.compile(rf"({VARIANT.pattern})\.palette\.([^.]+)")
 VARIANT_COLORS = re.compile(rf"{VARIANT.pattern}\.colors")
 SHELL_APPS = frozenset({"bash", "fish", "tcsh", "zsh"})
+STATE_PREFIX = re.compile(r"[^\s(),$\[\]*?]+\*")
+PREFIX_STATE_ALIAS = re.compile(rf"\$state\(({STATE_PREFIX.pattern})\)")
 REMOVED_FIELD = object()
 
 
@@ -129,6 +131,28 @@ def split_field_path(path, *, allow_absolute_directory=False):
     return selectors, path
 
 
+def validate_function_output(document, source):
+    # @implements s-v2k7jr
+    # @implements s-c8q4jn
+    # @tested-by #ut-t6w3bx
+    # #im-b5e3c7ad
+    pending = [document]
+    seen = set()
+    while pending:
+        body = pending.pop()
+        if id(body) in seen:
+            continue
+        seen.add(id(body))
+        for key, value, _, _ in rule_entries(body, source, None, ()):
+            if key == "include" or (key == "theme" and isinstance(value, str)):
+                raise ValueError("function output cannot contain an include")
+            if key == "state-file":
+                raise ValueError("function output cannot set state-file")
+            selector = scope_selector(state_rule_key(key)) if isinstance(key, str) else None
+            if selector and isinstance(value, (dict, list)) and not state_sequence(value):
+                pending.append(value)
+
+
 def state_path(directory, value):
     if not isinstance(value, str) or not value.strip() or Path(value).is_absolute():
         raise ValueError("state-file must be a path relative to the current directory")
@@ -136,6 +160,10 @@ def state_path(directory, value):
 
 
 CONFIG_DEFAULT = {"version": VERSION, "rules": {}}
+LAUNCH_DEFAULT_RULES = {
+    "state(launched)": "$state(completed)",
+    "state(launched*)": "$state(completed*)",
+}
 LITERAL_RULES = {"description", "include", "label", "name", "shader", "title", "wallpaper"}
 
 
@@ -205,15 +233,53 @@ def config_body(path, document):
     return body
 
 
-def read_config(path, *, with_node=False, persist=True):
-    # @implements s-5c0062
+def add_launch_defaults(body):
+    body = migrate_flat_config(body)
+    rows = ordered_rows(body)
+    existing = {key for row in rows if isinstance(row, dict) for key in row}
+    defaults = [{key: value} for key, value in LAUNCH_DEFAULT_RULES.items()
+                if key not in existing]
+    updated = defaults + rows
+    return compact_scope_rows(updated) if isinstance(body, dict) else updated
+
+
+HOME_CONFIG_MIGRATIONS = {"5.0.2": add_launch_defaults}
+
+
+def version_components(version):
+    release = re.split(r"[-+]", version, maxsplit=1)[0]
+    return tuple(map(int, release.split(".")))
+
+
+def migrate_home_config(path, document):
+    version = version_components(document["version"])
+    for target in sorted(HOME_CONFIG_MIGRATIONS, key=version_components):
+        if version < version_components(target):
+            migrate = HOME_CONFIG_MIGRATIONS[target]
+            document = {"version": target, "rules": migrate(config_body(path, document))}
+    return document
+
+
+def is_home_config(path):
+    return path.name == ".tuicolors" and path.parent.resolve() == Path.home().resolve()
+
+
+def read_config(path, *, with_node=False, persist=True, home_config=None):
+    # @implements s-k7v4jp
     # @implements s-5c0063
     # @implements s-5c0071
+    # @implements s-z5q8mf
+    # @implements s-f4m9vr
+    # @implements s-n8q2kh
     # @tested-by #ut-j3w9kf
+    # @tested-by #ut-j6r9cm
     # #im-5a66f32c
+    if home_config is None:
+        home_config = is_home_config(path)
     result = read_versioned(
         path, CONFIG_MIGRATIONS, default=CONFIG_DEFAULT,
         with_node=with_node, persist=persist, versioned=has_config_version,
+        compatible=migrate_home_config if home_config else None,
     )
     if not with_node:
         return config_body(path, result)
@@ -336,6 +402,12 @@ def idle_thresholds(rule):
 class StateAlias:
     state: str
     origin: Rule
+    prefix: str | None = None
+
+    def target(self, state):
+        if self.prefix is not None:
+            return self.state + state.removeprefix(self.prefix)
+        return self.state
 
 
 @dataclass(frozen=True)
@@ -402,6 +474,7 @@ class AppRules:
     visual_rules: list = field(default_factory=list)
     visual_variants: dict = field(default_factory=dict)
     idle_timeout_rules: list = field(default_factory=list)
+    function_scope: tuple[str, str | None] | None = None
 
     def add_timeouts(self, rule, pattern=None):
         if isinstance(rule.value, dict) and "idle" in rule.value:
@@ -468,17 +541,25 @@ class AppRules:
         # @implements s-5c0032
         # @implements s-5c0033
         # @implements s-5c0003
+        # @implements s-l4p8mz
         # @tested-by #ut-c3v9dx
         # @tested-by #ut-p9j2fk
         # @tested-by #ut-j2k7vm
+        # @tested-by #ut-q8m2kz
         # #im-34d2a7e1
         variant = isinstance(rule.value, str) and VARIANT.fullmatch(rule.value)
-        if isinstance(rule.value, str) and (target := STATE_REFERENCE.fullmatch(rule.value)):
-            alias = StateAlias(target[1], rule)
-            for channel in COLOR_CHANNELS:
-                self.colors[channel].append((pattern, alias, rule))
-            self.visual_rules.append((pattern, alias))
-            return
+        if isinstance(rule.value, str):
+            target = STATE_REFERENCE.fullmatch(rule.value)
+            prefix_target = PREFIX_STATE_ALIAS.fullmatch(rule.value)
+            if prefix_target and not STATE_PREFIX.fullmatch(pattern):
+                raise rule.error("a wildcard alias requires a state prefix ending in '*'")
+            if target or prefix_target:
+                alias = (StateAlias(prefix_target[1][:-1], rule, pattern[:-1])
+                         if prefix_target else StateAlias(target[1], rule))
+                for channel in COLOR_CHANNELS:
+                    self.colors[channel].append((pattern, alias, rule))
+                self.visual_rules.append((pattern, alias))
+                return
         if variant or state_sequence(rule.value):
             sequence = ScopedColorSequence.parse(rule)
             if sequence.theme:
@@ -662,7 +743,8 @@ class AppConfig:
 
         if isinstance(value, StateAlias):
             channel = key.rsplit(".", 1)[-1]
-            definition = self.find_color(channel, value.state)
+            state = key.removeprefix("state(").removesuffix(f").colors.{channel}")
+            definition = self.find_color(channel, value.target(state))
             return self.expand_color(*definition, (*chain, key)) if definition else []
 
         def lookup(reference):
@@ -753,23 +835,24 @@ class AppConfig:
                     )
                 elif isinstance(options, StateAlias):
                     options = self.alias_visuals(
-                        options, fields, selected.keys(), (*chain, state)
+                        options, candidate, fields, selected.keys(), (*chain, state)
                     )
                 else:
                     options = self.resolve_visuals(options, fields, selected.keys())
                 selected.update(options)
         return selected
 
-    def alias_visuals(self, alias, fields, excluded, chain):
+    def alias_visuals(self, alias, state, fields, excluded, chain):
         if fields is None:
             fields = VISUAL_FIELDS | VISUAL_COLOR_FIELDS | {"cursor.shape"}
         fields = fields - excluded
         if not fields:
             return {}
-        if alias.state in chain:
-            path = " -> ".join((*chain, alias.state))
+        target = alias.target(state)
+        if target in chain:
+            path = " -> ".join((*chain, target))
             raise alias.origin.error(f"circular state reference: {path}")
-        return self.select_visuals(alias.state, fields=fields, chain=chain)
+        return self.select_visuals(target, fields=fields, chain=chain)
 
     def visual_color_origin(self, origin):
         if isinstance(origin.value, str):
@@ -867,7 +950,7 @@ class Config:
         def rules_at(path, *, with_node=False):
             if local_document is not None and path.resolve() == local_path:
                 return (local_document, None) if with_node else local_document
-            return read_config(path, with_node=with_node)
+            return read_config(path, with_node=with_node, home_config=path == user_config)
 
         self.themes = ThemeResolver(read_config=rules_at)
         self.rules = []
@@ -910,7 +993,8 @@ class Config:
         except ValueError as exc:
             raise rule.error(str(exc)) from exc
 
-    def scope_rules(self, rule, selector, relative, apps=(), matches=True, ancestors=()):
+    def scope_rules(self, rule, selector, relative, apps=(), matches=True,
+                    ancestors=(), parent=None):
         # @implements s-tc0018
         # @implements s-tc0020
         # @implements s-tc0021
@@ -919,12 +1003,18 @@ class Config:
         # @implements s-tc0073
         # @implements s-5c0040
         # @implements s-y3k8jm
+        # @implements s-g6p8vr
         # @tested-by #ut-v7q4nc
+        # @tested-by #ut-k7s4vx
         # #im-3bad728e
         if selector is None or selector[0] == "state":
             definitions = AppRules()
             if selector is not None:
                 definitions.add_state(rule, selector[1], self.directory)
+            elif rule.key == "include" and (name := function_reference(rule.value)):
+                if matches:
+                    self.themes.register_function(name)
+                    definitions.function_scope = relative, parent
             elif rule.key == "state-file":
                 try:
                     definitions.path = state_path(self.directory, rule.value)
@@ -949,9 +1039,10 @@ class Config:
             child = self.read_selector(option)
             if child is not None and child[0] == kind:
                 raise option.error(f"{kind} scopes cannot directly contain other {kind} scopes")
-            yield from self.scope_rules(option, child, relative, apps, matches, ancestors)
+            yield from self.scope_rules(option, child, relative, apps, matches,
+                                        ancestors, parent=kind)
 
-    def for_app(self, app):
+    def for_app(self, app, *, state=None):
         # @implements s-tc0015
         # @implements s-tc0055
         # @implements s-tc0082
@@ -959,11 +1050,13 @@ class Config:
         # @implements s-v8m4qa
         # @implements s-f4d2nk
         # @implements s-5c0008
+        # @implements s-m4r7vc
         # @tested-by #ut-b9r5ph
         # @tested-by #ut-s4y7bc
+        # @tested-by #ut-z3x8wv
         # #im-141ab5f9
         effective = AppRules(path=self.directory / DEFAULT_STATE_FILE)
-        for definitions, _ in self.matching_rules(app):
+        for definitions, _ in self.matching_rules(app, state=state):
             if definitions.path is not None:
                 effective.path = definitions.path
             effective.idle_timeout_rules.extend(definitions.idle_timeout_rules)
@@ -983,14 +1076,56 @@ class Config:
                          effective.visual_rules, effective.visual_variants,
                          idle_timeouts, effective.idle_timeout_rules)
 
-    def matching_rules(self, app):
+    # @implements s-d6n4qp
+    # @tested-by #ut-v8j5qc
+    # #im-5f8c789e
+    def has_app_rules(self, app):
+        return any(
+            any(pattern != "*" for pattern in patterns)
+            and all(fnmatchcase(app, pattern) for pattern in patterns)
+            for patterns, _, _ in self.rules
+        )
+
+    def matching_rules(self, app, *, state=None):
         # @implements s-tc0019
         # @implements s-5c0001
+        # @implements s-k8j2wf
         # @tested-by #ut-x3c8mw
+        # @tested-by #ut-a6n9vp
         # #im-e39d07fa
         for patterns, definitions, rule in self.rules:
             if all(fnmatchcase(app, pattern) for pattern in patterns):
-                yield definitions, rule
+                if definitions.function_scope is not None and state is not None:
+                    yield from self.function_rules(rule, definitions.function_scope,
+                                                   app, state)
+                else:
+                    yield definitions, rule
+
+    def function_rules(self, rule, scope, app, state):
+        # @implements s-h7r2km
+        # @implements s-j6p3hv
+        # @tested-by #ut-e7q2pk
+        # #im-ad93c4f1
+        relative, parent = scope
+        source, document, node = self.themes.function_document(
+            rule, self.directory, app, state,
+        )
+        try:
+            validate_function_output(document, source)
+            for option in self.themes.expand(document, source, node, rule.chain):
+                selector = self.read_selector(option)
+                if selector is not None and selector[0] == parent:
+                    raise option.error(f"{parent} scopes cannot directly contain other {parent} scopes")
+                for patterns, definitions, entry in self.scope_rules(option, selector, relative):
+                    if all(fnmatchcase(app, pattern) for pattern in patterns):
+                        yield definitions, entry
+        except (ValueError, OverflowError, RecursionError) as exc:
+            raise rule.error(f"{rule.value}: {exc}") from exc
+        named = replace(rule, key="theme", value={"name": function_reference(rule.value)},
+                        value_node=None)
+        definitions = AppRules()
+        definitions.add(named)
+        yield definitions, named
 
     def state_paths(self):
         if not self.rules:
@@ -1450,7 +1585,8 @@ def update_config(directory, edit, *, skip_if_unchanged=False):
         return {"version": VERSION, "rules": updated}
 
     update_versioned(config_path, CONFIG_MIGRATIONS, edit_and_validate,
-                     default=CONFIG_DEFAULT, versioned=has_config_version)
+                     default=CONFIG_DEFAULT, versioned=has_config_version,
+                     compatible=migrate_home_config if is_home_config(config_path) else None)
 
 
 def ordered_rows(rows):

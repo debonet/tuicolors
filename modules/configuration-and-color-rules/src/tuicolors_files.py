@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-VERSION = "5.0.1"
+VERSION = "5.0.2"
 DEFAULT_STATE_FILE = ".tuicolors-state"
 STATE_IGNORE_RULES = (os.fsencode(DEFAULT_STATE_FILE), os.fsencode(f"{DEFAULT_STATE_FILE}.lock"))
 CONFIG_POLICY_MARKER = b"# tuicolors allow-in-git"
@@ -63,7 +63,7 @@ def read_yaml(path, *, with_node=False, allow_sequence=False):
 def file_stamp(path):
     try:
         info = path.stat()
-        return path, info.st_ino, info.st_size, info.st_mtime_ns
+        return path, info.st_ino, info.st_size, info.st_mode, info.st_mtime_ns
     except FileNotFoundError:
         return path, None
 
@@ -122,7 +122,7 @@ def version_major(version):
     return int(match[1]) if match is not None else None
 
 
-def migrate_version(path, document, migrations, *, versioned):
+def migrate_version(path, document, migrations, *, versioned, compatible=None):
     # @implements s-5c0068
     # @tested-by #ut-k9x5jc
     # #im-52f67ace
@@ -132,7 +132,7 @@ def migrate_version(path, document, migrations, *, versioned):
         version = document.get("version") if has_header else None
         major = version_major(version) if has_header else 0
         if major == current:
-            return document
+            return compatible(path, document) if compatible is not None else document
         if major not in migrations or major >= current:
             name = version if has_header else "unversioned"
             raise ValueError(f"{path}: unsupported version {name!r}")
@@ -162,18 +162,20 @@ def running_version(document):
 
 
 def read_versioned(path, migrations, *, default, with_node=False,
-                   persist=True, versioned=has_version):
+                   persist=True, versioned=has_version, compatible=None):
     # @implements s-5c0069
     # @tested-by #ut-r6p2ws
     # #im-8e4f3cb2
     previous, node = versioned_yaml(path, default)
-    document = migrate_version(path, previous, migrations, versioned=versioned)
+    document = migrate_version(path, previous, migrations, versioned=versioned,
+                               compatible=compatible)
     if document is previous:
         return (document, node) if with_node else document
     if persist:
         with file_lock(path):
             previous, node = versioned_yaml(path, default)
-            document = migrate_version(path, previous, migrations, versioned=versioned)
+            document = migrate_version(path, previous, migrations, versioned=versioned,
+                                       compatible=compatible)
             if document is not previous:
                 document = running_version(document)
                 write_text(path, serialize_versioned(document))
@@ -182,14 +184,16 @@ def read_versioned(path, migrations, *, default, with_node=False,
     return (document, node) if with_node else document
 
 
-def update_versioned(path, migrations, edit, *, default, versioned=has_version):
+def update_versioned(path, migrations, edit, *, default, versioned=has_version,
+                     compatible=None):
     # @implements s-5c0061
     # @implements s-5c0070
     # @tested-by #ut-g2d7rh
     # #im-9c7d4a52
     with file_lock(path):
         previous, _ = versioned_yaml(path, default)
-        document = migrate_version(path, previous, migrations, versioned=versioned)
+        document = migrate_version(path, previous, migrations, versioned=versioned,
+                                   compatible=compatible)
         updated = edit(document)
         if updated != previous:
             updated = running_version(updated)

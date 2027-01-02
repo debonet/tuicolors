@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import shlex
 import shutil
@@ -173,6 +174,50 @@ class TuicolorsTests(unittest.TestCase):
                 if isinstance(row, dict) and key in row
             ]
         return sections
+
+    # @proves s-h7r2km
+    # @proves s-r9j5hq
+    # @proves s-tk8n3q
+    # {#it-m6t9yx}
+    def test_describe_expands_a_homebrew_function_in_application_scope(self):
+        prefix = self.root / "brew"
+        registry = prefix / "share/tuicolors/functions"
+        registry.mkdir(parents=True)
+        self.env["TUICOLORS_HOMEBREW_PREFIX"] = str(prefix)
+        formula = prefix / "Cellar/project-palette/1.0/share/tuicolors/functions"
+        formula.mkdir(parents=True)
+        executable = formula / "project_palette"
+        executable.write_text(
+            "#!/bin/sh\n"
+            "case \"${1##*/}/$2/$3\" in\n"
+            "  'project space/editor/working') color='#16394a' ;;\n"
+            "  'project space/editor/completed') color='#10232c' ;;\n"
+            "  *) exit 11 ;;\n"
+            "esac\n"
+            "printf 'colors: {bg: \"%s\", font: red}\\n' \"$color\"\n",
+            encoding="utf-8",
+        )
+        executable.chmod(0o755)
+        (registry / executable.name).symlink_to(executable)
+        directory = self.root / "project space"
+        directory.mkdir()
+        self.write_config(directory / ".tuicolors", {"app(editor)": [
+            {"include": "function(project_palette)"},
+            {"state(working)": {"colors": {"font": "white"}}},
+        ]})
+
+        for state, background, foreground in (
+            ("working", "#16394a", "#ffffff"),
+            ("completed", "#10232c", "#ff0000"),
+        ):
+            with self.subTest(state=state):
+                query = f"app(editor).state({state}).colors"
+                result = self.cli("describe", query, cwd=directory)
+                self.assertEqual(yaml.safe_load(result.stdout), {
+                    "bg": background, "font": foreground,
+                })
+        result = self.cli("describe", "app(viewer).state(working).theme.name", cwd=directory)
+        self.assertEqual(yaml.safe_load(result.stdout), "default")
 
     def ignored_by_git(self, path):
         result = subprocess.run(
@@ -1426,7 +1471,7 @@ class TuicolorsTests(unittest.TestCase):
         self.assertEqual(self.theme_config().for_app("codex").values["theme.name"].value, name)
 
     # @proves s-t6r4kc
-    # @proves s-w8g5my
+    # @proves s-h3m7vp
     # @proves s-x7z1wr
     # {#it-31wk0u}
     def test_codex_theme_replaces_local_rules_and_inherits_installed_blocked_default(self):
@@ -2129,6 +2174,43 @@ class TuicolorsTests(unittest.TestCase):
         self.assertIn(self.background("#ff0000"), self.terminal_output(fd, b"\x1b]10;#ffffff\x1b\\"))
         self.assertIn(self.background("#008080"), self.terminal_output(fd, b"\x1b]10;#ffff00\x1b\\"))
         self.assertEqual(self.state()["codex"]["paused"], "blocked")
+
+    # @proves s-m8d7pk
+    # @proves s-k7n3vw
+    # @proves s-p6x9hj
+    # {#it-p8v4kn}
+    @unittest.skipUnless(sys.platform == "darwin", "Ghostty monitor requires macOS")
+    def test_zsh_launch_uses_app_settings_before_its_first_state_report(self):
+        self.write_config(self.config, {
+            "app(zsh)": {"colors": {"bg": "white"}},
+            "app(sleep)": {
+                "state(launched)": {"colors": {"bg": "magenta"}},
+                "state(working)": {"colors": {"bg": "blue"}},
+            },
+        })
+        _, fd = self.start_terminal("/bin/zsh", "-f", "-i")
+        source = shlex.join(("source", str(CLI.parent / "tuicolors_apps/zsh.zsh"), str(CLI)))
+        os.write(fd, (source + "\n").encode())
+        self.terminal_output(fd, self.background("#ffffff"))
+
+        os.write(fd, b"/bin/sleep 15 & printf 'OWNER=%d END\\n' $!; wait $!\n")
+        output = self.terminal_output(fd, self.background("#ff00ff"))
+        if not re.search(rb"OWNER=\d+ END", output):
+            output += self.terminal_output(fd, b" END\r\n")
+        owner = re.search(rb"OWNER=(\d+) END", output)
+        self.assertIsNotNone(owner, output)
+        pid = int(owner[1])
+        try:
+            self.assertNotIn("sleep", self.state())
+            self.cli("state", "--app", "sleep", "--session", "reported", "working",
+                     "Running after startup", "--pid", str(pid))
+            self.terminal_output(fd, self.background("#0000ff"))
+        finally:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        self.terminal_output(fd, self.background("#ffffff"))
 
     # @proves s-tc0165
     # @proves s-tc0166

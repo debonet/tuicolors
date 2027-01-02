@@ -58,6 +58,8 @@ states:
 
 * {#s-w3r9xs <m-r5j8vk,arch} Apps can report custom state names, and `state(...)` selectors can assign them colors.
 * {#s-j4f9qx <arch,m-v4r7xz} The monitor uses the foreground application's reported state when available and the current supported interactive shell's own state.
+* {#s-m8d7pk <m-j4t8rw,arch} When the shell names an individually configured foreground application and that launch has no current report from the application, state selection returns the application in the `launched` state.
+* {#s-v4r8tm <m-j4t8rw,arch} When a foreground launch time is available, state selection ignores foreground reports that predate that launch.
 * {#s-tc0124 <arch} Applicable states are ordered by priority from blocked to error, custom, app working, shell working, and completed.
 * {#s-tc0125 <arch} The most recently updated session wins ties within the same priority.
 * {#s-m4v7hw <s-tc0125,m-r5j8vk} State selection uses the individual record timestamps to compare session recency.

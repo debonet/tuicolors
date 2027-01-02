@@ -16,9 +16,13 @@ from tuicolors_colors import canonical_references, state_rule_key, structured_co
 from tuicolors_files import (
     file_lock, file_stamp, migrate_yaml_filename, parse_yaml, read_yaml, write_bytes, write_text,
 )
+from tuicolors_theme_functions import (
+    BUNDLED_FUNCTIONS, function_locations, run_function,
+)
 
 NAME = re.compile(r"[a-z][a-z0-9_-]*")
 NAMED_INCLUDE = re.compile(rf"(app|theme)\(({NAME.pattern})\)")
+FUNCTION_INCLUDE = re.compile(rf"function\(({NAME.pattern})\)")
 SHARED_THEME_DIRS = (
     ROOT / "modules/default-theme-pack",
     ROOT / "theme-packs/coolors-trending",
@@ -49,6 +53,11 @@ def app_theme_reference(value):
         if value.startswith("app_") and NAME.fullmatch(value[4:]):
             return value[4:]
     return None
+
+
+def function_reference(value):
+    match = FUNCTION_INCLUDE.fullmatch(value) if isinstance(value, str) else None
+    return match[1] if match else None
 
 
 def theme_directory():
@@ -318,6 +327,8 @@ class ThemeResolver:
         self.read_config = read_config
         self.documents = {}
         self.stamps = {}
+        self.function_paths = {}
+        self.function_results = {}
 
     def expand(self, value, source, node=None, chain=()):
         # @implements s-tc0068
@@ -328,10 +339,18 @@ class ThemeResolver:
         # @implements s-nh2f6k
         # @implements s-nr8g4w
         # @implements s-ni7c3q
+        # @implements s-uz8p4m
+        # @implements s-ps4h9x
         # @tested-by #ut-e8j7px
+        # @tested-by #ut-f3w8bk
         # #im-cb2ef7d3
         for rule in rules(value, source, node, chain):
             if rule.key != "include" and not (rule.key == "theme" and isinstance(rule.value, str)):
+                yield rule
+                continue
+            if rule.key == "include" and rule.value.startswith("function("):
+                if function_reference(rule.value) is None:
+                    raise rule.error(f"invalid named include {rule.value!r}")
                 yield rule
                 continue
             path, entries, entries_node, include_chain = self.load(rule)
@@ -341,6 +360,42 @@ class ThemeResolver:
             if NAME.fullmatch(theme):
                 yield replace(rule, key="theme", value={"name": theme},
                               value_node=None)
+
+    def register_function(self, name):
+        # @implements s-q4m9vk
+        # @implements s-t8m2hv
+        # @tested-by #ut-y4k6nv
+        # #im-c1f49ae7
+        if name not in self.function_paths:
+            self.function_paths[name] = next((
+                path for path in function_locations(name)
+                if self.watch(path) and path.is_file() and os.access(path, os.X_OK)
+            ), None)
+
+    def function_document(self, rule, directory, app, state):
+        # @implements s-d2y6hk
+        # @implements s-y3k5np
+        # @tested-by #ut-h8q4zc
+        # #im-c6e3b48d
+        name = function_reference(rule.value)
+        context = name, directory, app, state
+        path = self.function_paths[name]
+        if context not in self.function_results:
+            try:
+                if path is not None:
+                    document = run_function(path, directory, app, state)
+                elif name in BUNDLED_FUNCTIONS:
+                    document = (BUNDLED_FUNCTIONS[name](directory, app, state), None)
+                else:
+                    raise ValueError("function is not installed")
+            except (OSError, ValueError) as exc:
+                self.function_results[context] = str(exc)
+            else:
+                self.function_results[context] = document
+        result = self.function_results[context]
+        if isinstance(result, str):
+            raise rule.error(f"{rule.value}: {result}")
+        return path or rule.source, *result
 
     def load(self, rule):
         # @implements s-tc0099
